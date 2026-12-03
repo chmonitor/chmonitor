@@ -9,18 +9,18 @@ export const clustersReplicasStatusDeclarative: DeclarativeQueryConfig = {
       SELECT
           hostName() AS host,
 
-          sum(rows) AS total_rows,
+          sumIf(rows, active) AS total_rows,
           formatReadableQuantity(total_rows) AS readable_total_rows,
           (100 * total_rows / nullIf(max(total_rows) OVER (), 0)) AS pct_total_rows,
 
-          sum(bytes) AS total_bytes,
-          formatReadableSize(sum(bytes)) AS readable_total_bytes,
+          sumIf(bytes, active) AS total_bytes,
+          formatReadableSize(total_bytes) AS readable_total_bytes,
           (100 * total_bytes / nullIf(max(total_bytes) OVER (), 0)) AS pct_total_bytes,
 
-          countDistinct(database) AS database_count,
+          countDistinctIf(database, active) AS database_count,
           (100 * database_count / nullIf(max(database_count) OVER (), 0)) AS pct_database_count,
 
-          countDistinct(database || table) AS table_count,
+          countDistinctIf(database || table, active) AS table_count,
           (100 * table_count / nullIf(max(table_count) OVER (), 0)) AS pct_table_count,
 
           countIf(active) as active_part_count,
@@ -29,18 +29,17 @@ export const clustersReplicasStatusDeclarative: DeclarativeQueryConfig = {
           count() as all_part_count,
           (100 * all_part_count / nullIf(max(all_part_count) OVER (), 0)) AS pct_all_part_count,
 
-          sum(primary_key_size) AS primary_key_size,
+          sumIf(primary_key_size, active) AS primary_key_size,
           formatReadableSize(primary_key_size) AS readable_primary_key_size,
           (100 * primary_key_size / nullIf(max(primary_key_size) OVER (), 0)) AS pct_primary_key_size,
 
-          sum(marks_bytes) AS marks_bytes,
+          sumIf(marks_bytes, active) AS marks_bytes,
           formatReadableSize(marks_bytes) AS readable_marks_bytes,
           (100 * marks_bytes / nullIf(max(marks_bytes) OVER (), 0)) AS pct_marks_bytes,
 
-          max(modification_time) AS last_modification_time
+          maxIf(modification_time, active) AS last_modification_time
 
       FROM clusterAllReplicas({cluster: String}, system.parts)
-      WHERE active
       GROUP BY host
       ORDER BY
           1 ASC,
@@ -82,18 +81,18 @@ export const replicaTablesDeclarative: DeclarativeQueryConfig = {
       SELECT
           hostName() AS host,
 
-          sum(rows) AS total_rows,
+          sumIf(rows, active) AS total_rows,
           formatReadableQuantity(total_rows) AS readable_total_rows,
           (100 * total_rows / nullIf(max(total_rows) OVER (), 0)) AS pct_total_rows,
 
-          sum(bytes) AS total_bytes,
-          formatReadableSize(sum(bytes)) AS readable_total_bytes,
+          sumIf(bytes, active) AS total_bytes,
+          formatReadableSize(total_bytes) AS readable_total_bytes,
           (100 * total_bytes / nullIf(max(total_bytes) OVER (), 0)) AS pct_total_bytes,
 
-          countDistinct(database) AS database_count,
+          countDistinctIf(database, active) AS database_count,
           (100 * database_count / nullIf(max(database_count) OVER (), 0)) AS pct_database_count,
 
-          countDistinct(database || table) AS table_count,
+          countDistinctIf(database || table, active) AS table_count,
           (100 * table_count / nullIf(max(table_count) OVER (), 0)) AS pct_table_count,
 
           countIf(active) as active_part_count,
@@ -102,18 +101,17 @@ export const replicaTablesDeclarative: DeclarativeQueryConfig = {
           count() as all_part_count,
           (100 * all_part_count / nullIf(max(all_part_count) OVER (), 0)) AS pct_all_part_count,
 
-          sum(primary_key_size) AS primary_key_size,
+          sumIf(primary_key_size, active) AS primary_key_size,
           formatReadableSize(primary_key_size) AS readable_primary_key_size,
           (100 * primary_key_size / nullIf(max(primary_key_size) OVER (), 0)) AS pct_primary_key_size,
 
-          sum(marks_bytes) AS marks_bytes,
+          sumIf(marks_bytes, active) AS marks_bytes,
           formatReadableSize(marks_bytes) AS readable_marks_bytes,
           (100 * marks_bytes / nullIf(max(marks_bytes) OVER (), 0)) AS pct_marks_bytes,
 
-          max(modification_time) AS last_modification_time
+          maxIf(modification_time, active) AS last_modification_time
 
       FROM clusterAllReplicas({cluster: String}, system.parts)
-      WHERE active
       GROUP BY 1
       ORDER BY
           1 ASC,
