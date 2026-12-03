@@ -1263,3 +1263,250 @@ describe('runPeerDBAlertCycle — log-pattern streak reset (#4033)', () => {
     expect(alertStateStore.get(PATTERN_KEY)?.pendingCount).toBe(1)
   })
 })
+
+// ---------------------------------------------------------------------------
+// #4444 / #4445: grouped new patterns, spike count and log level settings.
+// ---------------------------------------------------------------------------
+describe('runPeerDBAlertCycle — grouped log patterns (#4444)', () => {
+  const MESSAGES = {
+    disk: 'disk full on volume',
+    slot: 'replication slot dropped',
+    auth: 'authentication failed for role',
+  } as const
+  const ruleOf = (m: string) => peerDBLogPatternRuleId(fingerprintLogMessage(m))
+  const stateKey = (m: string) => `${PEERDB_ALERT_HOST_ID}:${ruleOf(m)}`
+
+  /** One failing mirror per message, each repeated `repeat` times. */
+  function readerOf(
+    messages: string[],
+    repeat = 1,
+    source: 'log-api' | 'unavailable' = 'log-api'
+  ): PeerDBAlertSnapshotReader {
+    const names = messages.map((_, i) => `grp_${i}`)
+    return {
+      ...readerFor(names.map((name) => ({ name, status: 'STATUS_FAILED' }))),
+      mirrorErrorCount: async (name) => {
+        const m = messages[names.indexOf(name)]!
+        return {
+          count: repeat,
+          source,
+          messages: Array.from({ length: repeat }, () => m),
+        }
+      },
+    }
+  }
+
+  /** Dispatch that commits state like the real `dispatchFinding`. */
+  function committingTape() {
+    const t = tape()
+    return {
+      ...t,
+      dispatch: async (p: DispatchFindingParams) => {
+        await t.dispatch(p)
+        evaluateAlert(alertStateStore, {
+          hostId: p.hostId,
+          ruleId: p.ruleId,
+          severity: p.severity,
+        }).commit()
+      },
+    }
+  }
+  const settings = { logLevel: 'error', spikeCount: 50 } as const
+  const run = (
+    reader: PeerDBAlertSnapshotReader,
+    t: {
+      dispatch: (p: DispatchFindingParams) => Promise<void>
+      audit: PeerDBAuditFn
+    },
+    logAlertSettings: {
+      logLevel: 'error' | 'warn'
+      spikeCount: number
+    } = settings
+  ) =>
+    runPeerDBAlertCycle({
+      reader,
+      dispatch: t.dispatch,
+      audit: t.audit,
+      dryRun: false,
+      logAlertSettings,
+    })
+  const patternDispatches = (t: Tape) =>
+    t.dispatches.filter((d) => d.ruleId.startsWith('peerdb-log-pattern:'))
+
+  test('new patterns in one cycle notify as ONE grouped alert', async () => {
+    const t = committingTape()
+    const res = await run(readerOf(Object.values(MESSAGES)), t)
+    const pd = patternDispatches(t)
+    expect(pd).toHaveLength(1)
+    expect(pd[0]!.ruleTitle).toBe('3 new PeerDB error patterns')
+    expect(pd[0]!.severity).toBe('warning')
+    expect(pd[0]!.label.split('\n')).toHaveLength(3)
+    expect(pd[0]!.label).toContain('disk full on volume')
+    expect(
+      res.findings.filter((f) => f.checkId.startsWith('peerdb-log-pattern:'))
+    ).toHaveLength(1)
+  })
+
+  test('the group title follows the log level', async () => {
+    const t = committingTape()
+    await run(readerOf([MESSAGES.disk, MESSAGES.slot]), t, {
+      logLevel: 'warn',
+      spikeCount: 50,
+    })
+    expect(patternDispatches(t)[0]!.ruleTitle).toBe('2 new PeerDB log patterns')
+  })
+
+  test('each pattern keeps its own state, so the next cycle stays quiet', async () => {
+    const t = committingTape()
+    const reader = readerOf(Object.values(MESSAGES))
+    await run(reader, t)
+    for (const m of Object.values(MESSAGES)) {
+      expect(alertStateStore.get(stateKey(m))?.severity).toBe('warning')
+    }
+    const before = patternDispatches(t).length
+    await run(reader, t)
+    expect(patternDispatches(t)).toHaveLength(before)
+  })
+
+  test('resolution is per fingerprint', async () => {
+    const t = committingTape()
+    await run(readerOf(Object.values(MESSAGES)), t)
+    // The disk pattern disappears; the other two keep firing.
+    await run(readerOf([MESSAGES.slot, MESSAGES.auth]), t)
+    const recoveries = patternDispatches(t).filter((d) => d.severity === 'ok')
+    expect(recoveries.map((d) => d.ruleId)).toEqual([ruleOf(MESSAGES.disk)])
+  })
+
+  test('a spike keeps its own critical alert and stays out of the group', async () => {
+    const t = committingTape()
+    const reader: PeerDBAlertSnapshotReader = {
+      ...readerOf([MESSAGES.disk, MESSAGES.slot, MESSAGES.auth]),
+      mirrorErrorCount: async (name) => {
+        const i = Number(name.split('_')[1])
+        const m = Object.values(MESSAGES)[i]!
+        const repeat = i === 0 ? 4 : 1
+        return {
+          count: repeat,
+          source: 'log-api',
+          messages: Array.from({ length: repeat }, () => m),
+        }
+      },
+    }
+    await run(reader, t, { logLevel: 'error', spikeCount: 4 })
+    const pd = patternDispatches(t)
+    const spike = pd.filter((d) => d.severity === 'critical')
+    const grouped = pd.filter((d) => d.severity === 'warning')
+    expect(spike.map((d) => d.ruleId)).toEqual([ruleOf(MESSAGES.disk)])
+    expect(grouped).toHaveLength(1)
+    expect(grouped[0]!.ruleTitle).toBe('2 new PeerDB error patterns')
+    expect(grouped[0]!.label).not.toContain('disk full')
+  })
+
+  test('the spike count comes from the settings', async () => {
+    const reader = readerOf([MESSAGES.disk], 3)
+    const low = committingTape()
+    await run(reader, low, { logLevel: 'error', spikeCount: 3 })
+    expect(patternDispatches(low)[0]!.severity).toBe('critical')
+    expect(patternDispatches(low)[0]!.critThreshold).toBe(3)
+    for (const key of [...alertStateStore.entries()].map(([k]) => k)) {
+      alertStateStore.delete(key)
+    }
+    const high = committingTape()
+    await run(reader, high, { logLevel: 'error', spikeCount: 4 })
+    expect(patternDispatches(high)[0]!.severity).toBe('warning')
+  })
+
+  test('a held group does not mark its members as seen', async () => {
+    // A plain tape never commits state, like a dispatcher that was gated
+    // (maintenance window, quiet hours, ack).
+    const t = tape()
+    const reader = readerOf([MESSAGES.disk, MESSAGES.slot])
+    await run(reader, t)
+    await run(reader, t)
+    expect(patternDispatches(t)).toHaveLength(2)
+    expect(alertStateStore.get(stateKey(MESSAGES.disk))).toBeUndefined()
+  })
+
+  test('dry-run never writes pattern state', async () => {
+    const t = committingTape()
+    await runPeerDBAlertCycle({
+      reader: readerOf([MESSAGES.disk, MESSAGES.slot]),
+      dispatch: t.dispatch,
+      audit: t.audit,
+      logAlertSettings: settings,
+    })
+    expect(alertStateStore.get(stateKey(MESSAGES.disk))).toBeUndefined()
+  })
+})
+
+describe('runPeerDBAlertCycle — log level (#4445)', () => {
+  const URL = 'http://flow-api:8113'
+  let origUrl: string | undefined
+  let origLevel: string | undefined
+  let origFetch: typeof globalThis.fetch
+  let origCacheTtl: string | undefined
+  const requested: string[] = []
+
+  beforeEach(() => {
+    origUrl = process.env.PEERDB_API_URL
+    origLevel = process.env.PEERDB_LOG_ALERT_LEVEL
+    origFetch = globalThis.fetch
+    process.env.PEERDB_API_URL = URL
+    // peerdbFetch caches POST responses by path and body for 10s. Every test
+    // here asks for the same mirror, so a cached ERROR read from an earlier
+    // test (or file) would hide the request being asserted on.
+    origCacheTtl = process.env.PEERDB_CACHE_TTL_MS
+    process.env.PEERDB_CACHE_TTL_MS = '0'
+    delete process.env.PEERDB_LOG_ALERT_LEVEL
+    requested.length = 0
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit
+    ) => {
+      const path = String(input).slice(URL.length)
+      const json = (v: unknown) =>
+        new Response(JSON.stringify(v), { status: 200 })
+      if (path === '/v1/mirrors/list')
+        return json({ mirrors: [{ name: 'm1' }] })
+      if (path === '/v1/mirrors/status') {
+        return json({ currentFlowState: 'STATUS_FAILED' })
+      }
+      if (path === '/v1/mirrors/logs') {
+        requested.push(
+          (JSON.parse(String(init?.body ?? '{}')) as { level: string }).level
+        )
+        return json({ logs: [] })
+      }
+      return json({})
+    }) as typeof globalThis.fetch
+  })
+  afterEach(() => {
+    globalThis.fetch = origFetch
+    if (origCacheTtl === undefined) delete process.env.PEERDB_CACHE_TTL_MS
+    else process.env.PEERDB_CACHE_TTL_MS = origCacheTtl
+    if (origUrl === undefined) delete process.env.PEERDB_API_URL
+    else process.env.PEERDB_API_URL = origUrl
+    if (origLevel === undefined) delete process.env.PEERDB_LOG_ALERT_LEVEL
+    else process.env.PEERDB_LOG_ALERT_LEVEL = origLevel
+  })
+
+  test('defaults to ERROR logs only', async () => {
+    await runPeerDBAlertCycle({ audit: tape().audit })
+    expect(requested).toEqual(['ERROR'])
+  })
+
+  test('PEERDB_LOG_ALERT_LEVEL=warn also requests WARN logs', async () => {
+    process.env.PEERDB_LOG_ALERT_LEVEL = 'warn'
+    await runPeerDBAlertCycle({ audit: tape().audit })
+    expect(requested).toEqual(['ERROR', 'WARN'])
+  })
+
+  test('explicit settings beat the environment', async () => {
+    process.env.PEERDB_LOG_ALERT_LEVEL = 'warn'
+    await runPeerDBAlertCycle({
+      audit: tape().audit,
+      logAlertSettings: { logLevel: 'error', spikeCount: 50 },
+    })
+    expect(requested).toEqual(['ERROR'])
+  })
+})

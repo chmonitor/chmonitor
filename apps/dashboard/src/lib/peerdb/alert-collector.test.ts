@@ -1205,3 +1205,78 @@ describe('lastSyncedAtMs (#3675 stale-sync)', () => {
     expect((await read()).signals[0]!.lastSyncedAtMs).toBeNull()
   })
 })
+
+describe('defaultReader log level (#4445)', () => {
+  const URL = 'http://flow-api:8113'
+  let origUrl: string | undefined
+  let origFetch: typeof globalThis.fetch
+  let origCacheTtl: string | undefined
+
+  beforeEach(() => {
+    origUrl = process.env.PEERDB_API_URL
+    origFetch = globalThis.fetch
+    process.env.PEERDB_API_URL = URL
+    // peerdbFetch caches POST responses by path and body for 10s. Every test
+    // here asks for the same mirror, so a cached ERROR read from an earlier
+    // test (or file) would hide the request being asserted on.
+    origCacheTtl = process.env.PEERDB_CACHE_TTL_MS
+    process.env.PEERDB_CACHE_TTL_MS = '0'
+  })
+  afterEach(() => {
+    globalThis.fetch = origFetch
+    if (origCacheTtl === undefined) delete process.env.PEERDB_CACHE_TTL_MS
+    else process.env.PEERDB_CACHE_TTL_MS = origCacheTtl
+    if (origUrl === undefined) delete process.env.PEERDB_API_URL
+    else process.env.PEERDB_API_URL = origUrl
+  })
+
+  /** A failed mirror whose log API answers per requested level. */
+  function install(requested: string[]) {
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit
+    ) => {
+      const path = String(input).slice(URL.length)
+      const json = (v: unknown) =>
+        new Response(JSON.stringify(v), { status: 200 })
+      if (path === '/v1/mirrors/list')
+        return json({ mirrors: [{ name: 'm1' }] })
+      if (path === '/v1/mirrors/status') {
+        return json({ currentFlowState: 'STATUS_FAILED' })
+      }
+      if (path === '/v1/mirrors/logs') {
+        const level = (
+          JSON.parse(String(init?.body ?? '{}')) as { level?: string }
+        ).level as string
+        requested.push(level)
+        return json({
+          logs:
+            level === 'WARN'
+              ? [{ message: 'slot is lagging', level: 'WARN' }]
+              : [{ message: 'wal reader crashed', level: 'ERROR' }],
+        })
+      }
+      return json({})
+    }) as typeof globalThis.fetch
+  }
+
+  test('error (default) asks for ERROR logs only', async () => {
+    const requested: string[] = []
+    install(requested)
+    const out = await collectPeerDBSignals(undefined)
+    expect(requested).toEqual(['ERROR'])
+    expect(out.errorLogs.map((l) => l.message)).toEqual(['wal reader crashed'])
+  })
+
+  test('warn asks for ERROR and WARN logs; the error count stays ERROR-only', async () => {
+    const requested: string[] = []
+    install(requested)
+    const out = await collectPeerDBSignals(undefined, { logLevel: 'warn' })
+    expect(requested).toEqual(['ERROR', 'WARN'])
+    expect(out.errorLogs.map((l) => l.message).sort()).toEqual([
+      'slot is lagging',
+      'wal reader crashed',
+    ])
+    expect(out.signals[0]!.recentErrorCount).toBe(1)
+  })
+})

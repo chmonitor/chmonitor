@@ -36,6 +36,7 @@ import type {
   PeerDBInvestigationMetrics,
   PeerDBMirrorSignal,
 } from './alerting'
+import type { PeerDBLogAlertLevel } from './log-alert-settings'
 import type { PeerDBFetchFailure, PeerDBFetchOptions } from './peerdb-config'
 import type { PeerDBSweepCoverage } from './sweep-coverage'
 import type {
@@ -215,7 +216,8 @@ function toNum(v: unknown): number | null {
  * refusing to start new ones.
  */
 async function defaultReader(
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  logLevel: PeerDBLogAlertLevel = 'error'
 ): Promise<PeerDBAlertSnapshotReader | null> {
   const mod = await import('./peerdb-config').catch(() => null)
   const getConfig = mod?.getPeerDBConfig as
@@ -288,25 +290,37 @@ async function defaultReader(
     mirrorErrorCount: (name) =>
       safe(
         async () => {
-          const res = await fetchFn<unknown>(
-            '/v1/mirrors/logs',
-            // Shared contract: uppercase ERROR level — strict PeerDB
-            // returns zero rows for lowercase — bounded page.
-            fetchOptions(
-              JSON.stringify(
-                mirrorLogsRequestBody(name, 'error', { numPerPage: 100 })
+          // One request per level, because PeerDB filters on a single level.
+          // `error` asks for ERROR only; `warn` also asks for WARN. Shared
+          // contract: uppercase level — strict PeerDB returns zero rows for
+          // lowercase — bounded page.
+          const levels: Array<'error' | 'warn'> =
+            logLevel === 'warn' ? ['error', 'warn'] : ['error']
+          let count = 0
+          const messages: string[] = []
+          for (const level of levels) {
+            const res = await fetchFn<unknown>(
+              '/v1/mirrors/logs',
+              fetchOptions(
+                JSON.stringify(
+                  mirrorLogsRequestBody(name, level, { numPerPage: 100 })
+                )
               )
             )
-          )
-          if (res === null || res === undefined) {
-            return { count: 0, source: 'unavailable' as const }
+            // Any failed level makes the whole read unavailable, so a
+            // recovery is never decided on half the logs.
+            if (res === null || res === undefined) {
+              return { count: 0, source: 'unavailable' as const }
+            }
+            const logs = extractMirrorLogs(res)
+            // `count` stays ERROR-only: it feeds the mirror's error check.
+            if (level === 'error') count = countMirrorLogLevels(logs).error
+            for (const l of logs) {
+              if (normalizeLogLevel(l.errorType) !== level) continue
+              const m = l.errorMessage ?? ''
+              if (m !== '') messages.push(m)
+            }
           }
-          const logs = extractMirrorLogs(res)
-          const count = countMirrorLogLevels(logs).error
-          const messages = logs
-            .filter((l) => normalizeLogLevel(l.errorType) === 'error')
-            .map((l) => l.errorMessage ?? '')
-            .filter((m) => m !== '')
           return { count, source: 'log-api' as const, messages }
         },
         { count: 0, source: 'unavailable' as const }
@@ -451,6 +465,12 @@ export interface PeerDBSignalCollectionOptions {
    * through `metrics.partial` / `metrics.unchecked`.
    */
   maxMirrors?: number | null
+  /**
+   * Lowest log level read for log-pattern alerts: `error` (default) reads
+   * ERROR logs, `warn` also reads WARN logs. Only used by the default reader;
+   * an injected reader decides for itself.
+   */
+  logLevel?: PeerDBLogAlertLevel
 }
 
 /**
@@ -514,7 +534,9 @@ export async function collectPeerDBSignals(
     fleetMaxSlotLagMb: null,
   })
   try {
-    const r = reader ?? (await defaultReader(budget.signal).catch(() => null))
+    const r =
+      reader ??
+      (await defaultReader(budget.signal, opts?.logLevel).catch(() => null))
     if (!r) {
       return empty(undefined, { configured: false, listFailure: null })
     }

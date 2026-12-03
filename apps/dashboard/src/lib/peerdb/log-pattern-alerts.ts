@@ -15,8 +15,10 @@
  */
 
 import type { AlertStateRecord } from '@/lib/health/alert-state-store'
+import type { PeerDBLogAlertLevel } from './log-alert-settings'
 
 import { PEERDB_LOG_PATTERN_RULE_ID } from './alert-rule-ids'
+import { DEFAULT_PEERDB_LOG_PATTERN_SPIKE_COUNT } from './log-alert-settings'
 import { fingerprintLogMessage } from './log-fingerprint'
 
 /** Base rule id; each pattern dedups under `<base>:<hash>`. */
@@ -27,13 +29,17 @@ export { PEERDB_LOG_PATTERN_RULE_ID }
  * to a critical "rate spike". The collector reads at most 100 ERROR rows per
  * mirror, so this counts rows across the whole fleet's sampled pages.
  */
-export const PEERDB_LOG_PATTERN_SPIKE_COUNT = 50
+export const PEERDB_LOG_PATTERN_SPIKE_COUNT =
+  DEFAULT_PEERDB_LOG_PATTERN_SPIKE_COUNT
 
 /** Patterns evaluated per tick, busiest first — bounds the fan-out. */
 export const PEERDB_LOG_PATTERN_MAX_PATTERNS = 20
 
 /** Mirrors named in a label before collapsing to `+N more`. */
 export const PEERDB_LOG_PATTERN_MAX_MIRRORS_LISTED = 10
+
+/** Patterns listed in a grouped alert before collapsing to `+N more`. */
+export const PEERDB_LOG_PATTERN_MAX_GROUP_LISTED = 10
 
 /** Longest fingerprint carried into a title/label. */
 const MAX_PATTERN_CHARS = 160
@@ -127,4 +133,57 @@ export function formatPeerDBLogPatternLabel(pattern: PeerDBLogPattern): string {
   const more = pattern.mirrors.length - shown.length
   const n = pattern.mirrors.length
   return `${pattern.count} error${pattern.count === 1 ? '' : 's'} across ${n} mirror${n === 1 ? '' : 's'} (${shown.join(', ')}${more > 0 ? `, +${more} more` : ''}): ${clip(pattern.fingerprint, MAX_PATTERN_CHARS)}`
+}
+
+/**
+ * Dedup id for one grouped "new patterns" alert: a hash of the member
+ * fingerprints, so the same set is one condition and a different set is a new
+ * one. It shares the `peerdb-log-pattern:` prefix, so mutes, hysteresis and
+ * cooldown settings written for the base rule apply to it as well.
+ */
+// The id hashes the member set on purpose. While a group is held (maintenance,
+// quiet hours, ack, hysteresis) the same members give the same id, so the
+// pending state carries over to the next tick. When membership changes the
+// group gets a new id and is evaluated fresh. A fixed key would be deduped
+// against the first group, and patterns that join later would never notify.
+export function peerDBLogPatternGroupRuleId(
+  patterns: ReadonlyArray<Pick<PeerDBLogPattern, 'ruleId'>>
+): string {
+  const members = patterns
+    .map((p) => p.ruleId)
+    .sort()
+    .join(',')
+  return `${PEERDB_LOG_PATTERN_RULE_ID}:${PEERDB_LOG_PATTERN_GROUP_SEGMENT}:${hashLogFingerprint(members)}`
+}
+
+/** Id segment that marks a grouped alert, as opposed to a fingerprint hash. */
+export const PEERDB_LOG_PATTERN_GROUP_SEGMENT = 'group'
+
+/** True for a grouped-alert id built by {@link peerDBLogPatternGroupRuleId}. */
+export function isPeerDBLogPatternGroupRuleId(ruleId: string): boolean {
+  return ruleId.startsWith(
+    `${PEERDB_LOG_PATTERN_RULE_ID}:${PEERDB_LOG_PATTERN_GROUP_SEGMENT}:`
+  )
+}
+
+/** "log patterns" when WARN logs are read too, "error patterns" otherwise. */
+export function formatPeerDBLogPatternGroupTitle(
+  count: number,
+  logLevel: PeerDBLogAlertLevel = 'error'
+): string {
+  return `${count} new PeerDB ${logLevel === 'warn' ? 'log' : 'error'} patterns`
+}
+
+/** One bullet per pattern, busiest first, capped with a `+N more` line. */
+export function formatPeerDBLogPatternGroupLabel(
+  patterns: readonly PeerDBLogPattern[]
+): string {
+  const shown = patterns.slice(0, PEERDB_LOG_PATTERN_MAX_GROUP_LISTED)
+  const more = patterns.length - shown.length
+  const lines = shown.map((p) => {
+    const n = p.mirrors.length
+    return `- ${clip(p.fingerprint, 80)} (${p.count} error${p.count === 1 ? '' : 's'}, ${n} mirror${n === 1 ? '' : 's'})`
+  })
+  if (more > 0) lines.push(`- +${more} more`)
+  return lines.join('\n')
 }
