@@ -206,7 +206,7 @@ GRANT OPTIMIZE ON *.* TO monitoring;
 </Callout>
 </Accordion>
 <Accordion title="Self-tracking events table">
-chmonitor can write dashboard pageview events to ClickHouse (`system.monitoring_events` by default). Change `EVENTS_TABLE_NAME` to a table in your own database if you prefer not to write to `system.*`.
+chmonitor can write dashboard pageview events to ClickHouse (`system.monitoring_events` by default; set `CLICKHOUSE_DATABASE` to write to `<db>.monitoring_events` instead). Change `EVENTS_TABLE_NAME` to a table in your own database if you prefer not to write to `system.*`.
 
 ```sql
 GRANT SELECT, INSERT

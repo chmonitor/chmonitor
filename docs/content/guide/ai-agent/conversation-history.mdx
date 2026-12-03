@@ -5,7 +5,7 @@ description: Agent chat history is stored in the browser by default. Enable serv
 icon: MessagesSquare
 ---
 
-Agent chat history is stored in **browser localStorage** by default, with no server setup. To share history across devices or keep it after a browser clear, set `CHM_FEATURE_CONVERSATION_DB=true` before the build and sign in with Clerk.
+Agent chat history is stored in **browser localStorage** by default, with no server setup. To share history across devices or keep it after a browser clear, set `CHM_FEATURE_CONVERSATION_DB=true` and sign in (Clerk, or `trusted` proxy headers).
 
 ## How persistence works
 
@@ -28,7 +28,7 @@ Agent chat history is stored in **browser localStorage** by default, with no ser
 
 Server-side persistence requires two things:
 
-1. `CHM_FEATURE_CONVERSATION_DB=true` must be set **at build time** (before `pnpm run build`). The client `VITE_FEATURE_CONVERSATION_DB` value is derived from it and baked into the bundle, so it cannot be changed at runtime. It also requires Clerk auth to be active (`CHM_AUTH_PROVIDER=clerk`).
+1. `CHM_FEATURE_CONVERSATION_DB=true` is read by the server at runtime. The client `VITE_FEATURE_CONVERSATION_DB` value is derived from it at build time and baked into the bundle, so set it before `pnpm run build` as well. It also requires a user identity: Clerk auth (`CHM_AUTH_PROVIDER=clerk`) or `trusted` proxy headers.
 2. A backend must be reachable at runtime.
 
 ```bash

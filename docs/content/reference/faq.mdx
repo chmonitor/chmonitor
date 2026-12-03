@@ -91,7 +91,7 @@ The control tools may be off or missing grants. In self-hosted mode they are on 
 
 By default history lives in browser `localStorage`. To persist it server-side:
 
-1. Set `CHM_FEATURE_CONVERSATION_DB=true` at build time, before `pnpm run build`. The client `VITE_FEATURE_CONVERSATION_DB` is derived from it. This also requires Clerk auth.
+1. Set `CHM_FEATURE_CONVERSATION_DB=true`. The server reads it at runtime. Storage needs Clerk auth (with `CLERK_SECRET_KEY`) or `trusted` proxy headers with a durable backend. Set it before `pnpm run build` too, because the browser's `VITE_FEATURE_CONVERSATION_DB` is baked in at build time.
 2. Set `CONVERSATION_STORE_BACKEND` at runtime to `agentstate`, `d1`, `postgres`, or `memory`.
 
 See [Conversation History](/guide/ai-agent/conversation-history) and [Store Backends](/guide/ai-agent/conversation-history/backends).

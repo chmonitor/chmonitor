@@ -5,7 +5,7 @@ title: Self-Tracking
 seoTitle: Dashboard usage events table in ClickHouse
 ---
 
-Self-tracking is chmonitor writing its own usage events (page visits, query runs and actions) to a ClickHouse table you control, `system.monitoring_events` by default. The data stays in your ClickHouse; use it to audit dashboard usage, debug unexpected behavior and see which pages and queries are most active.
+Self-tracking is chmonitor writing its own usage events (page visits, query runs and actions) to a ClickHouse table you control, `system.monitoring_events` by default, or `<CLICKHOUSE_DATABASE>.monitoring_events` when `CLICKHOUSE_DATABASE` is set. The data stays in your ClickHouse; use it to audit dashboard usage, debug unexpected behavior and see which pages and queries are most active.
 
 <Mermaid chart={`flowchart LR
   U[User action] --> D[Dashboard]
@@ -72,6 +72,10 @@ Or set the full table name directly:
 ```bash
 EVENTS_TABLE_NAME=my_db.dashboard_events
 ```
+
+<Callout type="info" title="Upgrade note">
+When `CLICKHOUSE_DATABASE` is set, new events go to `<db>.monitoring_events`. Rows already written to `system.monitoring_events` stay there and are not moved, so query both tables for the full history.
+</Callout>
 
 ## Disable self-tracking
 
