@@ -154,7 +154,7 @@ Once connected, your AI assistant can use these tools:
 | `get_table_schema` | Column definitions, types, defaults, and comments. |
 | `get_metrics` | Server version, uptime, connections, memory. |
 | `get_running_queries` | Currently running queries ordered by elapsed time. |
-| `get_slow_queries` | Slowest completed queries from the query log. |
+| `get_slow_queries` | Slowest completed queries from the query log, ordered by duration. Params: `limit` (1–1000, default 10), `hostId`. |
 | `get_merge_status` | Running merge operations with progress. |
 | `explore_table_schema` | Schema exploration: list databases, summarize tables, or full schema with relationship discovery. |
 | `analyze_performance` | Structured health snapshot: slow queries, part counts, merge backlog, memory, and disk in one call. |

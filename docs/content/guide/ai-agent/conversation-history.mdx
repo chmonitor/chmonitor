@@ -160,10 +160,11 @@ Add the key via `wrangler secret put`:
 wrangler secret put AGENTSTATE_API_KEY
 ```
 
-```toml
-# wrangler.toml [vars]
-CONVERSATION_STORE_BACKEND = "agentstate"
+```bash
+CONVERSATION_STORE_BACKEND=agentstate
 ```
+
+Set it as a Workers dashboard var on your own Worker (the build does not carry `wrangler.toml [vars]` into the deployed Worker). The hosted build reads it from `apps/dashboard/.env.production`.
 
 </Tab>
 
