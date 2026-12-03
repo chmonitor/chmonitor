@@ -11,10 +11,31 @@ import { resolve } from 'node:path'
 const ROOT = resolve(import.meta.dir, '../..')
 const SELF = 'tests/repo/no-redirect-error.test.ts'
 const PATTERN = new RegExp(
-  ['redirect\\s*[:=]', '[^,;}\\n]{0,80}', '[\'"]', 'error', '[\'"]'].join('')
+  ['redirect[\'"]?\\s*[:=]', '[^,;}\\n]{0,80}', '[\'"]', 'error', '[\'"]'].join(
+    ''
+  )
 )
 
 describe('outbound fetch redirect policy', () => {
+  test('pattern matches every spelling of the error redirect mode', () => {
+    for (const src of [
+      "redirect: 'error'",
+      '"redirect": "error"',
+      "'redirect':'error'",
+      "init.redirect = 'error'",
+      "redirect: c ? 'manual' : 'error'",
+    ])
+      expect(PATTERN.test(src)).toBe(true)
+  })
+
+  test('pattern ignores unrelated redirect and error words', () => {
+    for (const src of [
+      "if (redirect) return { status: 'error' }",
+      "toast({ title: 'redirect failed', variant: 'error' })",
+    ])
+      expect(PATTERN.test(src)).toBe(false)
+  })
+
   test('no source file requests the unsupported error redirect mode', () => {
     const files = new Bun.Glob('{apps,packages}/**/*.{ts,tsx,js,mjs}')
     const offenders: string[] = []
