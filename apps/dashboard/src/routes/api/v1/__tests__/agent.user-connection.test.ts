@@ -19,6 +19,8 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import * as realClient from '@chm/clickhouse-client'
 
+const realProvider = { ...(await import('@/lib/auth/provider')) }
+
 mock.module('cloudflare:workers', () => ({ env: {} }))
 
 mock.module('@/lib/cloud/cloud-mode', () => ({
@@ -46,6 +48,7 @@ mock.module('@/lib/auth/agent-api-auth', () => ({
 
 let signedInUser: string | null = null
 mock.module('@/lib/auth/provider', () => ({
+  ...realProvider,
   isClerkAuthProvider: () => true,
   getAuthProvider: () => 'clerk',
   parseAuthProvider: () => 'clerk',
