@@ -98,7 +98,7 @@ NODE_ENV = "production"
 # Without it getClerkIssuer() returns null, so even with CLERK_SECRET_KEY set the
 # worker would emit a bare 401 with no WWW-Authenticate challenge and MCP clients
 # could never start the OAuth flow against /api/mcp. Empty → OAuth disabled.
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = ""
+CHM_CLERK_PUBLISHABLE_KEY = ""
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Preview environment (mirrors the dashboard preview at preview.dash.chmonitor.dev)
@@ -132,4 +132,4 @@ CLICKHOUSE_MAX_EXECUTION_TIME = "60"
 CLOUDFLARE_WORKERS = "1"
 NODE_ENV = "production"
 # Clerk issuer for the preview MCP worker — test instance, NOT committed.
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = ""
+CHM_CLERK_PUBLISHABLE_KEY = ""

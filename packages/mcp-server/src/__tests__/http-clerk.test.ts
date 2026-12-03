@@ -9,7 +9,7 @@ const ENV = [
   'CHM_API_KEY_SECRET',
   'CHM_MCP_PUBLIC',
   'CLERK_SECRET_KEY',
-  'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
+  'CHM_CLERK_PUBLISHABLE_KEY',
   'CLERK_OAUTH_ISSUER',
 ] as const
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]))
@@ -153,7 +153,7 @@ describe('mcp http — clerk + composed auth', () => {
     it('401s a bad token and includes WWW-Authenticate discovery when Clerk is on', async () => {
       clearEnv()
       process.env.CLERK_SECRET_KEY = 'sk_test_x'
-      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = PUBLISHABLE_KEY
+      process.env.CHM_CLERK_PUBLISHABLE_KEY = PUBLISHABLE_KEY
       mockClerkVerify(false)
       const res = await defaultAuthenticator(
         mcpReq({ authorization: 'Bearer bad' })
@@ -177,7 +177,7 @@ describe('mcp http — clerk + composed auth', () => {
       clearEnv()
       // discoverable requires BOTH a verifier (secret) and an issuer (pub key)
       process.env.CLERK_SECRET_KEY = 'sk_test_x'
-      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = PUBLISHABLE_KEY
+      process.env.CHM_CLERK_PUBLISHABLE_KEY = PUBLISHABLE_KEY
       const res = handleProtectedResourceMetadata(
         new Request(
           'https://dash.chmonitor.dev/.well-known/oauth-protected-resource'
@@ -200,7 +200,7 @@ describe('mcp http — clerk + composed auth', () => {
       clearEnv()
       // publishable key present but no CLERK_SECRET_KEY → cannot verify tokens,
       // so we must NOT advertise a login flow
-      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = PUBLISHABLE_KEY
+      process.env.CHM_CLERK_PUBLISHABLE_KEY = PUBLISHABLE_KEY
       const res = handleProtectedResourceMetadata(
         new Request('https://x.dev/.well-known/oauth-protected-resource')
       )

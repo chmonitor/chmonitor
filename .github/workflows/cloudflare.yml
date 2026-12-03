@@ -427,7 +427,7 @@ jobs:
             --var CLICKHOUSE_HOST:"$CH_HOST" \
             --var CLICKHOUSE_USER:"$CH_USER" \
             --var CLICKHOUSE_NAME:"$CH_NAME" \
-            --var NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:"$CLERK_PK"
+            --var CHM_CLERK_PUBLISHABLE_KEY:"$CLERK_PK"
 
       - name: Deploy MCP worker
         if: >-
@@ -449,7 +449,7 @@ jobs:
             --var CLICKHOUSE_HOST:"$CH_HOST" \
             --var CLICKHOUSE_USER:"$CH_USER" \
             --var CLICKHOUSE_NAME:"$CH_NAME" \
-            --var NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:"$CLERK_PK"
+            --var CHM_CLERK_PUBLISHABLE_KEY:"$CLERK_PK"
 
       - name: Set MCP worker secrets
         # Runs AFTER the MCP deploys, same reason as the dashboard "Set secrets"
