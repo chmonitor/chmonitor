@@ -1,10 +1,13 @@
 ---
 title: Commercial license
-description: Optional host-based yearly or lifetime licenses for teams that self-host chmonitor. Honor system — set CHM_LICENSE_KEY to your Polar checkout id.
+seoTitle: chmonitor commercial license and pricing
+description: Optional chmonitor licenses: Team from $499 a year, Unlimited $999 a year, or lifetime. GPL-3.0 stays free; set CHM_LICENSE_KEY after buying.
 icon: BadgeDollarSign
 ---
 
-chmonitor is **GPL-3.0**. You can self-host every feature, unlimited hosts, with no payment and no key.
+chmonitor is free under **GPL-3.0**. A commercial license is optional: Team costs $499 a year for 3 hosts, and Unlimited costs $999 a year (lifetime: $1,349 and $2,999). It unlocks no features. After buying, you set `CHM_LICENSE_KEY` to your Polar checkout id.
+
+You can self-host every feature, unlimited hosts, with no payment and no key.
 
 A **commercial license** is optional. Buy it if you need an invoice, a named vendor, email support, or a public listing. The app does **not** unlock features from a key and does **not** fail closed if the key is missing or invalid.
 
@@ -12,7 +15,7 @@ After you buy, set `CHM_LICENSE_KEY` on the dashboard process to the **Polar che
 
 ## Who this is for
 
-Teams that already run [REDACTED] (and already have people to operate infra) should **not** buy hosted cloud seats. Run chmonitor next to the cluster and, if procurement requires it, buy a license sized by host count.
+Teams that already run ClickHouse (and already have people to operate infra) should **not** buy hosted cloud seats. Run chmonitor next to the cluster and, if procurement requires it, buy a license sized by host count.
 
 ## SKUs
 
@@ -24,7 +27,7 @@ Prices are USD. Personal is free self-host. Team and Unlimited are paid, yearly 
 | Team | 3 | $499 | $1,349 |
 | Unlimited | unlimited | $999 | $2,999 |
 
-A **host** is one monitored connection (one [REDACTED] endpoint, or one Postgres source). Replicas in the same shard are not counted.
+A **host** is one monitored connection (one ClickHouse endpoint, or one Postgres source). Replicas in the same shard are not counted.
 
 Source of truth: `@chm/pricing` (`packages/pricing/src/licenses.ts`) and [chmonitor.dev/license](https://chmonitor.dev/license).
 
@@ -169,7 +172,7 @@ You do **not** get extra dashboard features versus the community build today. Pl
 
 ## Hosted cloud
 
-[dash.chmonitor.dev](https://dash.chmonitor.dev) remains a convenience product if you do not want to run the app. See [Cloud sign-up](/guide/getting-started/cloud-signup). For operators who already self-host [REDACTED], prefer this license instead.
+[dash.chmonitor.dev](https://dash.chmonitor.dev) remains a convenience product if you do not want to run the app. See [Cloud sign-up](/guide/getting-started/cloud-signup). For operators who already self-host ClickHouse, prefer this license instead.
 
 ## Related
 

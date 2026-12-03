@@ -1,8 +1,11 @@
 ---
 title: Editions
-description: GPL-3.0 community build plus planned Team and Enterprise tiers — understand what each edition includes and how the edition flag works.
+seoTitle: chmonitor editions: community vs enterprise
+description: chmonitor is GPL-3.0 and free to self-host. See what the community, Team and Enterprise editions include and how CHM_EDITION works.
 icon: Layers
 ---
+
+chmonitor has one edition today, the free **GPL-3.0** community build; Team and Enterprise are planned tiers. Set `CHM_EDITION` to `community` (default) or `enterprise`; a missing or invalid value always falls back to community.
 
 chmonitor is **GPL-3.0 and free forever** for a single operator monitoring their own ClickHouse cluster. Nothing is crippled, nag-screened, or artificially limited in the community build. Companies that need an invoice or support can buy an optional [commercial license](/operate/advanced/commercial-license) — that license is honor-system and does not change the binary.
 
@@ -64,7 +67,7 @@ Community edition returns `false` for each of these — but only `sso`, `rbac`, 
 
 ## Code isolation
 
-Enterprise-only code is isolated so the GPL core never depends on it. The planned boundary is a separate `packages/enterprise/` package that the community build does not import. Today's scaffolds (`lib/auth/sso`, `lib/rbac`) follow the same pattern: they are guarded by `isEnabled()` checks and are inert in community builds.
+Enterprise-only code is isolated so the GPL core never depends on it. The planned boundary is a separate `packages/enterprise/` package that the community build does not import; that package does not exist yet. Today's scaffolds (`lib/auth/sso`, `lib/rbac`) follow the same pattern: they are guarded by `isEnabled()` checks and are inert in community builds.
 
 ## Summary
 

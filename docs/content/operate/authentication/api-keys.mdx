@@ -1,10 +1,11 @@
 ---
 title: API keys (chm_ Bearer)
-description: Issue and use chm_ Bearer tokens for programmatic access — MCP, scripts, CI, and the chm CLI (`GET /api/v1/auth/cli` discovery).
+seoTitle: chmonitor API keys for scripts, CI and MCP
+description: Set CHM_API_KEY_SECRET, mint signed chm_ Bearer tokens, and call chmonitor from scripts, CI, MCP clients and the chm CLI with device login.
 icon: KeyRound
 ---
 
-The API key layer is provider-agnostic. It activates whenever `CHM_API_KEY_SECRET` is set, regardless of which auth provider is configured. This is how MCP clients, scripts, and CI pipelines authenticate.
+To call chmonitor from scripts, CI or MCP clients, set `CHM_API_KEY_SECRET` on the server and mint a signed `chm_` Bearer token with `POST /api/v1/auth/api-key`. The layer is provider-agnostic: it activates whenever the secret is set, whichever auth provider is configured.
 
 - Keys are HMAC-SHA-256 signed and time-limited.
 - A valid key satisfies the auth guard on any `/api/v1/*` route.
@@ -27,7 +28,7 @@ CHM_API_KEY_SECRET=a-long-random-string-keep-this-secret
 ```
 
 <Callout type="warn" title="Keep the secret server-side only">
-Never put `CHM_API_KEY_SECRET` in a `VITE_*` or `NEXT_PUBLIC_*` variable — these are inlined into the client bundle at build time. Set it as a server-side env var or Worker secret only.
+Never put `CHM_API_KEY_SECRET` in a `VITE_*` variable — these are inlined into the client bundle at build time. Set it as a server-side env var or Worker secret only.
 </Callout>
 
 Set this out-of-band in production. For Cloudflare Workers:
@@ -82,7 +83,7 @@ curl https://dash.example.com/api/mcp \
 |--------------------|---------|------------|
 | `none` | Open API (`auth=none`, no `CHM_API_KEY_SECRET`) | No credentials needed |
 | `device` | Device login enabled | RFC 8628 browser flow |
-| `api_key` | Key required, device off | Prompt / `--api-key` / `CHM_API_KEY` |
+| `api_key` | Key required, device off | Prompt / `--api-key` / `CHM_API_KEY` (CLI-side variable) |
 
 Device login itself is controlled by `CHM_DEVICE_LOGIN`:
 
@@ -99,6 +100,8 @@ CHM_API_KEY_SECRET=a-long-random-string
 CHM_DEVICE_LOGIN=true
 ```
 
+`CHM_API_KEY` is read by the `chm` CLI, not by the dashboard server. The server only reads `CHM_API_KEY_SECRET` (the signing secret); the CLI sends the minted `chm_` token.
+
 Discovery: `GET /api/v1/auth/cli` returns `{ method, api, authProvider, deviceLogin, hint }`.
 Legacy: `GET /api/v1/auth/device/status` returns `{ enabled, mode, deviceOnly, reason, store }`.
 
@@ -112,7 +115,7 @@ The `/api/mcp` endpoint also accepts Clerk OAuth bearer tokens. If you are using
 Feature-level permissions apply on top of the key auth. Even an authenticated caller may be denied a specific feature. See [Feature Permissions](/operate/advanced/feature-permissions).
 </Accordion>
 <Accordion title="chm auth login gets 503 on my self-hosted dashboard">
-`chm auth login` auto-detects via `/api/v1/auth/cli`. Device login defaults to off for OSS (`CHM_DEVICE_LOGIN=auto`), so discovery usually returns `method=api_key`. Set `CHM_DEVICE_LOGIN=true` and `CHM_API_KEY_SECRET` for the browser flow, or mint a key with `POST /api/v1/auth/api-key` and pass `--api-key` / `CHM_API_KEY`.
+`chm auth login` auto-detects via `/api/v1/auth/cli`. Device login defaults to off for OSS (`CHM_DEVICE_LOGIN=auto`), so discovery usually returns `method=api_key`. Set `CHM_DEVICE_LOGIN=true` and `CHM_API_KEY_SECRET` for the browser flow, or mint a key with `POST /api/v1/auth/api-key` and pass `--api-key` / `CHM_API_KEY` (the CLI-side variable).
 </Accordion>
 </Accordions>
 
@@ -128,6 +131,11 @@ Feature-level permissions apply on top of the key auth. Even an authenticated ca
     title="MCP server"
     href="/reference/mcp-server"
     description="Connect MCP clients with chm_ Bearer tokens or Clerk OAuth."
+  />
+  <Card
+    title="Production checklist"
+    href="/operate/deploy/production-checklist"
+    description="Auth, secrets and read-only ClickHouse user before you expose chmonitor."
   />
   <Card
     title="Environment variables — Authentication"

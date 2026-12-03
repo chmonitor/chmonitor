@@ -1,10 +1,11 @@
 ---
-description: Steps to harden and validate a chmonitor deployment before exposing it to a team or the internet.
+description: ClickHouse monitoring production checklist: set auth, secrets, a read-only ClickHouse user, feature gates, and alerting before you go live.
 icon: ClipboardCheck
 title: Production Checklist
+seoTitle: ClickHouse monitoring production checklist
 ---
 
-Work through each section before exposing chmonitor to a team or the internet. Skipping an item leaves a gap.
+Before exposing chmonitor to a team or the internet, turn on authentication, keep secrets out of the browser, and connect with a read-only ClickHouse user. Then work through each section below; skipping an item leaves a gap.
 
 ```mermaid
 flowchart TD
@@ -22,7 +23,7 @@ flowchart TD
 - [ ] Grant `SELECT` on `system.*` only. Dashboard is read-only by default.
 - [ ] If you enable kill-query, also grant `KILL QUERY`.
 - [ ] Set `CLICKHOUSE_MAX_EXECUTION_TIME` (e.g. `30`) so runaway dashboard queries stop.
-- [ ] Store `CLICKHOUSE_PASSWORD` in a secret (Docker / k8s / Worker / Vercel) — never source or ConfigMap.
+- [ ] Store `CLICKHOUSE_PASSWORD` in a secret (Docker / k8s / Worker) — never source or ConfigMap.
 - [ ] Prefer HTTPS for ClickHouse Cloud and public endpoints. Keep private endpoints on your network.
 
 </Accordion>
@@ -37,7 +38,7 @@ flowchart TD
 - [ ] For teams, use Clerk or a trusted-header proxy.
 - [ ] Set `CHM_API_KEY_SECRET` whenever you expose `/api/mcp`. MCP clients send long-lived tokens. The endpoint returns 401 by default; `CHM_MCP_PUBLIC=true` only on isolated private networks.
 - [ ] Rotate `CHM_API_KEY_SECRET` and `CHM_PROXY_AUTH_SECRET` if exposed. Redeploy after rotating.
-- [ ] Never put `CLERK_SECRET_KEY`, `LLM_API_KEY`, or `CHM_API_KEY_SECRET` in `VITE_*` or `NEXT_PUBLIC_*` — those bake into browser JS.
+- [ ] Never put `CLERK_SECRET_KEY`, `LLM_API_KEY`, or `CHM_API_KEY_SECRET` in `VITE_*` — those bake into browser JS.
 
 </Accordion>
 <Accordion title="Feature permissions — gate sensitive features">
@@ -90,6 +91,23 @@ flowchart TD
 
 </Accordion>
 </Accordions>
+
+## FAQ
+
+### Is it safe to run chmonitor with no authentication?
+Only on a private network with no agent or MCP access. `CHM_AUTH_PROVIDER=none` lets anyone who can reach the app read your ClickHouse system tables, so use Clerk or a trusted-header proxy on the internet.
+
+### Which ClickHouse permissions does chmonitor need?
+A dedicated user with `SELECT` on `system.*`. Grant `KILL QUERY` only if you enable kill-query, and never use the `default` or an admin user.
+
+### How do I stop secrets from leaking into the browser?
+Never put `CLERK_SECRET_KEY`, `LLM_API_KEY` or `CHM_API_KEY_SECRET` in a `VITE_*` variable, because those are baked into browser JavaScript. Set the canonical `CHM_*` or server-side name once, as a platform secret.
+
+### How do I protect the MCP endpoint and the AI agent?
+Set `CHM_API_KEY_SECRET` when you expose `/api/mcp`, set `AGENT_API_TOKEN` to gate `/api/v1/agent`, and set `AGENT_ENABLE_CONTROL_TOOLS=false` unless you trust every signed-in user.
+
+### What should I check right after a deploy?
+Open `GET /api/healthz`, which returns `200` only when ClickHouse answers, and watch the logs for connection or auth failures. Keep a rollback path such as the previous Docker tag, Helm revision, or Worker version.
 
 ## Related
 

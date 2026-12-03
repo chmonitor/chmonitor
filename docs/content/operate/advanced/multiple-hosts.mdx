@@ -1,10 +1,11 @@
 ---
 title: Multiple Hosts
-description: Monitor multiple ClickHouse clusters from a single deployment using comma-separated connection variables and the host selector.
+seoTitle: Monitor multiple ClickHouse clusters
+description: Monitor several ClickHouse clusters from one chmonitor deployment with comma-separated CLICKHOUSE_HOST, USER, PASSWORD and NAME values.
 icon: Server
 ---
 
-chmonitor can monitor multiple ClickHouse clusters from a single deployment. The host selector in the dashboard header lets you switch between them, and the URL reflects the active host as `?host=N`.
+To monitor several ClickHouse clusters with one chmonitor deployment, set `CLICKHOUSE_HOST` to a comma-separated list of URLs. The host selector in the dashboard header switches between them, and the URL shows the active host as `?host=N`.
 
 ## How it works
 
@@ -141,4 +142,6 @@ helm upgrade --install chmonitor chmonitor/chmonitor -f values.yaml
 <Cards>
   <Card title="Custom Name" href="/operate/advanced/custom-name" description="Give each host a human-readable display label." />
   <Card title="Environment Variables" href="/reference/environment-variables" description="Full connection variable reference." />
+  <Card title="Connection errors" href="/guide/guides/connection-errors" description="Fix a host that fails to connect." />
+  <Card title="Production checklist" href="/operate/deploy/production-checklist" description="Use a read-only ClickHouse user for each host." />
 </Cards>

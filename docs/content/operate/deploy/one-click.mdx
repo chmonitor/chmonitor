@@ -1,10 +1,11 @@
 ---
-description: Deploy chmonitor to Railway, Render, or Fly.io in minutes using community-maintained templates.
+description: Deploy chmonitor to Railway, Render, or Fly.io from the templates in deploy/templates: image tag, port 3000, env vars, and health check path.
 icon: MousePointerClick
 title: One-Click Deploy Templates
+seoTitle: One-click deploy: Railway, Render, Fly.io
 ---
 
-Deploy on Railway, Render, or Fly.io with community-maintained templates. Each runs the published image and wires a health check.
+To deploy chmonitor on Railway, Render, or Fly.io, use the matching file in `deploy/templates/` and set `CLICKHOUSE_HOST`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD`. Each template runs the published `ghcr.io/chmonitor/chmonitor:0.3` image and wires a `/api/healthz` health check.
 
 <Callout type="warn" title="Starting-point templates, not verified pipelines">
 These are starting-point templates, not verified CI pipelines. They have not been boot-tested end-to-end against a live ClickHouse instance in automated CI. Review env placeholders, substitute real values, and verify before production.

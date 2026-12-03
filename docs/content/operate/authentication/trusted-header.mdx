@@ -1,10 +1,11 @@
 ---
 title: "Reverse proxy: trusted header"
-description: Authenticate chmonitor via a reverse proxy identity header and shared secret — works with nginx, Kubernetes ingress, and any SSO auth_request setup.
+seoTitle: Trusted header SSO for chmonitor (nginx)
+description: Authenticate chmonitor with a single identity header plus a shared secret from nginx, a Kubernetes ingress, or any SSO auth_request proxy.
 icon: FileKey
 ---
 
-Use this when you front chmonitor with a proxy that does its own authentication — nginx with an SSO module, a Kubernetes ingress with auth-url, or similar. The proxy sets a header with the authenticated user's identity; chmonitor trusts it only when a shared secret is also present.
+Use the `proxy` provider when your proxy forwards one identity header (such as `X-Forwarded-User`) and a shared secret, with no groups or profile. chmonitor trusts the header only when the secret matches. If your proxy forwards several headers (email, name, groups) and you want group-based access, use [Trusted proxy](/operate/authentication/trusted-proxy) (the `trusted` provider) instead.
 
 - The upstream proxy authenticates the user and sets a header with their identity (e.g. `X-Forwarded-User: alice@example.com`).
 - The proxy also sets a shared-secret header on every request.
@@ -133,6 +134,11 @@ Combine with `CHM_API_KEY_SECRET` to allow MCP/script access via `chm_` tokens. 
     title="Cloudflare Access"
     href="/operate/authentication/cloudflare-access"
     description="Zero Trust JWT verification, no shared secret needed."
+  />
+  <Card
+    title="Trusted proxy (trusted provider)"
+    href="/operate/authentication/trusted-proxy"
+    description="Full profile and group gating from oauth2-proxy, Authelia or Traefik ForwardAuth."
   />
   <Card
     title="API keys"

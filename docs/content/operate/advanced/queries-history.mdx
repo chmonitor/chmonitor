@@ -1,12 +1,11 @@
 ---
-description: History, failed, expensive, and slow query pages read from system.query_log — configure retention, grants, and default user exclusions.
+description: See completed, failed, expensive and slow ClickHouse queries in chmonitor from system.query_log, and set retention, grants and user exclusions.
 icon: History
 title: Query History
+seoTitle: ClickHouse query history and slow queries
 ---
 
-The query history pages (`/history-queries`, `/failed-queries`,
-`/expensive-queries`, `/slow-queries`) read from `system.query_log`. This table
-is built into ClickHouse and records every completed query.
+chmonitor shows completed, failed, expensive and slow ClickHouse queries on four pages (`/history-queries`, `/failed-queries`, `/expensive-queries`, `/slow-queries`). All four read `system.query_log`, a built-in ClickHouse table that records every completed query.
 
 <Mermaid chart={`flowchart LR
   Q[Completed queries] --> L[system.query_log]
@@ -106,6 +105,14 @@ env:
 | Expensive | `/expensive-queries` | `system.query_log` | Queries ranked by memory usage or read bytes. |
 | Slow | `/slow-queries` | `system.query_log` | Queries ranked by elapsed time. |
 
+## Why are my queries missing?
+
+- **`system.query_log` is disabled or empty.** Check that it exists and has rows: `SELECT count() FROM system.query_log`.
+- **The user cannot read it.** `CLICKHOUSE_USER` needs `SELECT` on `system.query_log` (see [Requirements](#requirements)).
+- **Retention is short.** Rows older than the `ttl` you set are gone, so history cannot look further back.
+- **The user is excluded.** `CLICKHOUSE_EXCLUDE_USER_DEFAULT` hides those users by default; remove the filter in the UI to see them.
+- **The time range is too narrow.** The pages follow the global time range selector.
+
 ## Notes
 
 - History pages respect the global time range selector.
@@ -126,6 +133,11 @@ env:
     title="Environment Variables"
     href="/reference/environment-variables"
     description="CLICKHOUSE_EXCLUDE_USER_DEFAULT and connection settings."
+  />
+  <Card
+    title="Query optimization guide"
+    href="/guide/guides/clickhouse-query-optimization"
+    description="Speed up the queries these pages surface."
   />
   <Card
     title="Self-Tracking"

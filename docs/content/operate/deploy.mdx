@@ -1,10 +1,13 @@
 ---
 title: Deploy
-description: Deploy chmonitor on Docker, Kubernetes, Cloudflare Workers, Vercel, or any Node.js server — each platform page is self-contained.
+seoTitle: Deploy chmonitor to Docker, Kubernetes, Workers
+description: Deploy chmonitor with docker run, Helm on Kubernetes, Cloudflare Workers, or a Node.js server. Pick a target and follow its page.
 icon: Ship
 ---
 
-Deploy chmonitor wherever your ClickHouse runs. Pick the platform that matches your infrastructure — each page below is self-contained, with install steps, every config category, and migration notes.
+The fastest way to deploy chmonitor is `docker run -p 3000:3000 -e CLICKHOUSE_HOST=... -e CLICKHOUSE_USER=... -e CLICKHOUSE_PASSWORD=... ghcr.io/chmonitor/chmonitor:X.Y.Z`. On Kubernetes use the Helm chart (`helm install my-chm chmonitor/chmonitor`), and on Cloudflare Workers run `pnpm run cf:deploy:self`.
+
+Pick the platform that matches your infrastructure. Each page below is self-contained, with install steps, config categories, and migration notes.
 
 <Mermaid chart={`flowchart LR
   U[Browser] --> W[chmonitor\\nWorker / Container / Node]
@@ -33,7 +36,7 @@ Deploy chmonitor wherever your ClickHouse runs. Pick the platform that matches y
   <Card
     title="Vercel"
     href="/operate/deploy/vercel"
-    description="Quick hosted preview. Supports postgres or clickhouse for conversation store."
+    description="Legacy v0.2 guide only. v0.3+ is not supported on Vercel; use Cloudflare Workers or Docker."
   />
   <Card
     title="Node / standalone"

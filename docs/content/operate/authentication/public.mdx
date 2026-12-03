@@ -1,10 +1,11 @@
 ---
 title: Public (no auth)
-description: Run chmonitor with no authentication — all routes are open to anyone who can reach the server. Best for local dev or trusted networks.
+seoTitle: Run chmonitor with no authentication
+description: Public mode is the chmonitor default: no login, every route open. Use it for local dev or trusted networks, and switch before exposing it.
 icon: Globe
 ---
 
-Public is the default mode. The dashboard and all `/api/v1/*` routes are open to anyone who can reach the server.
+Public (`CHM_AUTH_PROVIDER=none`) is the default: no login is needed, and the dashboard and all `/api/v1/*` routes are open to anyone who can reach the server. Use it only on a trusted network; see the [production checklist](/operate/deploy/production-checklist) before exposing chmonitor.
 
 <Mermaid chart={`sequenceDiagram
   participant B as Browser
@@ -50,7 +51,7 @@ CHM_DEVICE_LOGIN=true
 ## Troubleshooting
 
 <Callout type="warn" title="Not for public internet">
-Do not use public mode on an internet-exposed deployment. Your ClickHouse credentials and query data will be visible to any visitor. Switch to a provider before exposing the dashboard externally.
+Do not use public mode on an internet-exposed deployment. Your ClickHouse credentials and query data will be visible to any visitor. Switch to a provider before exposing the dashboard externally, and work through the [production checklist](/operate/deploy/production-checklist).
 </Callout>
 
 To add browser authentication, switch to another provider:
