@@ -30,6 +30,7 @@ export type AdvancedSectionId =
   | 'suggested'
   | 'custom-rules'
   | 'peerdb-rules'
+  | 'log-level'
 
 /**
  * The three groups the seven former Advanced sections are sorted into (#3438).
@@ -47,6 +48,7 @@ export const ADVANCED_SECTION_PLACEMENT: Readonly<
   suggested: { tab: 'alerts', group: 'define' },
   'custom-rules': { tab: 'alerts', group: 'define' },
   'peerdb-rules': { tab: 'alerts', group: 'define' },
+  'log-level': { tab: 'alerts', group: 'define' },
   routing: { tab: 'alerts', group: 'delivery' },
   webhooks: { tab: 'alerts', group: 'delivery' },
   digest: { tab: 'alerts', group: 'delivery' },

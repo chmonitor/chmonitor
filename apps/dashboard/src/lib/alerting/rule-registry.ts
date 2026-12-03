@@ -11,6 +11,8 @@
  * - Dedup-safe: rules have stable IDs; the dispatch layer handles incident dedup
  */
 
+import type { LogAlertLevel } from './log-alert-level'
+
 export type AlertRuleSeverity = 'ok' | 'warning' | 'critical'
 
 /**
@@ -71,6 +73,15 @@ export interface RemediationAction {
   /** Required when `kind === 'diagnostic'`. MUST be a read-only SELECT/SHOW/EXPLAIN/DESCRIBE. */
   sql?: string
   description?: string
+}
+
+/**
+ * Per-sweep inputs a rule can depend on. The sweep resolves them once per tick
+ * (from env, D1 and so on) and passes them in; nothing here is module state.
+ */
+export interface RuleContext {
+  /** Minimum `system.text_log` level the log entries rule alerts on. */
+  logAlertLevel: LogAlertLevel
 }
 
 export interface AlertRuleDef {
@@ -146,6 +157,17 @@ export interface AlertRuleDef {
     value: number | null,
     thresholds: AlertRuleThresholds
   ) => AlertRuleSeverity
+  /**
+   * For a rule whose SQL or text depends on a setting: returns the rule for
+   * that context. Static consumers (docs, listings, UI) use the rule as
+   * declared, which carries the default setting.
+   */
+  bind?: (ctx: RuleContext) => AlertRuleDef
+}
+
+/** The rule for `ctx`: its `bind` result, or the rule itself when it has none. */
+export function bindRule(rule: AlertRuleDef, ctx: RuleContext): AlertRuleDef {
+  return rule.bind ? rule.bind(ctx) : rule
 }
 
 /**

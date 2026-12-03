@@ -51,6 +51,7 @@ const ADVANCED_SECTION_IDS = [
   'suggested',
   'custom-rules',
   'peerdb-rules',
+  'log-level',
 ] as const
 
 describe('resolveHealthSettingsTab', () => {

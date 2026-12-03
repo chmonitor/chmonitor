@@ -17,6 +17,7 @@ import type { AlertRuleDef } from '@/lib/alerting/rule-registry'
 
 import { getExistingTables, getHostCapabilities } from './capability-cache'
 import { resolveThresholdOverrides } from './declarative/thresholds'
+import { resolveLogAlertLevel } from './log-alert-level-store'
 import { ruleAppliesToHost } from './replication-usage'
 import { getServerEnabledRules } from './server-alert-config'
 import { isRuleEnabled } from './sweep/suppression'
@@ -24,6 +25,7 @@ import { fetchData, getClickHouseConfigs } from '@chm/clickhouse-client'
 import { redactHostCredentials } from '@chm/clickhouse-client/redact-host'
 import { registerBuiltinRules } from '@/lib/alerting/builtin-rules'
 import {
+  bindRule,
   classifyValue,
   parseAffectedNames,
   ruleLabel,
@@ -88,9 +90,14 @@ export async function getCurrentFindings(options?: {
   hostId?: number
 }): Promise<CurrentFinding[]> {
   const enabledRules = getServerEnabledRules()
+  // Same level the sweep resolves, so the snapshot and the sweep agree (#4445).
+  const ruleCtx = {
+    logAlertLevel: (await resolveLogAlertLevel('')).level,
+  }
   const rules = ruleRegistry
     .getAll()
     .filter((rule) => isRuleEnabled(rule, enabledRules))
+    .map((rule) => bindRule(rule, ruleCtx))
   const thresholdOverrides = await resolveThresholdOverrides(
     rules.map((r) => r.id)
   )

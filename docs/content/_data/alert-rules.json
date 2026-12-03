@@ -719,19 +719,19 @@
     {
       "category": "logs",
       "commonCauses": [],
-      "description": "Fatal errors in the server text log in the last hour.",
+      "description": "Server text log entries at or above Fatal in the last hour.",
       "fix": [],
       "id": "fatal-log-entries",
       "link": null,
       "optional": true,
-      "sampleLabel": "1 fatal log entries",
-      "sql": "SELECT count() AS fatal_count\nFROM system.text_log\nWHERE level = 'Fatal'\n  AND event_time >= now() - INTERVAL 1 HOUR",
+      "sampleLabel": "1 log entries at or above Fatal",
+      "sql": "SELECT count() AS log_count\nFROM system.text_log\nWHERE level IN ('Fatal')\n  AND event_time >= now() - INTERVAL 1 HOUR",
       "tableCheck": "system.text_log",
       "thresholds": {
         "critical": 5,
         "warning": 1
       },
-      "title": "Fatal Log Entries"
+      "title": "Log entries at or above Fatal"
     }
   ]
 }
