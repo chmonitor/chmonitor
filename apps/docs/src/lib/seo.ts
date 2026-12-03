@@ -152,6 +152,9 @@ export function buildBreadcrumbList(
   }
 }
 
+// Publisher, author and isPartOf are inline nodes, not `@id` references. The
+// `@id` nodes exist only on the home page, so a doc page's references would
+// not resolve for a validator.
 export function buildTechArticle(args: {
   title: string
   description?: string
@@ -160,6 +163,7 @@ export function buildTechArticle(args: {
   dateModified?: string
 }): JsonLd {
   const { title, description, url, imageUrl, dateModified } = args
+  const project = { '@type': 'Organization', name: appName, url: marketingUrl }
   return {
     '@context': 'https://schema.org',
     '@type': 'TechArticle',
@@ -170,8 +174,9 @@ export function buildTechArticle(args: {
     inLanguage: 'en',
     ...(dateModified ? { dateModified } : {}),
     ...(imageUrl ? { image: imageUrl } : {}),
-    isPartOf: { '@id': `${siteUrl}/#website` },
-    publisher: { '@id': `${marketingUrl}/#organization` },
+    author: project,
+    isPartOf: { '@type': 'WebSite', name: `${appName} docs`, url: siteUrl },
+    publisher: project,
   }
 }
 
