@@ -45,15 +45,18 @@ Features / Fixes / Perf (and drop recap / Docker / shoutouts).
 
 ## After a dashboard release
 
-`release.yml`'s `whats-new` job is supposed to generate or update
-`docs/whats-new/vX.Y.Z.md` from the detailed release notes plus any
-`## [Unreleased] ### Highlights` in `CHANGELOG.md`. It never has: the final
-step pushes directly to the protected `main` branch and is rejected (`GH006`)
-on every release run since the job shipped. No CI-generated friendly file has
-landed since v0.3.4; the workflow fix is tracked in
-[#4284](https://github.com/chmonitor/chmonitor/issues/4284). Until it lands,
-generate the file locally and commit it in a PR (it does not replace the
-GitHub Release body):
+`release.yml`'s `whats-new` job generates `docs/whats-new/vX.Y.Z.md`
+deterministically from the detailed release notes (`scripts/write-whats-new.ts`,
+no AI step) and opens a PR from `chore/whats-new-vX.Y.Z` against `main`.
+`main` is protected, so the job cannot push to it directly (that was the
+`GH006` failure tracked in
+[#4284](https://github.com/chmonitor/chmonitor/issues/4284)).
+
+PRs opened with `GITHUB_TOKEN` do not trigger workflows, so the required checks
+(`dashboard`, `unit-tests`, `lint`) will not run on that PR until someone pushes
+to the branch or closes and reopens it. Merge it through the normal babysit
+flow. To generate the file locally instead (it never replaces the GitHub Release
+body):
 
 ```bash
 bun scripts/write-whats-new.ts --tag vX.Y.Z
