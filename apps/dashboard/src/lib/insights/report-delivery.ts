@@ -80,12 +80,17 @@ async function timedPost(
   }
 }
 
+/**
+ * An operator-configured (`trusted`) URL is sent as is and may redirect, like
+ * the sweep path's `postWebhookTarget`; a saved URL is re-checked against the
+ * SSRF guard first and may not redirect.
+ */
 async function sendWebhook(
   url: string,
   text: string,
-  followRedirects: boolean
+  trusted: boolean
 ): Promise<boolean> {
-  const ssrfError = await validateHostUrl(url)
+  const ssrfError = trusted ? null : await validateHostUrl(url)
   if (ssrfError) {
     warn(`[report-delivery] blocked SSRF-unsafe webhook URL: ${ssrfError}`)
     return false
@@ -97,7 +102,7 @@ async function sendWebhook(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, content: text }),
     },
-    followRedirects
+    trusted
   )
 }
 

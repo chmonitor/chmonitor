@@ -65,6 +65,38 @@ describe('deliverReport trust', () => {
     }
   })
 
+  test('a trusted webhook on a private address is sent', async () => {
+    resolved = {
+      channelSettings: {},
+      webhookUrl: 'http://10.0.0.5:8080/hook',
+      webhookUrlTrusted: true,
+    }
+    const f = await withFetch(() => new Response(null, { status: 200 }))
+    try {
+      const result = await deliverReport('owner-1', report)
+      expect(result.channels.webhook).toBe(true)
+      expect(f.calls.map((c) => c.url)).toEqual(['http://10.0.0.5:8080/hook'])
+    } finally {
+      f.restore()
+    }
+  })
+
+  test('a saved webhook on the same private address is not sent', async () => {
+    resolved = {
+      channelSettings: {},
+      webhookUrl: 'http://10.0.0.5:8080/hook',
+      webhookUrlTrusted: false,
+    }
+    const f = await withFetch(() => new Response(null, { status: 200 }))
+    try {
+      const result = await deliverReport('owner-1', report)
+      expect(result.channels.webhook).toBe(false)
+      expect(f.calls).toHaveLength(0)
+    } finally {
+      f.restore()
+    }
+  })
+
   test('a saved ntfy URL refuses redirects', async () => {
     resolved = {
       channelSettings: {},
