@@ -1,6 +1,84 @@
 {
   "notes": [
     {
+      "version": "0.3.9",
+      "date": "2026-10-24",
+      "summary": "Dashboard usage analytics, an optimization plan tab, and agent-friendly alerts.",
+      "bullets": [
+        "Dashboard queries are tagged with user, source, and version, and a new Dashboard Usage page shows usage globally and per user.",
+        "A recommend-only optimization plan tab and agent tool suggest improvements without changing anything.",
+        "Opted-in webhook targets get a structured alert block for agents and a list of top contributors.",
+        "Repeat alerts thread under the first message on Matrix and Telegram.",
+        "The MCP server gains a read-only `get_current_findings` tool.",
+        "The users page shows activity, last login, and per-user detail.",
+        "Hosts without replicated tables show \"not used\" instead of raising replication alerts.",
+        "Agent errors redact table-function credentials, emails, and IPs."
+      ],
+      "screenshots": []
+    },
+    {
+      "version": "0.3.8",
+      "date": "2026-10-23",
+      "summary": "Calmer, richer alerts, Matrix support, and new storage and security views.",
+      "bullets": [
+        "Send alerts to a Matrix or Element room, with one grouped message per sweep.",
+        "Calmer repeat alerts: per-rule and per-severity cooldowns, mute, back-off while a value stays flat, and an optional daily digest.",
+        "New alert rules for dictionaries that fail to load, stuck Distributed send queues, queries nearing the concurrency limit, and disks that will fill within 24 hours.",
+        "Alerts show the same facts on every channel, including deployment name and a dashboard link.",
+        "New storage views for detached parts triage, unread tables, unread columns, unused projections, and hot query shapes.",
+        "An access matrix shows users and roles by database and table, with row policies and quotas.",
+        "Usage pages gain a per-user view with charts, KPI tiles, and filters.",
+        "The agent gains detached-parts triage, docs lookup, and settings-audit tools; PeerDB and Postgres tools turn on when reachable."
+      ],
+      "screenshots": []
+    },
+    {
+      "version": "0.3.7",
+      "date": "2026-10-11",
+      "summary": "A task-based sidebar, an agent tool catalog, PeerDB log grouping, and a declarative alert config.",
+      "bullets": [
+        "The sidebar is regrouped by task, with hub pages for each group and a hover flyout of pinned and recent pages.",
+        "Unavailable pages are hidden by default.",
+        "The AI agent finds its tools through a catalog and a new `search_tools` tool, can read what any dashboard page shows, and defaults to a model from whichever provider key is set.",
+        "Sign in with AnyRouter for the agent, behind a flag, and export conversation history as JSONL.",
+        "PeerDB logs are grouped by mirror, table, or message pattern, with editable alert rules and an alert when the PeerDB API is unreachable.",
+        "Alerts can be defined in a config file, and the Health page lists and renames built-in alerts.",
+        "New insight checks cover broken detached parts, replication queue size, and insert backpressure.",
+        "Cloud shows a banner when the demo host is down."
+      ],
+      "screenshots": []
+    },
+    {
+      "version": "0.3.6",
+      "date": "2026-09-25",
+      "summary": "PeerDB mirror status for the agent, plus custom webhook targets for alerts.",
+      "bullets": [
+        "The AI agent can read PeerDB mirror status with a new read-only tool.",
+        "PeerDB issues now raise alerts, with classification and checks before delivery.",
+        "PeerDB fleet metrics and AI insights are available read-only.",
+        "Add custom webhook targets for alerts.",
+        "Configure custom webhooks from Helm values.",
+        "PeerDB auth and cache isolation gaps are closed.",
+        "The header controls stay right-aligned."
+      ],
+      "screenshots": []
+    },
+    {
+      "version": "0.3.5",
+      "date": "2026-09-21",
+      "summary": "A lighter first-run sidebar, local named connections in the CLI, and security and accessibility hardening.",
+      "bullets": [
+        "Add named connections to the `chm` CLI so you can keep several local clusters and switch between them.",
+        "A slimmer default sidebar shows only day-to-day pages, with hover-add and a More flyout for the rest.",
+        "Add or remove the pages inside an Essential group from a heading dialog.",
+        "Public probe endpoints now have auth and rate-limit guards, and ClickHouse host credentials are redacted in responses.",
+        "Accessibility polish: better labels, focus rings, and status announcements across the dashboard.",
+        "Fixes for small screens: the day switcher, overview tabs, and header title now fit at phone and tablet widths.",
+        "The command palette now opens the highlighted row on Enter, and the What's new dialog is centered."
+      ],
+      "screenshots": []
+    },
+    {
       "version": "0.3.4",
       "date": "2026-08-20",
       "summary": "A Tools menu, workspace roles, Schema Compare, Settings Diff, and TTL inventory.",
@@ -72,6 +150,34 @@
           "alt": "Data Explorer table overview"
         }
       ]
+    },
+    {
+      "version": "0.3.11",
+      "date": "2026-11-04",
+      "summary": "Every page in a group now shows on its hub and in the hover flyout.",
+      "bullets": [
+        "Hub pages list every page in the group.",
+        "The sidebar hover flyout lists every group page, with pins.",
+        "A small gap between sidebar menu rows makes the menu easier to read.",
+        "Group pages are easier to find without opening the full sidebar."
+      ],
+      "screenshots": []
+    },
+    {
+      "version": "0.3.10",
+      "date": "2026-11-03",
+      "summary": "Slack alerts become one tidy digest, plus better mobile touch targets and SQL editor completion.",
+      "bullets": [
+        "Slack alerts use one standing bot message, with changes threaded under it and edited on recovery.",
+        "The Slack digest is compact text with a footer, drawn as a table grouped by rule.",
+        "Digests are sent only when open findings change, and updates include a delta line.",
+        "A copyable coding-agent prompt helps you fix an insight on your own setup.",
+        "The SQL editor suggests schema-aware completions as you type.",
+        "The user usage page gains tabs, a daily chart, and a full-width hour heatmap.",
+        "Mobile polish: 44px touch targets, 12px minimum text, and a dismissible demo outage notice.",
+        "Conversations persist under trusted-proxy auth, and the dashboard loads Sentry and PostHog when the browser is idle."
+      ],
+      "screenshots": []
     },
     {
       "version": "0.3.1",
