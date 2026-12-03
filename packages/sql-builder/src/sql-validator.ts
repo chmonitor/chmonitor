@@ -104,9 +104,18 @@ export const SQL_PATTERNS = {
    */
   INTO_FILE_WRITE: /\bINTO\s+(OUTFILE|FILE)\b/i,
 
-  /** Dangerous ClickHouse table functions that access external resources */
+  /**
+   * ClickHouse table functions that read from external sources (network,
+   * local files, other databases, data lakes). Derived from
+   * `system.table_functions` (26.5). Pure in-memory or system-internal
+   * functions (numbers, generateRandom, merge, view, values, format, cluster,
+   * clusterAllReplicas, ...) are intentionally not listed.
+   *
+   * The name may be wrapped in backticks or double quotes; quoted names are
+   * normalized before scanning (see {@link unquoteCallNames}).
+   */
   DANGEROUS_FUNCTIONS:
-    /\b(remote|remoteSecure|url|urlCluster|s3|s3Cluster|hdfs|input|jdbc|odbc|mysql|postgresql|file|fileCluster|executable|mongodb|redis|azureBlobStorage|gcs)\s*\(/i,
+    /\b(remote|remoteSecure|url|urlCluster|s3|s3Cluster|hdfs|hdfsCluster|input|jdbc|odbc|mysql|postgresql|sqlite|file|fileCluster|filesystem|executable|mongodb|redis|hive|ytsaurus|arrowFlight|azureBlobStorage|azureBlobStorageCluster|gcs|oss|cosn|deltaLake|deltaLakeCluster|deltaLakeS3|deltaLakeS3Cluster|deltaLakeAzure|deltaLakeAzureCluster|deltaLakeLocal|hudi|hudiCluster|iceberg|icebergCluster|icebergS3|icebergS3Cluster|icebergAzure|icebergAzureCluster|icebergHDFS|icebergHDFSCluster|icebergLocal|icebergLocalCluster|paimon|paimonCluster|paimonS3|paimonS3Cluster|paimonAzure|paimonAzureCluster|paimonHDFS|paimonHDFSCluster|paimonLocal|prometheusQuery|prometheusQueryRange)["`]?\s*\(/i,
 } as const
 
 /**
@@ -242,6 +251,39 @@ export function stripSqlComments(
 }
 
 /**
+ * Replace a quoted identifier that directly precedes `(` with its decoded bare
+ * name, so `\`url\`(...)` and `"url"(...)` are scanned like `url(...)`.
+ * ClickHouse decodes the same escapes inside quoted identifiers as in string
+ * literals (e.g. `\\x72`), so they are decoded here too. Only identifiers in
+ * call position are touched; other quoted text is left as is.
+ *
+ * @internal
+ */
+function unquoteCallNames(sql: string): string {
+  const escapes: Record<string, string> = {
+    n: '\n',
+    t: '\t',
+    r: '\r',
+    b: '\b',
+    f: '\f',
+    a: '\x07',
+    v: '\v',
+    '0': '\0',
+  }
+  return sql.replace(
+    /(["`])((?:[^\\]|\\[\s\S])*?)\1(?=\s*\()/g,
+    (_m, quote: string, body: string) =>
+      body
+        .replace(/\\x([0-9a-fA-F]{2})/g, (_x, h: string) =>
+          String.fromCharCode(Number.parseInt(h, 16))
+        )
+        .split(quote + quote)
+        .join(quote)
+        .replace(/\\([\s\S])/g, (_e, c: string) => escapes[c] ?? c)
+  )
+}
+
+/**
  * Validate SQL query for basic safety and correctness
  *
  * Detects common SQL injection patterns and ensures the query is non-empty.
@@ -283,7 +325,10 @@ export function validateSqlQuery(sql: string): void {
   // rely on it — is unchanged). Text inside a literal is data, never executable
   // SQL: `WHERE query LIKE '%DROP TABLE%'` and `LIKE '%s3(%'` are routine
   // monitoring queries and must not read as DDL or a table-function call.
-  const scannable = stripSqlComments(sql, { blankLiterals: true })
+  // Quoted names in call position are decoded so `url`(...) reads as url(...).
+  const scannable = unquoteCallNames(
+    stripSqlComments(sql, { blankLiterals: true })
+  )
 
   for (const pattern of SQL_INJECTION_PATTERNS) {
     if (pattern.test(scannable)) {
