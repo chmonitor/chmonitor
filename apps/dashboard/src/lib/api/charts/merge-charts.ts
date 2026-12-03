@@ -156,13 +156,10 @@ export const mergeCharts: Record<string, ChartQueryBuilder> = {
       {
         key: 'totalMem',
         query: `
-          SELECT metric, value as total, formatReadableSize(total) AS readable_total
+          SELECT minIf(value, value > 0) AS total,
+                 formatReadableSize(total) AS readable_total
           FROM system.asynchronous_metrics
-          WHERE
-              metric = 'CGroupMemoryUsed'
-              OR metric = 'OSMemoryTotal'
-          ORDER BY metric ASC
-          LIMIT 1
+          WHERE metric IN ('CGroupMemoryTotal', 'OSMemoryTotal')
         `,
       },
       {

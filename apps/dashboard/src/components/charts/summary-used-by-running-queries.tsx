@@ -29,7 +29,7 @@ export const ChartSummaryUsedByRunningQueries =
         memory_usage: number
         readable_memory_usage: string
       }[]
-      totalMem: { metric: string; total: number; readable_total: string }[]
+      totalMem: { total: number; readable_total: string }[]
       todayQueryCount: { query_count: number }[]
       rowsReadWritten: {
         rows_read: number
@@ -52,7 +52,6 @@ export const ChartSummaryUsedByRunningQueries =
           readable_memory_usage: string
         }>(data, 'main'),
         totalMem: extractNestedData<{
-          metric: string
           total: number
           readable_total: string
         }>(data, 'totalMem'),

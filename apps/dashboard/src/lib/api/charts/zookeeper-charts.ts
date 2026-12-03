@@ -12,9 +12,9 @@ export const zookeeperCharts: Record<string, ChartQueryBuilder> = {
       query: `
     SELECT
       ${applyInterval(interval, 'event_time')},
-      SUM(CurrentMetric_ZooKeeperRequest) AS ZookeeperRequests,
+      avg(CurrentMetric_ZooKeeperRequest) AS ZookeeperRequests,
       formatReadableQuantity(ZookeeperRequests) AS readable_ZookeeperRequests,
-      SUM(CurrentMetric_ZooKeeperWatch) AS ZooKeeperWatch,
+      avg(CurrentMetric_ZooKeeperWatch) AS ZooKeeperWatch,
       formatReadableQuantity(ZooKeeperWatch) AS readable_ZooKeeperWatch
     FROM merge('system', '^metric_log')
     ${timeFilter ? `WHERE ${timeFilter}` : ''}
