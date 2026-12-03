@@ -16,7 +16,7 @@
  * - Worker env bindings take precedence over process.env via `readEnv()`.
  */
 
-import type { FeaturePermission } from './types'
+import type { FeatureId, FeaturePermission } from './types'
 
 import { getFileFeatureOverrides } from './config-file'
 import {
@@ -78,6 +78,21 @@ function splitFeatureList(value: string | undefined): string[] {
     .filter(Boolean)
 }
 
+/** An unknown id is logged and skipped, like an invalid `_ACCESS` value. */
+function parseListFeatureId(
+  name: string,
+  value: string
+): FeatureId | undefined {
+  try {
+    return normalizeFeatureId(value)
+  } catch (error) {
+    console.warn(
+      `[feature-permissions] Ignoring ${name} entry: ${error instanceof Error ? error.message : String(error)}`
+    )
+    return undefined
+  }
+}
+
 function parseEnvFeatureOverrides(): FeatureOverrides {
   // Start from the file; every env override below merges on top, so an
   // explicit env var always wins. Build-time SSR gate keeps node:fs out of
@@ -87,18 +102,20 @@ function parseEnvFeatureOverrides(): FeatureOverrides {
     : {}
 
   for (const feature of splitFeatureList(readEnv('CHM_DISABLED_FEATURES'))) {
+    const id = parseListFeatureId('CHM_DISABLED_FEATURES', feature)
+    if (!id) continue
     overrides = mergeFeatureOverrides(overrides, {
-      [normalizeFeatureId(feature)]: { enabled: false },
+      [id]: { enabled: false },
     })
   }
 
   for (const feature of splitFeatureList(
     readEnv('CHM_AUTH_REQUIRED_FEATURES')
   )) {
+    const id = parseListFeatureId('CHM_AUTH_REQUIRED_FEATURES', feature)
+    if (!id) continue
     overrides = mergeFeatureOverrides(overrides, {
-      [normalizeFeatureId(feature)]: {
-        access: 'authenticated' as FeatureAccess,
-      },
+      [id]: { access: 'authenticated' as FeatureAccess },
     })
   }
 
