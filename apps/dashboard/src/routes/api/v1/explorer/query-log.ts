@@ -18,6 +18,8 @@ import { sanitizeDbQueryError } from '@/lib/api/error-handler/sanitize-error'
 import { bridgeClickHouseEnv } from '@/lib/api/server-env'
 import { ApiErrorType } from '@/lib/api/types'
 import { isDemoHostBlockedForRequest } from '@/lib/cloud/reject-demo-host'
+import { TABLES_FEATURE_PERMISSION } from '@/lib/feature-permissions/permissions'
+import { authorizeFeatureRequest } from '@/lib/feature-permissions/server'
 
 // Columns available across supported ClickHouse versions (>= 22.8). Version
 // -specific columns (e.g. `projections`) are intentionally omitted; projection
@@ -61,6 +63,12 @@ export const Route = createFileRoute('/api/v1/explorer/query-log')({
       GET: async ({ request }) => {
         const bindings = env as Record<string, string | undefined>
         bridgeClickHouseEnv(bindings)
+
+        const authError = await authorizeFeatureRequest(
+          TABLES_FEATURE_PERMISSION,
+          request
+        )
+        if (authError) return authError
 
         const { searchParams } = new URL(request.url)
         const hostIdRaw = searchParams.get('hostId')

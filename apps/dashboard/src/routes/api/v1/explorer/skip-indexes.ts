@@ -13,6 +13,8 @@ import { bridgeClickHouseEnv } from '@/lib/api/server-env'
 import { getTableQuery } from '@/lib/api/table-registry'
 import { ApiErrorType } from '@/lib/api/types'
 import { isDemoHostBlockedForRequest } from '@/lib/cloud/reject-demo-host'
+import { TABLES_FEATURE_PERMISSION } from '@/lib/feature-permissions/permissions'
+import { authorizeFeatureRequest } from '@/lib/feature-permissions/server'
 
 export const Route = createFileRoute('/api/v1/explorer/skip-indexes')({
   server: {
@@ -20,6 +22,12 @@ export const Route = createFileRoute('/api/v1/explorer/skip-indexes')({
       GET: async ({ request }) => {
         const bindings = env as Record<string, string | undefined>
         bridgeClickHouseEnv(bindings)
+
+        const authError = await authorizeFeatureRequest(
+          TABLES_FEATURE_PERMISSION,
+          request
+        )
+        if (authError) return authError
 
         const { searchParams } = new URL(request.url)
 
