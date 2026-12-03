@@ -1,10 +1,11 @@
 ---
-description: Query ClickHouse system tables from Grafana panels alongside chmonitor — copy-paste SQL for running queries, slow queries, merges, parts, and replication lag.
+description: "Add Grafana panels for ClickHouse system tables next to chmonitor: copy-paste SQL for running queries, slow queries, merges, parts and replication."
+seoTitle: Grafana dashboards for ClickHouse system tables
 icon: AreaChart
 title: Grafana bridge
 ---
 
-Run chmonitor and Grafana side by side on the same ClickHouse cluster. There is no official integration and no special bridge process — both tools query ClickHouse system tables directly using the ClickHouse HTTP or native protocol. This page walks through the setup and gives you copy-paste panel queries derived from the same SQL chmonitor uses internally.
+You can run Grafana next to chmonitor on the same ClickHouse cluster by pointing Grafana's ClickHouse data source at the system tables. There is no official integration and no bridge process: both tools query ClickHouse directly over the HTTP or native protocol. This page gives the setup and copy-paste panel queries derived from the SQL chmonitor uses internally.
 
 <Callout type="info" title="Community recipe">
 This is a community starting point, not an officially maintained integration. The queries are adapted from chmonitor's query configs and target ClickHouse v23.8+. Use them as a baseline and adjust to your schema version.
@@ -233,6 +234,7 @@ See [Least-privilege connection presets](/reference/connection-presets) for a co
 
 <Cards>
   <Card title="Connection presets" href="/reference/connection-presets" description="Least-privilege ClickHouse users for the dashboard and Grafana." />
+  <Card title="Grafana vs Datadog for ClickHouse" href="/guide/guides/clickhouse-monitoring-grafana-vs-datadog" description="When to use Grafana, Datadog or chmonitor for ClickHouse monitoring." />
   <Card title="Support matrix" href="/reference/support-matrix" description="Which ClickHouse versions and distributions are supported." />
   <Card title="Enable system tables" href="/guide/getting-started/clickhouse-enable-system-tables" description="Turn on query_log and the other system tables these panels read." />
 </Cards>

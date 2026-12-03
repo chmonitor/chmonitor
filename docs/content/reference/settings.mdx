@@ -1,14 +1,12 @@
 ---
 updated: 2026-10-11
-description: Configure alert thresholds, browser connections, AI agent options, UI theme, and workspace navigation from the in-app Settings dialog, or via server-side environment variables.
+title: Settings
+seoTitle: chmonitor in-app settings and server config
+description: Change alert thresholds, browser connections, agent options, theme and navigation in the chmonitor Settings dialog, or use server env vars.
 icon: Cog
 ---
 
-# Settings
-
-The in-app Settings page (feature id: `settings`, route `/settings`) lets
-operators configure alert thresholds, manage browser connections, tune agent
-session options, and change the UI theme — without redeploying.
+The chmonitor Settings dialog lets you change alert thresholds, browser connections, agent session options, the UI theme and sidebar navigation without redeploying. It is the `settings` feature (route `/settings`). Most operational configuration is done with server-side [environment variables](/reference/environment-variables) instead.
 
 To reach it, open the dashboard and click the **Settings** gear (or ⌘,).
 Workspace / Navigation lives in that dialog, not on the `/settings`
@@ -130,6 +128,8 @@ CHM_FEATURE_SETTINGS_ACCESS=authenticated
 # Disable the Settings page entirely (removes it from nav)
 CHM_FEATURE_SETTINGS_ENABLED=false
 ```
+
+Every feature id follows the same `CHM_FEATURE_{ID}_ACCESS` / `CHM_FEATURE_{ID}_ENABLED` pattern; see [Feature permissions](/reference/environment-variables#feature-permissions) and the [Feature permissions guide](/operate/advanced/feature-permissions).
 
 </Tab>
 <Tab value="Config file">

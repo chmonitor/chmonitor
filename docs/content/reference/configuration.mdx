@@ -1,12 +1,11 @@
 ---
-description: How chmonitor reads configuration — sources, precedence, and links to the full reference for each category.
+title: Configuration reference
+seoTitle: "chmonitor configuration: sources and precedence"
+description: "How chmonitor, a ClickHouse monitoring dashboard, reads configuration: sources, precedence, and where each setting category is documented."
 icon: FileCog
 ---
 
-# Configuration
-
-Read this first to understand how chmonitor loads settings and which category
-lives where. Then follow the links to each detailed reference.
+chmonitor reads its settings from environment variables, with one canonical `CHM_*` name per setting. Set that name once and the build derives the browser-side `VITE_*` value. This page explains the sources, their precedence, and which category lives where.
 
 ## How configuration works
 
@@ -27,7 +26,7 @@ earlier one:
 | Environment variables | All settings | Primary surface. Server vars take effect on restart; client vars require a rebuild. |
 | Browser localStorage | Per-user UI state | Time range, alert settings, connection list. Not server config. |
 
-## One canonical name per setting
+## Which variable name is canonical?
 
 Settings the browser needs (auth provider, cloud mode, feature flags) are inlined
 into the client bundle at build time as `VITE_*` vars. You set each one **once**:
@@ -50,7 +49,7 @@ and redeploy** — it is not a runtime-only change.
 </Callout>
 
 If you are migrating from a v0.2 Next.js deployment, the legacy `NEXT_PUBLIC_*`
-prefix is no longer read — rename to the canonical `CHM_*` name.
+prefix is no longer read — rename to the canonical `CHM_*` name. See [Migrate to v0.3](/reference/migrating/v0-3) for the full rename list.
 
 ## Configuration categories
 
@@ -188,7 +187,7 @@ Full reference: [Environment variables — analytics and branding](/reference/en
 </Accordion>
 </Accordions>
 
-## Where to set variables
+## Where do I set variables?
 
 <Tabs items={["Docker", "Kubernetes / Helm", "Cloudflare Workers", "Vercel", "Self-hosted Node"]}>
 <Tab value="Docker">

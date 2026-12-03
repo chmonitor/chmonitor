@@ -1,12 +1,12 @@
 ---
 updated: 2026-10-11
-description: Full reference for every chmonitor environment variable, grouped by category with build-time vs runtime notes.
+title: Environment variables
+seoTitle: chmonitor environment variables reference
+description: Every environment variable chmonitor reads for ClickHouse monitoring, grouped by area, with defaults and build-time versus runtime notes.
 icon: Variable
 ---
 
-# Environment Variables
-
-Self-hosters need three vars. Everything else is optional and listed here.
+chmonitor needs only three environment variables to connect to ClickHouse: `CLICKHOUSE_HOST`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD`. Every other variable is optional and listed on this page.
 
 <ConfigTabs groupId="deploy" items={['.env', 'Docker', 'Kubernetes']}>
 <ConfigTab value=".env">
@@ -974,6 +974,19 @@ Injected at build time for the About page.
 | `CLICKHOUSE_EXCLUDE_USER_DEFAULT` | Comma-separated usernames excluded from history-queries by default, and hidden on `/usage` by the "Hide system users" toggle. |
 
 See [Migrate to v0.3](/reference/migrating/v0-3) for the full rename list.
+
+## FAQ
+
+### How do I set CLICKHOUSE_HOST for several ClickHouse clusters?
+Use comma-separated values in `CLICKHOUSE_HOST`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD`; the position in each list maps to the same host, and `CLICKHOUSE_NAME` sets display labels. See [Multiple hosts](/operate/advanced/multiple-hosts).
+
+### Which variables need a rebuild and which only a restart?
+Server-only variables take effect after a restart. Settings the browser also needs (auth provider, cloud mode, some feature flags) are inlined at build time, so changing them needs a rebuild and redeploy.
+
+### Why is my VITE_ variable ignored?
+Set the canonical `CHM_*` name instead. The build derives the client `VITE_*` value from it, so setting `VITE_*` directly is only an override. Legacy `NEXT_PUBLIC_*` names are no longer read; see [Migrate to v0.3](/reference/migrating/v0-3).
+
+For connection problems, see [Connection errors](/guide/guides/connection-errors) and the [FAQ](/reference/faq).
 
 ## Related
 

@@ -1,10 +1,11 @@
 ---
-description: HTTP API discovery, the public OpenAPI document, authentication, and the stable endpoints agents and scripts should start with.
+description: "Discover the chmonitor HTTP API for ClickHouse monitoring: the API catalog, the public OpenAPI document, authentication, and starter endpoints."
+seoTitle: chmonitor HTTP API and OpenAPI spec
 icon: Braces
 title: HTTP API
 ---
 
-chmonitor exposes a versioned HTTP API under `/api/v1`. Agents and scripts should discover it from the live catalog — do not hard-code individual paths when a catalog or OpenAPI document is available.
+The chmonitor HTTP API is a versioned API under `/api/v1` that returns ClickHouse monitoring data as JSON. Discover it from the live API catalog or the public OpenAPI document instead of hard-coding paths.
 
 <Callout type="info" title="Prefer discovery over hard-coded paths">
 Start from `GET /.well-known/api-catalog` or `GET /api/v1/openapi.json`. The OpenAPI document is public (no session or API key) and is the stable contract.

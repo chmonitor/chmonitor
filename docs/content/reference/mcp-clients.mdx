@@ -1,10 +1,11 @@
 ---
-description: Connect Claude Desktop, Cursor, Claude Code, or any MCP-compatible client to your chmonitor deployment.
+description: "Connect Claude Desktop, Claude Code, Cursor or any MCP client to chmonitor to query ClickHouse: config snippets, API key auth and example prompts."
+seoTitle: Connect Claude and Cursor to ClickHouse MCP
 icon: PlugZap
 title: MCP client setup
 ---
 
-Connect Claude Desktop, Cursor, Claude Code, or any MCP-compatible client to your chmonitor deployment, step by step. The server-side reference (endpoint, tools, security model) is at [MCP Server](/reference/mcp-server).
+To connect Claude Desktop, Claude Code or Cursor to chmonitor, add your deployment's `/api/mcp` URL to the client config, with a `chm_` API key if auth is enabled. This page has the steps for each client; the endpoint, tools and security model are in [MCP Server](/reference/mcp-server).
 
 ## Before you start
 
@@ -191,6 +192,22 @@ Paste any of these into Claude, Cursor, or your MCP client after connecting:
 
 - "What is the current memory usage of the ClickHouse server?"
 - "How many active connections are there and what is the server uptime?"
+
+## FAQ
+
+### Do I need an API key to connect an MCP client?
+Only if auth is enabled. When `CHM_API_KEY_SECRET` or Clerk is configured, every request needs a bearer token; with neither, the endpoint accepts anonymous requests. See [API keys](/operate/authentication/api-keys).
+
+### Can an MCP client change data in ClickHouse?
+No. All tools run read-only queries (SELECT only) as the ClickHouse user the dashboard is configured with, so visibility is bounded by that user's grants. See [Connection presets](/reference/connection-presets) for a least-privilege user.
+
+### Why does my MCP client get HTTP 429?
+The `/api/mcp` endpoint allows 30 requests per minute per IP by default; raise it with `RATE_LIMIT_MCP_PER_MIN`. On Cloudflare Workers the fleet-wide limit uses the `CHM_RATE_LIMIT_MCP` binding. See [Rate limiting](/reference/environment-variables#rate-limiting).
+
+### How long does a chm_ API key last?
+30 days by default. You can pass `days` (1 to 365) when you issue the key.
+
+For client errors not covered here, see the [FAQ](/reference/faq).
 
 ## Related
 

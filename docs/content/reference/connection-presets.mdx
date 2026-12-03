@@ -1,17 +1,16 @@
 ---
-description: Create a least-privilege read-only ClickHouse user for chmonitor on OSS, Altinity, and ClickHouse Cloud deployments.
+description: Create a least-privilege read-only ClickHouse user for chmonitor on self-managed ClickHouse, Altinity and ClickHouse Cloud, with copy-paste SQL.
+seoTitle: Create a read-only ClickHouse monitoring user
 icon: Link2
-title: Connection Presets
+title: Connection presets
 ---
 
-chmonitor only reads ClickHouse system tables — it never issues writes, DDL, or
-schema changes. Run it under a dedicated read-only user to follow the principle of
-least privilege and limit the blast radius if credentials are exposed.
+Create a dedicated ClickHouse user with a `readonly = 2` profile and `GRANT SELECT ON system.*` for chmonitor. chmonitor only reads system tables and never issues writes, DDL, or schema changes, so a read-only user limits the damage if credentials are exposed.
 
 This page shows how to create that user on each supported deployment type and how
 to wire it into the chmonitor env vars.
 
-## Why a dedicated read-only user
+## Why use a dedicated read-only user?
 
 <Cards>
   <Card title="Least privilege" description="chmonitor only needs SELECT on system.* (and optionally databases you want to explore). Nothing more." />
@@ -178,6 +177,8 @@ what the application code does.
 <Cards>
 <Card title="Environment variables" href="/reference/environment-variables" description="Full variable reference for wiring the connection." />
 <Card title="Configuration" href="/reference/configuration" description="How chmonitor reads settings and which category lives where." />
+<Card title="GRANT syntax" href="/guide/guides/clickhouse-grant-syntax" description="ClickHouse GRANT syntax for the privileges used here." />
+<Card title="Connection errors" href="/guide/guides/connection-errors" description="Fix access denied, auth failed and other test-connection failures." />
 <Card title="Multiple hosts" href="/operate/advanced/multiple-hosts" description="Monitor several ClickHouse hosts at once." />
 <Card title="Support matrix" href="/reference/support-matrix" description="Per-table availability across distributions and versions." />
 </Cards>
