@@ -23,7 +23,7 @@ spec:
         fsGroup: 1001
       containers:
         - name: chmonitor
-          image: ghcr.io/chmonitor/chmonitor:0.3.11 # x-release-please-version
+          image: ghcr.io/chmonitor/chmonitor:0.3.12 # x-release-please-version
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
