@@ -1153,14 +1153,15 @@ describe.skipIf(actuallyMocked)('validateSqlQuery', () => {
     })
 
     test('quoted call-name unquoting is linear', () => {
-      const sql = `SELECT 1 ${'"a" '.repeat(10000)}`
-      const start = performance.now()
-      try {
-        validateSqlQuery(sql)
-      } catch {
-        /* rejection is fine */
+      for (const tail of ['"a" '.repeat(10000), '"'.repeat(40001)]) {
+        const start = performance.now()
+        try {
+          validateSqlQuery(`SELECT 1 ${tail}`)
+        } catch {
+          /* rejection is fine */
+        }
+        expect(performance.now() - start).toBeLessThan(500)
       }
-      expect(performance.now() - start).toBeLessThan(500)
     })
 
     test('blocks file() hidden behind dollar-quoted strings and nested comments', () => {

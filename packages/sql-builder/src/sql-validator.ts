@@ -310,17 +310,56 @@ function unquoteCallNames(sql: string): string {
     v: '\v',
     '0': '\0',
   }
-  return sql.replace(
-    /(["`])((?:\\[\s\S]|\1\1|(?!\1)[^\\])*?)\1(?=\s*\()/g,
-    (_m, quote: string, body: string) =>
-      body
-        .replace(/\\x([0-9a-fA-F]{2})/g, (_x, h: string) =>
-          String.fromCharCode(Number.parseInt(h, 16))
-        )
-        .split(quote + quote)
-        .join(quote)
-        .replace(/\\([\s\S])/g, (_e, c: string) => escapes[c] ?? c)
-  )
+  const decode = (quote: string, body: string): string =>
+    body
+      .replace(/\\x([0-9a-fA-F]{2})/g, (_x, h: string) =>
+        String.fromCharCode(Number.parseInt(h, 16))
+      )
+      .split(quote + quote)
+      .join(quote)
+      .replace(/\\([\s\S])/g, (_e, c: string) => escapes[c] ?? c)
+
+  // Single pass: each quoted token is scanned once, so the cost stays linear
+  // in the input length (a regex here backtracks on runs of doubled quotes).
+  let out = ''
+  let i = 0
+  while (i < sql.length) {
+    const quote = sql[i]
+    if (quote !== '"' && quote !== '`') {
+      out += quote
+      i++
+      continue
+    }
+    let j = i + 1
+    let closed = -1
+    while (j < sql.length) {
+      const ch = sql[j]
+      if (ch === '\\') {
+        j += 2
+      } else if (ch === quote) {
+        if (sql[j + 1] === quote) {
+          j += 2
+        } else {
+          closed = j
+          break
+        }
+      } else {
+        j++
+      }
+    }
+    if (closed < 0) {
+      out += sql.slice(i)
+      break
+    }
+    let k = closed + 1
+    while (k < sql.length && /\s/.test(sql[k])) k++
+    out +=
+      sql[k] === '('
+        ? decode(quote, sql.slice(i + 1, closed))
+        : sql.slice(i, closed + 1)
+    i = closed + 1
+  }
+  return out
 }
 
 /**
