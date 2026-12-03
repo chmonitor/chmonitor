@@ -53,6 +53,10 @@ pub async fn run(
     // Gentle, best-effort "update available" hint (opt out with
     // CHM_NO_UPDATE_CHECK=1). Never fails the command.
     update::hint(client).await;
+    if report.checks_run == 0 {
+        // Nothing executed (for example no SELECT grants): not a healthy result.
+        return Ok(2);
+    }
     if report
         .findings
         .iter()

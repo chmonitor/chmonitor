@@ -71,11 +71,20 @@ pub struct Finding {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct SkippedCheck {
+    pub check: &'static str,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct Report {
     pub host: String,
     pub version: String,
     pub uptime_seconds: u64,
+    /// Checks whose query actually executed.
     pub checks_run: usize,
+    /// Checks that could not run (query failed); not counted in `checks_run`.
+    pub skipped: Vec<SkippedCheck>,
     pub findings: Vec<Finding>,
     pub score: u32,
 }
@@ -297,18 +306,96 @@ fn format_duration(seconds: f64) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Checks — each is one cheap read-only query + a pure classifier.
+// Checks — each is one cheap read-only query (`*_SQL`) + a pure function that
+// turns its rows into at most one finding.
 // ---------------------------------------------------------------------------
 
-async fn check_error_rate(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT countIf(type = 'ExceptionWhileProcessing') * 100.0 / nullIf(count(), 0) AS value \
-         FROM system.query_log WHERE event_time > now() - INTERVAL 1 HOUR",
-    )
-    .await
-    .ok()?;
+const ERROR_RATE_SQL: &str =
+    "SELECT countIf(type = 'ExceptionWhileProcessing') * 100.0 / nullIf(count(), 0) AS value \
+         FROM system.query_log WHERE event_time > now() - INTERVAL 1 HOUR";
+
+const SLOW_QUERIES_SQL: &str =
+    "SELECT quantile(0.95)(query_duration_ms) AS value FROM system.query_log \
+         WHERE type = 'QueryFinish' AND event_time > now() - INTERVAL 1 HOUR";
+
+const FRAGMENTED_PARTS_SQL: &str =
+    "SELECT database, table, count() AS value, formatReadableSize(sum(bytes_on_disk)) AS size \
+         FROM system.parts WHERE active GROUP BY database, table ORDER BY value DESC LIMIT 1";
+
+const COMPRESSION_SQL: &str = "SELECT database, table, \
+         round(sum(data_compressed_bytes) * 1.0 / nullIf(sum(data_uncompressed_bytes), 0), 3) AS value, \
+         formatReadableSize(sum(data_uncompressed_bytes)) AS uncompressed \
+         FROM system.parts WHERE active GROUP BY database, table \
+         HAVING sum(data_uncompressed_bytes) > 1073741824 ORDER BY value DESC LIMIT 1";
+
+const READONLY_REPLICAS_SQL: &str =
+    "SELECT count() AS value FROM system.replicas WHERE is_readonly";
+
+const REPLICATION_LAG_SQL: &str = "SELECT max(absolute_delay) AS value FROM system.replicas";
+
+const DETACHED_PARTS_SQL: &str = "SELECT count() AS value FROM system.detached_parts";
+
+const STUCK_MUTATIONS_SQL: &str =
+    "SELECT count() AS value FROM system.mutations WHERE is_done = 0 AND latest_fail_reason != ''";
+
+const LONG_RUNNING_QUERY_SQL: &str =
+    "SELECT max(elapsed) AS value, countIf(elapsed > 60) AS over_minute FROM system.processes";
+
+const LONG_RUNNING_MERGE_SQL: &str = "SELECT max(elapsed) AS value FROM system.merges";
+
+const FAILED_DICTIONARIES_SQL: &str =
+    "SELECT count() AS value FROM system.dictionaries WHERE status = 'FAILED'";
+
+const DISK_USAGE_SQL: &str =
+    "SELECT name, round((1 - free_space / nullIf(total_space, 0)) * 100, 1) AS value \
+         FROM system.disks ORDER BY value DESC LIMIT 1";
+
+type CheckFn = fn(&[Value]) -> Option<Finding>;
+
+const CHECKS: &[(&str, &str, CheckFn)] = &[
+    ("error_rate", ERROR_RATE_SQL, check_error_rate),
+    ("slow_queries", SLOW_QUERIES_SQL, check_slow_queries),
+    (
+        "fragmented_parts",
+        FRAGMENTED_PARTS_SQL,
+        check_fragmented_parts,
+    ),
+    ("compression", COMPRESSION_SQL, check_compression),
+    (
+        "readonly_replicas",
+        READONLY_REPLICAS_SQL,
+        check_readonly_replicas,
+    ),
+    (
+        "replication_lag",
+        REPLICATION_LAG_SQL,
+        check_replication_lag,
+    ),
+    ("detached_parts", DETACHED_PARTS_SQL, check_detached_parts),
+    (
+        "stuck_mutations",
+        STUCK_MUTATIONS_SQL,
+        check_stuck_mutations,
+    ),
+    (
+        "long_running_query",
+        LONG_RUNNING_QUERY_SQL,
+        check_long_running_query,
+    ),
+    (
+        "long_running_merge",
+        LONG_RUNNING_MERGE_SQL,
+        check_long_running_merge,
+    ),
+    (
+        "failed_dictionaries",
+        FAILED_DICTIONARIES_SQL,
+        check_failed_dictionaries,
+    ),
+    ("disk_usage", DISK_USAGE_SQL, check_disk_usage),
+];
+
+fn check_error_rate(rows: &[Value]) -> Option<Finding> {
     let value = row_f64(rows.first()?, "value")?;
     let severity = classify_error_rate(value)?;
     Some(Finding {
@@ -323,15 +410,7 @@ async fn check_error_rate(client: &Client, cfg: &ChConfig) -> Option<Finding> {
     })
 }
 
-async fn check_slow_queries(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT quantile(0.95)(query_duration_ms) AS value FROM system.query_log \
-         WHERE type = 'QueryFinish' AND event_time > now() - INTERVAL 1 HOUR",
-    )
-    .await
-    .ok()?;
+fn check_slow_queries(rows: &[Value]) -> Option<Finding> {
     let value = row_f64(rows.first()?, "value")?;
     let severity = classify_slow_p95(value)?;
     Some(Finding {
@@ -346,15 +425,7 @@ async fn check_slow_queries(client: &Client, cfg: &ChConfig) -> Option<Finding> 
     })
 }
 
-async fn check_fragmented_parts(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT database, table, count() AS value, formatReadableSize(sum(bytes_on_disk)) AS size \
-         FROM system.parts WHERE active GROUP BY database, table ORDER BY value DESC LIMIT 1",
-    )
-    .await
-    .ok()?;
+fn check_fragmented_parts(rows: &[Value]) -> Option<Finding> {
     let row = rows.first()?;
     let count = row_u64(row, "value")?;
     let severity = classify_fragmented_parts(count)?;
@@ -372,18 +443,7 @@ async fn check_fragmented_parts(client: &Client, cfg: &ChConfig) -> Option<Findi
     })
 }
 
-async fn check_compression(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT database, table, \
-         round(sum(data_compressed_bytes) * 1.0 / nullIf(sum(data_uncompressed_bytes), 0), 3) AS value, \
-         formatReadableSize(sum(data_uncompressed_bytes)) AS uncompressed \
-         FROM system.parts WHERE active GROUP BY database, table \
-         HAVING sum(data_uncompressed_bytes) > 1073741824 ORDER BY value DESC LIMIT 1",
-    )
-    .await
-    .ok()?;
+fn check_compression(rows: &[Value]) -> Option<Finding> {
     let row = rows.first()?;
     let ratio = row_f64(row, "value")?;
     let severity = classify_compression(ratio)?;
@@ -402,14 +462,7 @@ async fn check_compression(client: &Client, cfg: &ChConfig) -> Option<Finding> {
     })
 }
 
-async fn check_readonly_replicas(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT count() AS value FROM system.replicas WHERE is_readonly",
-    )
-    .await
-    .ok()?;
+fn check_readonly_replicas(rows: &[Value]) -> Option<Finding> {
     let count = row_u64(rows.first()?, "value")?;
     let severity = classify_readonly_replicas(count)?;
     Some(Finding {
@@ -427,14 +480,7 @@ async fn check_readonly_replicas(client: &Client, cfg: &ChConfig) -> Option<Find
     })
 }
 
-async fn check_replication_lag(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT max(absolute_delay) AS value FROM system.replicas",
-    )
-    .await
-    .ok()?;
+fn check_replication_lag(rows: &[Value]) -> Option<Finding> {
     let seconds = row_f64(rows.first()?, "value")?;
     let severity = classify_replication_lag(seconds)?;
     Some(Finding {
@@ -449,14 +495,7 @@ async fn check_replication_lag(client: &Client, cfg: &ChConfig) -> Option<Findin
     })
 }
 
-async fn check_detached_parts(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT count() AS value FROM system.detached_parts",
-    )
-    .await
-    .ok()?;
+fn check_detached_parts(rows: &[Value]) -> Option<Finding> {
     let count = row_u64(rows.first()?, "value")?;
     let severity = classify_detached_parts(count)?;
     Some(Finding {
@@ -470,14 +509,7 @@ async fn check_detached_parts(client: &Client, cfg: &ChConfig) -> Option<Finding
     })
 }
 
-async fn check_stuck_mutations(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT count() AS value FROM system.mutations WHERE is_done = 0 AND latest_fail_reason != ''",
-    )
-    .await
-    .ok()?;
+fn check_stuck_mutations(rows: &[Value]) -> Option<Finding> {
     let count = row_u64(rows.first()?, "value")?;
     let severity = classify_stuck_mutations(count)?;
     Some(Finding {
@@ -495,14 +527,7 @@ async fn check_stuck_mutations(client: &Client, cfg: &ChConfig) -> Option<Findin
     })
 }
 
-async fn check_long_running_query(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT max(elapsed) AS value, countIf(elapsed > 60) AS over_minute FROM system.processes",
-    )
-    .await
-    .ok()?;
+fn check_long_running_query(rows: &[Value]) -> Option<Finding> {
     let row = rows.first()?;
     let seconds = row_f64(row, "value")?;
     let severity = classify_long_running(seconds)?;
@@ -524,14 +549,7 @@ async fn check_long_running_query(client: &Client, cfg: &ChConfig) -> Option<Fin
     })
 }
 
-async fn check_long_running_merge(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT max(elapsed) AS value FROM system.merges",
-    )
-    .await
-    .ok()?;
+fn check_long_running_merge(rows: &[Value]) -> Option<Finding> {
     let seconds = row_f64(rows.first()?, "value")?;
     let severity = classify_long_running(seconds)?;
     Some(Finding {
@@ -546,14 +564,7 @@ async fn check_long_running_merge(client: &Client, cfg: &ChConfig) -> Option<Fin
     })
 }
 
-async fn check_failed_dictionaries(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT count() AS value FROM system.dictionaries WHERE status = 'FAILED'",
-    )
-    .await
-    .ok()?;
+fn check_failed_dictionaries(rows: &[Value]) -> Option<Finding> {
     let count = row_u64(rows.first()?, "value")?;
     let severity = classify_failed_dictionaries(count)?;
     Some(Finding {
@@ -572,15 +583,7 @@ async fn check_failed_dictionaries(client: &Client, cfg: &ChConfig) -> Option<Fi
     })
 }
 
-async fn check_disk_usage(client: &Client, cfg: &ChConfig) -> Option<Finding> {
-    let rows = ch_query(
-        client,
-        cfg,
-        "SELECT name, round((1 - free_space / nullIf(total_space, 0)) * 100, 1) AS value \
-         FROM system.disks ORDER BY value DESC LIMIT 1",
-    )
-    .await
-    .ok()?;
+fn check_disk_usage(rows: &[Value]) -> Option<Finding> {
     let row = rows.first()?;
     let pct = row_f64(row, "value")?;
     let severity = classify_disk_usage(pct)?;
@@ -599,7 +602,8 @@ async fn check_disk_usage(client: &Client, cfg: &ChConfig) -> Option<Finding> {
 /// Connect and run every check sequentially (12 short, independent
 /// queries — a local run finishes in a couple of seconds). Each check is
 /// best-effort: a query failure (missing table, insufficient permission)
-/// skips that finding rather than aborting the report.
+/// skips that check rather than aborting the report, and the skip is listed
+/// in the report.
 pub async fn run_diagnostics(client: &Client, cfg: &ChConfig) -> Result<Report> {
     let version_rows = ch_query(client, cfg, "SELECT version() AS value").await?;
     let version = version_rows
@@ -613,22 +617,23 @@ pub async fn run_diagnostics(client: &Client, cfg: &ChConfig) -> Result<Report> 
         .and_then(|r| row_u64(r, "value"))
         .unwrap_or(0);
 
-    let checks: Vec<Option<Finding>> = vec![
-        check_error_rate(client, cfg).await,
-        check_slow_queries(client, cfg).await,
-        check_fragmented_parts(client, cfg).await,
-        check_compression(client, cfg).await,
-        check_readonly_replicas(client, cfg).await,
-        check_replication_lag(client, cfg).await,
-        check_detached_parts(client, cfg).await,
-        check_stuck_mutations(client, cfg).await,
-        check_long_running_query(client, cfg).await,
-        check_long_running_merge(client, cfg).await,
-        check_failed_dictionaries(client, cfg).await,
-        check_disk_usage(client, cfg).await,
-    ];
-    let checks_run = checks.len();
-    let findings: Vec<Finding> = checks.into_iter().flatten().collect();
+    // A check whose query fails (missing table, no SELECT grant) did not run:
+    // it is reported as skipped, never as "no finding".
+    let mut checks_run = 0;
+    let mut skipped = Vec::new();
+    let mut findings = Vec::new();
+    for (id, sql, classify) in CHECKS {
+        match ch_query(client, cfg, sql).await {
+            Ok(rows) => {
+                checks_run += 1;
+                findings.extend(classify(&rows));
+            }
+            Err(err) => skipped.push(SkippedCheck {
+                check: id,
+                reason: format!("{err:#}"),
+            }),
+        }
+    }
     let score = score_report(&findings);
 
     Ok(Report {
@@ -636,6 +641,7 @@ pub async fn run_diagnostics(client: &Client, cfg: &ChConfig) -> Result<Report> 
         version,
         uptime_seconds,
         checks_run,
+        skipped,
         findings,
         score,
     })
@@ -654,16 +660,26 @@ pub fn render_text(report: &Report) -> String {
         format_duration(report.uptime_seconds as f64)
     ));
     out.push_str(&format!(
-        "Score: {}/100 ({}) · {} checks run · {} finding{}\n\n",
+        "Score: {}/100 ({}) · {} checks run · {} skipped · {} finding{}\n\n",
         report.score,
         grade(report.score),
         report.checks_run,
+        report.skipped.len(),
         report.findings.len(),
         if report.findings.len() == 1 { "" } else { "s" }
     ));
 
     if report.findings.is_empty() {
-        out.push_str("No issues found. This cluster looks healthy.\n\n");
+        if report.skipped.is_empty() {
+            out.push_str("No issues found. This cluster looks healthy.\n\n");
+        } else if report.checks_run == 0 {
+            out.push_str(
+                "No checks could run, so the score above is not a health result. \
+                 Check the user's SELECT grants on system tables.\n\n",
+            );
+        } else {
+            out.push_str("No issues found by the checks that ran.\n\n");
+        }
     } else {
         let mut table = Table::new();
         table.load_preset(UTF8_FULL);
@@ -679,6 +695,14 @@ pub fn render_text(report: &Report) -> String {
             ]);
         }
         out.push_str(&format!("{table}\n\n"));
+    }
+
+    if !report.skipped.is_empty() {
+        out.push_str("Skipped checks (query failed):\n");
+        for skip in &report.skipped {
+            out.push_str(&format!("  - {}: {}\n", skip.check, skip.reason));
+        }
+        out.push('\n');
     }
 
     out.push_str(
@@ -817,6 +841,7 @@ mod tests {
             version: "24.8.1.1".into(),
             uptime_seconds: 3725,
             checks_run: 12,
+            skipped: vec![],
             findings: vec![],
             score: 100,
         };
@@ -826,6 +851,89 @@ mod tests {
         assert!(text.contains("1.0h"));
     }
 
+    /// Minimal ClickHouse HTTP stub: `answer` maps the raw request line to a
+    /// 200 body, or `None` for HTTP 403.
+    fn spawn_ch_stub(answer: fn(&str) -> Option<&'static str>) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buf = [0u8; 8192];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let request = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let line = request.lines().next().unwrap_or_default().to_string();
+                let (status, body) = match answer(&line) {
+                    Some(body) => ("200 OK", body),
+                    None => (
+                        "403 Forbidden",
+                        "Code: 497. DB::Exception: Not enough privileges",
+                    ),
+                };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        url
+    }
+
+    fn stub_cfg(url: String) -> ChConfig {
+        ChConfig {
+            url,
+            user: "default".into(),
+            password: String::new(),
+            database: "default".into(),
+        }
+    }
+
+    fn version_and_uptime(line: &str) -> Option<&'static str> {
+        if line.contains("version") {
+            Some("{\"value\":\"24.8.1.1\"}\n")
+        } else if line.contains("uptime") {
+            Some("{\"value\":42}\n")
+        } else {
+            None
+        }
+    }
+
+    #[tokio::test]
+    async fn unrunnable_checks_are_skipped_not_reported_healthy() {
+        let cfg = stub_cfg(spawn_ch_stub(version_and_uptime));
+        let report = run_diagnostics(&Client::new(), &cfg).await.unwrap();
+        assert_eq!(report.checks_run, 0);
+        assert_eq!(report.skipped.len(), CHECKS.len());
+        assert!(
+            report.skipped[0].reason.contains("403"),
+            "{:?}",
+            report.skipped[0]
+        );
+        let text = render_text(&report);
+        assert!(!text.contains("looks healthy"), "{text}");
+        assert!(text.contains("No checks could run"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn partial_skips_count_only_executed_checks() {
+        fn answer(line: &str) -> Option<&'static str> {
+            if line.contains("system.disks") {
+                Some("")
+            } else {
+                version_and_uptime(line)
+            }
+        }
+        let cfg = stub_cfg(spawn_ch_stub(answer));
+        let report = run_diagnostics(&Client::new(), &cfg).await.unwrap();
+        assert_eq!(report.checks_run, 1);
+        assert_eq!(report.skipped.len(), CHECKS.len() - 1);
+        let text = render_text(&report);
+        assert!(!text.contains("looks healthy"), "{text}");
+        assert!(text.contains("Skipped checks"), "{text}");
+    }
+
     #[test]
     fn render_json_round_trips_findings() {
         let report = Report {
@@ -833,6 +941,7 @@ mod tests {
             version: "24.8.1.1".into(),
             uptime_seconds: 10,
             checks_run: 12,
+            skipped: vec![],
             findings: vec![Finding {
                 id: "detached_parts",
                 category: "storage",

@@ -162,8 +162,8 @@ pub async fn fetch_envelope(
 }
 
 pub async fn fetch_cfg(client: &Client, cfg: &AppConfig, url: String) -> Result<Value> {
-    let token = crate::credentials::resolve_token(cfg.token.as_deref())?;
-    let api_key = crate::credentials::resolve_api_key(cfg.api_key.as_deref())?;
+    let token = crate::credentials::resolve_token(cfg)?;
+    let api_key = crate::credentials::resolve_api_key(cfg)?;
     fetch(client, url, token.as_deref(), api_key.as_deref()).await
 }
 
@@ -172,14 +172,14 @@ pub async fn fetch_envelope_cfg(
     cfg: &AppConfig,
     url: String,
 ) -> Result<ApiEnvelope> {
-    let token = crate::credentials::resolve_token(cfg.token.as_deref())?;
-    let api_key = crate::credentials::resolve_api_key(cfg.api_key.as_deref())?;
+    let token = crate::credentials::resolve_token(cfg)?;
+    let api_key = crate::credentials::resolve_api_key(cfg)?;
     fetch_envelope(client, url, token.as_deref(), api_key.as_deref()).await
 }
 
 fn auth_pair(cfg: &AppConfig) -> Result<(Option<String>, Option<String>)> {
-    let token = crate::credentials::resolve_token(cfg.token.as_deref())?;
-    let api_key = crate::credentials::resolve_api_key(cfg.api_key.as_deref())?;
+    let token = crate::credentials::resolve_token(cfg)?;
+    let api_key = crate::credentials::resolve_api_key(cfg)?;
     Ok((token, api_key))
 }
 

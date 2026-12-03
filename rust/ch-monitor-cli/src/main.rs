@@ -12,6 +12,7 @@ mod mermaid;
 mod metrics;
 mod output;
 mod prompts;
+mod sse;
 mod telemetry;
 mod tui;
 mod update;

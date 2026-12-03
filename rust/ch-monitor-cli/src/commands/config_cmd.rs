@@ -46,7 +46,11 @@ fn apply_set(file: &mut FileConfig, key: &str, value: &str) -> Result<()> {
         "api_key" | "api-key" => {
             file.api_key = Some(value.to_string());
             // Also persist into the credential store so runtime resolution finds it.
-            let _ = crate::credentials::store_api_key(value);
+            let base_url = file
+                .base_url
+                .as_deref()
+                .unwrap_or(crate::config::DEFAULT_BASE_URL);
+            let _ = crate::credentials::store_api_key(value, base_url);
         }
         "token" => file.token = Some(value.to_string()),
         "default_chart" | "default-chart" => file.default_chart = Some(value.to_string()),

@@ -414,6 +414,7 @@ mod tests {
             quiet: false,
             yes: false,
             debug: false,
+            credentials_withheld: false,
             user_config_path: std::path::PathBuf::from("/tmp/chm-test-config.toml"),
         }
     }

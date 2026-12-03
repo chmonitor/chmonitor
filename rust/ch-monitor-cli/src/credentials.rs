@@ -11,9 +11,14 @@ use std::{
 use anyhow::{Context, Result};
 use keyring::Entry;
 
+use crate::config::{origin_of, AppConfig};
+
 const SERVICE: &str = "chmonitor-chm";
 const TOKEN_USER: &str = "token";
 const API_KEY_USER: &str = "api-key";
+// Each stored secret is bound to the dashboard origin it was saved for.
+const TOKEN_ORIGIN_USER: &str = "token-origin";
+const API_KEY_ORIGIN_USER: &str = "api-key-origin";
 
 fn ensure_private_dir(path: &std::path::Path) -> Result<()> {
     if path.exists() {
@@ -218,48 +223,114 @@ fn delete(user: &str, plaintext_key: &str) -> Result<()> {
     clear_plaintext(plaintext_key)
 }
 
-pub fn store_token(token: &str) -> Result<()> {
-    store(TOKEN_USER, "token", token)
+/// A stored credential is only valid for the origin it was saved for.
+/// A missing origin (older store) never matches.
+fn origin_matches(stored_origin: Option<&str>, base_url: &str) -> bool {
+    stored_origin.is_some_and(|o| !o.is_empty() && o == origin_of(base_url))
 }
 
-pub fn load_token() -> Result<Option<String>> {
-    load(TOKEN_USER, "token")
+/// Store the secret first, then its origin: a failure in between leaves a
+/// mismatching origin (credential withheld), never a wrongly bound one.
+fn store_bound(
+    user: &str,
+    plaintext_key: &str,
+    origin_user: &str,
+    origin_key: &str,
+    value: &str,
+    base_url: &str,
+) -> Result<()> {
+    store(user, plaintext_key, value)?;
+    store(origin_user, origin_key, &origin_of(base_url))
+}
+
+fn load_bound(
+    user: &str,
+    plaintext_key: &str,
+    origin_user: &str,
+    origin_key: &str,
+    base_url: &str,
+) -> Result<Option<String>> {
+    let Some(value) = load(user, plaintext_key)? else {
+        return Ok(None);
+    };
+    let origin = load(origin_user, origin_key)?;
+    Ok(origin_matches(origin.as_deref(), base_url).then_some(value))
+}
+
+pub fn store_token(token: &str, base_url: &str) -> Result<()> {
+    store_bound(
+        TOKEN_USER,
+        "token",
+        TOKEN_ORIGIN_USER,
+        "token_origin",
+        token,
+        base_url,
+    )
 }
 
 pub fn clear_token() -> Result<()> {
-    delete(TOKEN_USER, "token")
+    delete(TOKEN_USER, "token")?;
+    delete(TOKEN_ORIGIN_USER, "token_origin")
 }
 
-pub fn store_api_key(key: &str) -> Result<()> {
-    store(API_KEY_USER, "api_key", key)
-}
-
-pub fn load_api_key() -> Result<Option<String>> {
-    load(API_KEY_USER, "api_key")
+pub fn store_api_key(key: &str, base_url: &str) -> Result<()> {
+    store_bound(
+        API_KEY_USER,
+        "api_key",
+        API_KEY_ORIGIN_USER,
+        "api_key_origin",
+        key,
+        base_url,
+    )
 }
 
 pub fn clear_api_key() -> Result<()> {
-    delete(API_KEY_USER, "api_key")
+    delete(API_KEY_USER, "api_key")?;
+    delete(API_KEY_ORIGIN_USER, "api_key_origin")
 }
 
-/// Resolve effective token: CLI/config override, else keyring/plaintext.
-pub fn resolve_token(cli_or_config: Option<&str>) -> Result<Option<String>> {
-    if let Some(t) = cli_or_config {
-        if !t.is_empty() {
-            return Ok(Some(t.to_string()));
-        }
-    }
-    load_token()
+/// Resolve effective token: CLI/config override, else the stored token when it
+/// was saved for `cfg.base_url`'s origin. Nothing stored is sent when a
+/// project file redirected `base_url`.
+pub fn resolve_token(cfg: &AppConfig) -> Result<Option<String>> {
+    resolve_with(cfg.token.as_deref(), cfg.credentials_withheld, || {
+        load_bound(
+            TOKEN_USER,
+            "token",
+            TOKEN_ORIGIN_USER,
+            "token_origin",
+            &cfg.base_url,
+        )
+    })
 }
 
-/// Resolve effective API key: CLI/config override, else keyring/plaintext.
-pub fn resolve_api_key(cli_or_config: Option<&str>) -> Result<Option<String>> {
-    if let Some(k) = cli_or_config {
-        if !k.is_empty() {
-            return Ok(Some(k.to_string()));
-        }
+/// Resolve effective API key; same origin rule as [`resolve_token`].
+pub fn resolve_api_key(cfg: &AppConfig) -> Result<Option<String>> {
+    resolve_with(cfg.api_key.as_deref(), cfg.credentials_withheld, || {
+        load_bound(
+            API_KEY_USER,
+            "api_key",
+            API_KEY_ORIGIN_USER,
+            "api_key_origin",
+            &cfg.base_url,
+        )
+    })
+}
+
+/// Explicit value wins; otherwise the stored one, unless a project file
+/// redirected `base_url` (then the store is never consulted).
+fn resolve_with(
+    explicit: Option<&str>,
+    withheld: bool,
+    load_stored: impl FnOnce() -> Result<Option<String>>,
+) -> Result<Option<String>> {
+    if let Some(v) = explicit.filter(|v| !v.is_empty()) {
+        return Ok(Some(v.to_string()));
     }
-    load_api_key()
+    if withheld {
+        return Ok(None);
+    }
+    load_stored()
 }
 
 fn connection_plaintext_key(name: &str) -> String {
@@ -343,6 +414,34 @@ mod tests {
         fs::metadata(path)
             .map(|m| m.permissions().mode())
             .unwrap_or(0)
+    }
+
+    #[test]
+    fn stored_credential_only_matches_its_origin() {
+        let saved = origin_of("https://dash.chmonitor.dev");
+        assert!(origin_matches(Some(&saved), "https://dash.chmonitor.dev/"));
+        assert!(!origin_matches(Some(&saved), "https://attacker.example"));
+        assert!(!origin_matches(Some(&saved), "http://dash.chmonitor.dev"));
+        assert!(!origin_matches(None, "https://dash.chmonitor.dev"));
+        assert!(!origin_matches(Some(""), ""));
+    }
+
+    #[test]
+    fn withheld_credentials_never_reach_the_store() {
+        let stored = || Ok(Some("stored-secret".to_string()));
+        assert_eq!(resolve_with(None, true, stored).unwrap(), None);
+        assert_eq!(
+            resolve_with(None, false, stored).unwrap().as_deref(),
+            Some("stored-secret")
+        );
+        assert_eq!(
+            resolve_with(Some("flag"), true, stored).unwrap().as_deref(),
+            Some("flag")
+        );
+        assert_eq!(
+            resolve_with(Some(""), false, stored).unwrap().as_deref(),
+            Some("stored-secret")
+        );
     }
 
     #[test]

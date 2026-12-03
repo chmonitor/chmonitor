@@ -144,7 +144,8 @@ impl ConnectionStore {
             Some(raw) => parse_explicit_name(raw)?,
             None => uniquify_derived(&derived, &parsed, &file.connections),
         };
-        let replacing = file.connections.iter().any(|c| c.name == name);
+        let previous = file.connections.iter().find(|c| c.name == name).cloned();
+        let replacing = previous.is_some();
         let conn = StoredConnection {
             name: name.clone(),
             engine: parsed.engine,
@@ -154,6 +155,7 @@ impl ConnectionStore {
             database: parsed.database.clone(),
             tls: parsed.tls,
         };
+        let endpoint_changed = previous.is_some_and(|old| !same_endpoint(&old, &conn));
         file.connections.retain(|c| c.name != name);
         file.connections.push(conn);
         file.connections.sort_by(|a, b| a.name.cmp(&b.name));
@@ -170,6 +172,14 @@ impl ConnectionStore {
                 &self.credentials_path,
                 &name,
                 &parsed.password,
+                self.use_keyring,
+            )?;
+        } else if endpoint_changed {
+            // The saved password belongs to the old endpoint; never replay it
+            // to a different host, port, or user.
+            credentials::clear_connection_password_at(
+                &self.credentials_path,
+                &name,
                 self.use_keyring,
             )?;
         }
@@ -218,6 +228,14 @@ impl ConnectionStore {
         let password = self.load_password(&conn.name)?.unwrap_or_default();
         Ok(conn.to_ch_config(&password))
     }
+}
+
+fn same_endpoint(a: &StoredConnection, b: &StoredConnection) -> bool {
+    a.engine == b.engine
+        && a.host.eq_ignore_ascii_case(&b.host)
+        && a.port == b.port
+        && a.user == b.user
+        && a.tls == b.tls
 }
 
 fn eq_name(a: &str, b: &str) -> bool {
@@ -827,6 +845,38 @@ mod tests {
         assert!(!creds.contains("pg-secret"), "{creds}");
         assert!(creds.contains("super-secret"), "{creds}");
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn readd_with_new_endpoint_and_no_password_drops_old_password() {
+        let (dir, store) = temp_store();
+        let first = parse_connection_url("https://admin:S3cret@ch-prod:8443/default").unwrap();
+        store.add(first, Some("prod")).unwrap();
+        assert_eq!(
+            store.load_password("prod").unwrap().as_deref(),
+            Some("S3cret")
+        );
+
+        let second = parse_connection_url("http://staging-host:8123").unwrap();
+        let out = store.add(second, Some("prod")).unwrap();
+        assert!(out.replacing);
+        assert_eq!(store.load_password("prod").unwrap(), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn readd_same_endpoint_without_password_keeps_password() {
+        let (dir, store) = temp_store();
+        let first = parse_connection_url("https://admin:S3cret@ch-prod:8443/default").unwrap();
+        store.add(first, Some("prod")).unwrap();
+
+        let again = parse_connection_url("https://admin@ch-prod:8443/other").unwrap();
+        store.add(again, Some("prod")).unwrap();
+        assert_eq!(
+            store.load_password("prod").unwrap().as_deref(),
+            Some("S3cret")
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

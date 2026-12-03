@@ -178,8 +178,8 @@ pub async fn run(client: &Client, cfg: &AppConfig, args: AuthArgs) -> Result<i32
             Ok(0)
         }
         AuthCommand::Status => {
-            let token = credentials::resolve_token(cfg.token.as_deref())?;
-            let api_key = credentials::resolve_api_key(cfg.api_key.as_deref())?;
+            let token = credentials::resolve_token(cfg)?;
+            let api_key = credentials::resolve_api_key(cfg)?;
             if cfg.json {
                 let v = serde_json::json!({
                     "authenticated": token.is_some() || api_key.is_some(),
@@ -198,7 +198,7 @@ pub async fn run(client: &Client, cfg: &AppConfig, args: AuthArgs) -> Result<i32
             Ok(0)
         }
         AuthCommand::Token => {
-            let token = credentials::resolve_token(cfg.token.as_deref())?;
+            let token = credentials::resolve_token(cfg)?;
             let Some(token) = token else {
                 bail!("no bearer token stored — run `chm auth login` first");
             };
@@ -255,7 +255,7 @@ async fn api_key_login(cfg: &AppConfig, args: AuthLoginArgs) -> Result<i32> {
     if !key.starts_with("chm_") {
         output::warn("key does not start with chm_ — storing anyway");
     }
-    credentials::store_api_key(&key)?;
+    credentials::store_api_key(&key, &cfg.base_url)?;
     success("API key stored — use `chm auth status` to verify");
     Ok(0)
 }
@@ -350,7 +350,7 @@ async fn device_login(client: &Client, cfg: &AppConfig) -> Result<i32> {
         if let Some(token) = parsed.access_token {
             if !token.is_empty() {
                 pb.finish_and_clear();
-                credentials::store_token(&token)?;
+                credentials::store_token(&token, &cfg.base_url)?;
                 success("signed in — token stored in keyring");
                 let me_url = format!("{base}/api/v1/auth/me");
                 let token_ref = Some(token.as_str());

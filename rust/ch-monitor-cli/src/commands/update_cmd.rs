@@ -80,6 +80,7 @@ mod tests {
             quiet: true,
             yes: false,
             debug: false,
+            credentials_withheld: false,
             user_config_path: path.clone(),
         };
         persist_channel(&cfg, Channel::Beta).expect("persist");
