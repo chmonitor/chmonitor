@@ -759,6 +759,12 @@
     },
     {
       "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "HEALTH_ALERT_MAX_PER_DESTINATION",
+      "prefix": "HEALTH"
+    },
+    {
+      "exampleDefault": null,
       "inEnvExample": true,
       "name": "HEALTH_ALERT_METADATA",
       "prefix": "HEALTH"

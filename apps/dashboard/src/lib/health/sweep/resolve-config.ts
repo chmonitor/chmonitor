@@ -87,6 +87,10 @@ export interface SweepContext {
   >['repeatMinDelta']
   /** Cap in ms for reminder back-off (#4049); `null` = off. */
   repeatBackoffMaxMs: number | null
+  /** True when the back-off cap was set (env or yaml); else it is the warning-only default. */
+  repeatBackoffExplicit?: boolean
+  /** Most individual notifications per destination per sweep; `0`/unset = no cap. */
+  maxPerDestination?: number
   /** Age in ms at which an open alert joins the daily digest (#4049); `null`/unset = off. */
   longFiringDigestMs?: number | null
   /** Rule ids / globs muted on every channel (#3869). */
@@ -173,7 +177,13 @@ export async function resolveSweepContext(): Promise<SweepContext> {
     ...getServerAlertCooldownConfig(ruleIds),
     bySeverity: repeat.bySeverity,
   }
-  const { repeatMinDelta, repeatBackoffMaxMs, longFiringDigestMs } = repeat
+  const {
+    repeatMinDelta,
+    repeatBackoffMaxMs,
+    repeatBackoffExplicit,
+    maxPerDestination,
+    longFiringDigestMs,
+  } = repeat
 
   // Durable state (#2767): hydrate the in-memory transition/hysteresis store
   // from D1 so streaks + incident timers survive worker restarts. Best-effort —
@@ -231,6 +241,8 @@ export async function resolveSweepContext(): Promise<SweepContext> {
     cooldown,
     repeatMinDelta,
     repeatBackoffMaxMs,
+    repeatBackoffExplicit,
+    maxPerDestination,
     longFiringDigestMs,
     mutedRules,
     enabledRules,

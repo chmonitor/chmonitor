@@ -217,7 +217,8 @@ const nonNegativeSchema = z.number().finite().min(0)
  * Reminder pacing (#4049), the declarative form of
  * `HEALTH_ALERT_COOLDOWN_<SEVERITY>_MINUTES`,
  * `HEALTH_ALERT_REPEAT_MIN_DELTA[_<RULE>]` and
- * `HEALTH_ALERT_BACKOFF_MAX_MINUTES` and
+ * `HEALTH_ALERT_BACKOFF_MAX_MINUTES`,
+ * `HEALTH_ALERT_MAX_PER_DESTINATION` and
  * `HEALTH_ALERT_LONG_FIRING_DIGEST_HOURS`. Every field is optional: an absent
  * field says nothing, so env keeps applying to it.
  */
@@ -233,8 +234,10 @@ export const declarativeRepeatSchema = z.strictObject({
   minDelta: nonNegativeSchema.optional(),
   /** Per-rule min delta, keyed by rule id. */
   minDeltaByRule: z.record(z.string(), nonNegativeSchema).optional(),
-  /** Back-off cap in minutes while a value stays flat; must be positive. */
-  backoffMaxMinutes: z.number().finite().positive().optional(),
+  /** Back-off cap in minutes while a value stays flat; `0` turns it off. */
+  backoffMaxMinutes: nonNegativeSchema.optional(),
+  /** Most individual notifications per destination per sweep; `0` = no cap. */
+  maxPerDestination: z.number().int().min(0).optional(),
   /** Opt-in daily digest of alerts open this many hours; must be positive. */
   longFiringDigestHours: z.number().finite().positive().optional(),
 })

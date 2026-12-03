@@ -52,7 +52,7 @@ export async function loadSweepCustomTargets(): Promise<
 }
 
 /** Whether a target's own floor (or the global one) admits this finding. */
-function customTargetPasses(
+export function customTargetPasses(
   target: EffectiveCustomWebhookTarget,
   severity: AlertSeverityFloor,
   globalMinSeverity: AlertSeverityFloor
