@@ -5,6 +5,88 @@ entries are generated automatically by [release-please](.github/workflows/releas
 from conventional commits; the `## [Unreleased]` section (when present) is a
 human-curated preview of the next release.
 
+## [0.3.12](https://github.com/chmonitor/chmonitor/compare/v0.3.11...v0.3.12) (2026-12-03)
+
+
+### ✨ Features
+
+* **alerts:** cap messages per destination and back off warning reminders ([#4448](https://github.com/chmonitor/chmonitor/issues/4448)) ([cf6931b](https://github.com/chmonitor/chmonitor/commit/cf6931bd2133bb411dbfc4049022068eeba986b7))
+* **alerts:** choose the minimum ClickHouse log level that alerts ([#4447](https://github.com/chmonitor/chmonitor/issues/4447)) ([87e01ed](https://github.com/chmonitor/chmonitor/commit/87e01eda589c2c06fbbf1a26092b2bef656f23c3))
+* **alerts:** short Slack digest with per-rule detail in the thread ([#4442](https://github.com/chmonitor/chmonitor/issues/4442)) ([0a11370](https://github.com/chmonitor/chmonitor/commit/0a11370e675ef8b62ac6f720d27538f29bbc6b70))
+* **docs:** JSON-LD, search titles and markdown alternates on every page ([#4379](https://github.com/chmonitor/chmonitor/issues/4379)) ([4354bdf](https://github.com/chmonitor/chmonitor/commit/4354bdfa1783f01a5dfd1a46cb4e31d7eb9303b6))
+* **docs:** seoTitle and git dates in frontmatter, grouped guides sidebar ([#4378](https://github.com/chmonitor/chmonitor/issues/4378)) ([c67be26](https://github.com/chmonitor/chmonitor/commit/c67be26812b698045c7f5312182662e677eeedd0))
+* **docs:** sitemap lastmod, llms.txt format, AI crawler robots, asset caching ([#4380](https://github.com/chmonitor/chmonitor/issues/4380)) ([ecff722](https://github.com/chmonitor/chmonitor/commit/ecff722302f452e19913a74b8966bd3dcea08edb))
+* **insights:** send weekly reports to Slack webhooks as Block Kit ([#4437](https://github.com/chmonitor/chmonitor/issues/4437)) ([00f6521](https://github.com/chmonitor/chmonitor/commit/00f65217408e87b439d871ea43c017acdaac1d22))
+* **peerdb:** group new log patterns into one alert and choose the log level ([#4449](https://github.com/chmonitor/chmonitor/issues/4449)) ([6b61617](https://github.com/chmonitor/chmonitor/commit/6b61617b694dbb58c7f6d8e3af7b9b7ea5eebd8b))
+* **slack:** show slash-command query results as Slack-native rows ([#4436](https://github.com/chmonitor/chmonitor/issues/4436)) ([d4752d7](https://github.com/chmonitor/chmonitor/commit/d4752d704aebf5afe5f63a658ba034bd06229e0e))
+
+
+### 🐛 Bug Fixes
+
+* **agent:** correct query-log windows and stated limits ([#4359](https://github.com/chmonitor/chmonitor/issues/4359)) ([bd0f86c](https://github.com/chmonitor/chmonitor/commit/bd0f86ca13eee7f96d73e22bb5abc52a86da7980))
+* **agent:** rate limit follow-up suggestions and pin their model in cloud ([#4358](https://github.com/chmonitor/chmonitor/issues/4358)) ([59b28ba](https://github.com/chmonitor/chmonitor/commit/59b28ba74c1de3c436752319d074e5fd53fc92d0))
+* **api:** apply the tables feature permission to explorer reads ([#4368](https://github.com/chmonitor/chmonitor/issues/4368)) ([11ec644](https://github.com/chmonitor/chmonitor/commit/11ec64460accd5bbbd1fd5868e165337b44da813))
+* **api:** treat API keys as signed in on demo-host write paths ([#4349](https://github.com/chmonitor/chmonitor/issues/4349)) ([f20c985](https://github.com/chmonitor/chmonitor/commit/f20c9850f24746b306a336e3a352856c1bdfb7fc))
+* **auth:** consume device code before issuing the token ([#4344](https://github.com/chmonitor/chmonitor/issues/4344)) ([72d4016](https://github.com/chmonitor/chmonitor/commit/72d40168395b538304379d1682336b5d4cfed0a0))
+* **auth:** report store errors and approval races in device login ([#4370](https://github.com/chmonitor/chmonitor/issues/4370)) ([be6042c](https://github.com/chmonitor/chmonitor/commit/be6042cbffa3a831bedcb3c4ee521afb135efac2))
+* **billing:** cache only allowed plan decisions ([#4403](https://github.com/chmonitor/chmonitor/issues/4403)) ([47573c1](https://github.com/chmonitor/chmonitor/commit/47573c1358d17f83ec08b068fd234c25cd178d93))
+* **billing:** keep event timestamp and Polar ids on timestamp-less upserts ([#4346](https://github.com/chmonitor/chmonitor/issues/4346)) ([7f3cf22](https://github.com/chmonitor/chmonitor/commit/7f3cf22f8cd17a173d81db5964423ee5bc31181a))
+* **blog:** override fast-xml-parser to ^5.12.0 ([#4281](https://github.com/chmonitor/chmonitor/issues/4281)) ([577304c](https://github.com/chmonitor/chmonitor/commit/577304c9d204edab939a028dc18a5a2561b3c9c2))
+* **blog:** scope undici override to miniflare at ^7.30.1 ([#4289](https://github.com/chmonitor/chmonitor/issues/4289)) ([0b62624](https://github.com/chmonitor/chmonitor/commit/0b626244992e3dc872f75d88862b6be071668918))
+* **bug-handler:** scope undici override to miniflare at ^7.30.1 ([#4290](https://github.com/chmonitor/chmonitor/issues/4290)) ([2fbe187](https://github.com/chmonitor/chmonitor/commit/2fbe18725c90ee52baca22871a1cec4313d5fc5f))
+* **charts:** average gauge metrics and read the memory limit as total ([#4347](https://github.com/chmonitor/chmonitor/issues/4347)) ([e02bed2](https://github.com/chmonitor/chmonitor/commit/e02bed2eeb0c9a77658d2d00550ac9e031e0ad30))
+* **charts:** correct keeper exceptions, disk, memory and load-average SQL ([#4360](https://github.com/chmonitor/chmonitor/issues/4360)) ([8758a71](https://github.com/chmonitor/chmonitor/commit/8758a7169d44bd1f37b99041b8df43ee87d84a55))
+* **charts:** fall back when asynchronous_metric_log is missing before 25.6 ([#4416](https://github.com/chmonitor/chmonitor/issues/4416)) ([29c5984](https://github.com/chmonitor/chmonitor/commit/29c5984e8e257c94800e6873e049e2ab923b5a4e))
+* **charts:** read cache memory from asynchronous_metric_log before 25.6 ([#4402](https://github.com/chmonitor/chmonitor/issues/4402)) ([b8ea9cf](https://github.com/chmonitor/chmonitor/commit/b8ea9cf1d8bb69e0f9a8130a74528c51410886bb))
+* **ci:** correct image tags, smoke base URL and deploy path filters ([#4353](https://github.com/chmonitor/chmonitor/issues/4353)) ([f074f4a](https://github.com/chmonitor/chmonitor/commit/f074f4ad6fc00ad5452d52d35c6b6aedea444130))
+* **ci:** diff deploy path filters against the last successful main deploy ([#4406](https://github.com/chmonitor/chmonitor/issues/4406)) ([0775eec](https://github.com/chmonitor/chmonitor/commit/0775eec5dab592afd3f585842f3404acf86307d2))
+* **ci:** gate worker bundle on uncompressed size ([#4300](https://github.com/chmonitor/chmonitor/issues/4300)) ([be1c601](https://github.com/chmonitor/chmonitor/commit/be1c60190753b782c278623a166e13c747983857))
+* **ci:** parse wrangler KiB/MiB/GiB gzip output in bundle-size gate ([#4283](https://github.com/chmonitor/chmonitor/issues/4283)) ([86307ac](https://github.com/chmonitor/chmonitor/commit/86307ac546e5912feee2de642a20b24d75e9496b))
+* **clickhouse-client:** do not require tables that only optional SQL entries use ([#4431](https://github.com/chmonitor/chmonitor/issues/4431)) ([85d80fb](https://github.com/chmonitor/chmonitor/commit/85d80fb44548ca23ca65ff5a1d1be7b91060847c))
+* **cloud-hooks:** scope undici override to miniflare at ^7.30.1 ([#4291](https://github.com/chmonitor/chmonitor/issues/4291)) ([4a02b99](https://github.com/chmonitor/chmonitor/commit/4a02b99230819a1f6d25db8088685077b4d9b177))
+* **config:** skip unknown ids in feature list env vars ([#4351](https://github.com/chmonitor/chmonitor/issues/4351)) ([a5b8f25](https://github.com/chmonitor/chmonitor/commit/a5b8f254ab26ba290aee9631e5fbd4d3ea565290))
+* **connections:** allow editing Postgres connections without a host change ([#4371](https://github.com/chmonitor/chmonitor/issues/4371)) ([cd30d91](https://github.com/chmonitor/chmonitor/commit/cd30d9131d59d99e825a009e873e1ebded3bd356))
+* **connections:** keep stored credential fields when editing a connection ([#4352](https://github.com/chmonitor/chmonitor/issues/4352)) ([5e90988](https://github.com/chmonitor/chmonitor/commit/5e9098865816c198895a6b9e0af7127f1a955e60))
+* **connections:** require the password when a connection host changes ([#4404](https://github.com/chmonitor/chmonitor/issues/4404)) ([63fbd86](https://github.com/chmonitor/chmonitor/commit/63fbd8646fb2942ad4444cc4cff4649d38492d13))
+* **connections:** treat equivalent host URLs as unchanged when editing a connection ([#4434](https://github.com/chmonitor/chmonitor/issues/4434)) ([f5e9407](https://github.com/chmonitor/chmonitor/commit/f5e94075d3f7c38cc352285d5cad8a1911958792))
+* **conversations:** parse JSONB messages returned as a string ([#4268](https://github.com/chmonitor/chmonitor/issues/4268)) ([83e0cf8](https://github.com/chmonitor/chmonitor/commit/83e0cf8bd6941416257831c27f54db2ef227080a))
+* **dashboard:** keep host in links and fix touch and open-state styles ([#4356](https://github.com/chmonitor/chmonitor/issues/4356)) ([2428061](https://github.com/chmonitor/chmonitor/commit/2428061983cc67faeced8c99a44f3ba84a72da7a))
+* **dashboard:** keep table rows when a refresh fails ([#4362](https://github.com/chmonitor/chmonitor/issues/4362)) ([991ea02](https://github.com/chmonitor/chmonitor/commit/991ea026a7acafbb4d2f6d2a49949b03109801e3))
+* **dashboard:** never show the previous host's health, insights or topology ([#4361](https://github.com/chmonitor/chmonitor/issues/4361)) ([5c53fc4](https://github.com/chmonitor/chmonitor/commit/5c53fc4d701e946c7a1256ef01d5f60e58ead307))
+* **dashboard:** refresh lockfile past fixable advisories ([#4288](https://github.com/chmonitor/chmonitor/issues/4288)) ([c0a750d](https://github.com/chmonitor/chmonitor/commit/c0a750d7c041f3f1d39aae899014784772986739)), closes [#4280](https://github.com/chmonitor/chmonitor/issues/4280)
+* **data-table:** export only visible data columns to CSV ([#4363](https://github.com/chmonitor/chmonitor/issues/4363)) ([0ee0342](https://github.com/chmonitor/chmonitor/commit/0ee034281c3552503d074b1fc7a388acacd41a68))
+* **deepsec:** bump body-parser and @hono/node-server past advisories ([#4286](https://github.com/chmonitor/chmonitor/issues/4286)) ([101db63](https://github.com/chmonitor/chmonitor/commit/101db63a8da162792fef30b8d614976686970ca7))
+* **deps:** override fflate to ^0.7.5 ([#4292](https://github.com/chmonitor/chmonitor/issues/4292)) ([b0dede6](https://github.com/chmonitor/chmonitor/commit/b0dede60762bbe32870b3174f7a21d24a5e407e3))
+* **deps:** override minimatch to 11 in the dashboard and deepsec lockfiles ([#4407](https://github.com/chmonitor/chmonitor/issues/4407)) ([9567c53](https://github.com/chmonitor/chmonitor/commit/9567c53eade755de848ace41ba0f84300e2a82ad))
+* **deps:** raise ws and fast-xml-parser to patched versions ([#4395](https://github.com/chmonitor/chmonitor/issues/4395)) ([7a2140d](https://github.com/chmonitor/chmonitor/commit/7a2140d811845341ac0aba01fb3d88ece02a626e))
+* **deps:** refresh tar, hono and basic-ftp lockfile entries ([#4357](https://github.com/chmonitor/chmonitor/issues/4357)) ([49aec57](https://github.com/chmonitor/chmonitor/commit/49aec577c9d2507583c188fa4a1e702283940945))
+* **docs:** answer robots.txt from the Worker so previews disallow crawling ([#4392](https://github.com/chmonitor/chmonitor/issues/4392)) ([dd28f7f](https://github.com/chmonitor/chmonitor/commit/dd28f7f21c459827d315a3e519acd59ee5ece8c6))
+* **docs:** inline publisher and site nodes in TechArticle JSON-LD ([#4430](https://github.com/chmonitor/chmonitor/issues/4430)) ([5456892](https://github.com/chmonitor/chmonitor/commit/5456892f8d3dc84b2d8570363264ea890786341a))
+* **docs:** link breadcrumb items only to paths that have a page ([#4413](https://github.com/chmonitor/chmonitor/issues/4413)) ([c52ea7a](https://github.com/chmonitor/chmonitor/commit/c52ea7a747815f4c231ba05022631ce804997ac2))
+* **docs:** negotiate markdown only for pages that exist, never throw ([#4414](https://github.com/chmonitor/chmonitor/issues/4414)) ([2d6f09e](https://github.com/chmonitor/chmonitor/commit/2d6f09ed088de9b2cb64a951eb2518d82d830f66))
+* **docs:** raise undici override to ^7.30.1 ([#4287](https://github.com/chmonitor/chmonitor/issues/4287)) ([b9626ed](https://github.com/chmonitor/chmonitor/commit/b9626edbd4e97f223f1749afb63e819d72f3ea1f))
+* **docs:** resolve breadcrumb pages in the server loader ([#4418](https://github.com/chmonitor/chmonitor/issues/4418)) ([da0827d](https://github.com/chmonitor/chmonitor/commit/da0827dd1a58ff7c3f24416893fce46f9840bc68))
+* **insights:** send reports to operator webhook URLs the sweep accepts ([#4386](https://github.com/chmonitor/chmonitor/issues/4386)) ([aee510a](https://github.com/chmonitor/chmonitor/commit/aee510a7bfbd97b33fdc505a2daeb32b6637cef9))
+* **mcp:** check plan and key scope for bearer MCP callers ([#4366](https://github.com/chmonitor/chmonitor/issues/4366)) ([3c95a31](https://github.com/chmonitor/chmonitor/commit/3c95a31687d2a691048dd73274810012c9d674ee))
+* **mcp:** read the Clerk publishable key from CHM_CLERK_PUBLISHABLE_KEY ([#4394](https://github.com/chmonitor/chmonitor/issues/4394)) ([974a97b](https://github.com/chmonitor/chmonitor/commit/974a97b9bc9b9ae6fde388e501d01ca73e00ed7c))
+* **net:** dead-letter redirects and trust operator report targets ([#4374](https://github.com/chmonitor/chmonitor/issues/4374)) ([f3b8874](https://github.com/chmonitor/chmonitor/commit/f3b8874ce5576fb5c5a97f2b62033d706a8cb6db))
+* **net:** do not treat 304 Not Modified as a blocked redirect ([#4441](https://github.com/chmonitor/chmonitor/issues/4441)) ([81544d3](https://github.com/chmonitor/chmonitor/commit/81544d3d02c53eb3ce3d07b5b5746aed60fe2065))
+* **net:** refuse redirects on event, report and Slack sends ([baaa460](https://github.com/chmonitor/chmonitor/commit/baaa460ba46bfaae3dfb1109b4b6c3079bc8e958))
+* **net:** use manual redirects with a 3xx check for outbound fetches ([#4345](https://github.com/chmonitor/chmonitor/issues/4345)) ([8e5f3f5](https://github.com/chmonitor/chmonitor/commit/8e5f3f57a8359ceb2093141deb0eb1fcc2eed066))
+* **peerdb:** follow redirects for the operator URL, refuse them for saved URLs ([#4417](https://github.com/chmonitor/chmonitor/issues/4417)) ([82c40bd](https://github.com/chmonitor/chmonitor/commit/82c40bdaea91006af959da81615468a7e671795b))
+* **query-config:** correct part size, compression rate and replica part counts ([#4348](https://github.com/chmonitor/chmonitor/issues/4348)) ([add0cd7](https://github.com/chmonitor/chmonitor/commit/add0cd767a750687fe437e85ef14e4951265f63b))
+* **release:** open a PR for What's new notes instead of pushing to main ([#4301](https://github.com/chmonitor/chmonitor/issues/4301)) ([44b1f30](https://github.com/chmonitor/chmonitor/commit/44b1f300ca41f71ee0f8da7cfa3b3f5b29a576d3))
+* **scripts:** audit the SQL variant the server would run, including requires entries ([#4429](https://github.com/chmonitor/chmonitor/issues/4429)) ([cd2b58e](https://github.com/chmonitor/chmonitor/commit/cd2b58e2f17be94d83588355234e30e5cad34ea3))
+* **scripts:** write the support matrix to the live docs page ([#4391](https://github.com/chmonitor/chmonitor/issues/4391)) ([99b801e](https://github.com/chmonitor/chmonitor/commit/99b801e20efc86a33c7283eb01c360ba8a57f387))
+* **sql-builder:** harden table function validation ([e41a0af](https://github.com/chmonitor/chmonitor/commit/e41a0af71cbefcd6fb4144998f56362c973fa581))
+* **sql-console:** stop polling query_log on error or after 10 tries ([#4364](https://github.com/chmonitor/chmonitor/issues/4364)) ([dd07343](https://github.com/chmonitor/chmonitor/commit/dd07343febcaeddf6f1d7495d80072e59756cbdc))
+* **tracking:** default the events table to the app database ([#4354](https://github.com/chmonitor/chmonitor/issues/4354)) ([c18d9d2](https://github.com/chmonitor/chmonitor/commit/c18d9d2370dec7bfc2465c09d45d7b531a1203ee))
+
+
+### ⚡ Performance
+
+* **billing:** cache denied plan checks for 10 seconds ([#4438](https://github.com/chmonitor/chmonitor/issues/4438)) ([489e426](https://github.com/chmonitor/chmonitor/commit/489e426cc010a0bf7557df1195f96cd5c111280f))
+
 ## [0.3.11](https://github.com/chmonitor/chmonitor/compare/v0.3.10...v0.3.11) (2026-11-04)
 
 

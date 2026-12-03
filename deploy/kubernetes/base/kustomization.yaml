@@ -20,4 +20,4 @@ resources:
 #       newTag: "X.Y.Z"
 images:
   - name: ghcr.io/chmonitor/chmonitor
-    newTag: "0.3.11" # x-release-please-version
+    newTag: "0.3.12" # x-release-please-version
