@@ -81,7 +81,9 @@ async function handlePost(request: Request): Promise<Response> {
         ? 404
         : result.error === 'unavailable'
           ? 503
-          : 400
+          : result.error === 'already_approved'
+            ? 409
+            : 400
     return Response.json(
       { error: result.error, message: `Cannot approve: ${result.error}` },
       { status }
