@@ -4,7 +4,7 @@
  * (kind/port/database/sslmode) and the PeerDB link (#4339).
  */
 
-import { beforeEach, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test'
 
 interface FakeRow {
   id: string
@@ -49,9 +49,16 @@ const fakeDb = {
   },
 }
 
+const realPlatform = { ...(await import('@chm/platform')) }
+
 mock.module('@chm/platform', () => ({
   getPlatformBindings: () => ({ getD1Database: () => fakeDb }),
 }))
+
+// Restore the real module so this mock never leaks into other test files.
+afterAll(() => {
+  mock.module('@chm/platform', () => ({ ...realPlatform }))
+})
 
 const { D1ConnectionStore } = await import('../d1-store')
 const { decryptCredentials, encryptCredentials } = await import('../crypto')
