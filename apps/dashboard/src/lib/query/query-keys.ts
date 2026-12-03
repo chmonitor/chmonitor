@@ -124,16 +124,16 @@ const HOST_KEY_INDEX = 2
  * `placeholderData` for the host-scoped keys above. Carries the previous
  * result across a key change (time range, params, page) only while the host
  * stays the same, so switching monitors never shows the old host's rows under
- * the new host's name while the first fetch is in flight.
+ * the new host's name while the first fetch is in flight. `hostKeyIndex` is the
+ * position of the host in the query key (2 for the table/chart keys).
  */
 export function keepPreviousDataForHost<TData>(
-  hostId: number | string | undefined
+  hostId: number | string | undefined,
+  hostKeyIndex: number = HOST_KEY_INDEX
 ) {
   return (
     previousData: TData | undefined,
     previousQuery: { queryKey: readonly unknown[] } | undefined
   ): TData | undefined =>
-    previousQuery?.queryKey[HOST_KEY_INDEX] === hostId
-      ? previousData
-      : undefined
+    previousQuery?.queryKey[hostKeyIndex] === hostId ? previousData : undefined
 }

@@ -4,6 +4,7 @@ import type { TopologyData } from './model'
 
 import { useMemo } from 'react'
 import { useUserSettings } from '@/lib/hooks/use-user-settings'
+import { keepPreviousDataForHost } from '@/lib/query/query-keys'
 import { apiFetch } from '@/lib/swr/api-fetch'
 import { visibilityAwareInterval } from '@/lib/swr/config'
 import { throwIfNotOk } from '@/lib/swr/fetch-error'
@@ -45,7 +46,7 @@ export function useTopology(hostId: number) {
       return res.json() as Promise<TopologyResponse>
     },
     staleTime: STRUCTURE_DEDUPE,
-    placeholderData: (prev) => prev,
+    placeholderData: keepPreviousDataForHost(hostId, 1),
     refetchOnWindowFocus: false,
     refetchInterval: visibilityAwareInterval(STRUCTURE_INTERVAL),
   })
