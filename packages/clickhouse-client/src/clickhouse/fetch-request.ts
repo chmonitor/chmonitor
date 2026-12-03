@@ -4,7 +4,7 @@ import type { ClickHouseConfig, FetchDataResult } from './types'
 import {
   dropUnsupportedSessionTimezone,
   getClickHouseVersion,
-  selectVersionedSql,
+  selectVersionedSqlForHost,
 } from '../clickhouse-version'
 import { validateTableExistence } from '../table-validator'
 import { getClickHouseConfigs } from './clickhouse-config'
@@ -191,7 +191,11 @@ export async function resolveEffectiveQuery({
     clickhouseVersion = await getClickHouseVersion(currentHostId)
 
     if (Array.isArray(queryConfig.sql)) {
-      effectiveQuery = selectVersionedSql(queryConfig.sql, clickhouseVersion)
+      effectiveQuery = await selectVersionedSqlForHost(
+        queryConfig.sql,
+        clickhouseVersion,
+        currentHostId
+      )
 
       debug(
         `[fetchData] Version selection for ${queryConfig.name}: ` +

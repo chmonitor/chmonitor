@@ -14,6 +14,12 @@ export interface VersionedSql {
   since: string
   sql: string
   description?: string
+  /**
+   * Fully qualified tables (e.g. `system.asynchronous_metric_log`) this entry
+   * needs. The entry is only picked when all of them exist; put a fallback
+   * entry with the same `since` right before it.
+   */
+  requires?: string[]
   /** Columns available in this version (for type safety) */
   columns?: string[]
 }
