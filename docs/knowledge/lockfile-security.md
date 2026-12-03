@@ -3,7 +3,7 @@ id: lockfile-security
 title: Lockfile Security Refresh
 type: workflow
 status: active
-updated: 2026-10-22
+updated: 2026-12-03
 tags:
   - security
   - dependencies
@@ -71,10 +71,33 @@ the cases below.
 
 ## Known remaining
 
+Checked 2026-12-03 after refreshing `tar`/`hono`/`cross-spawn` in `.deepsec` and
+`basic-ftp`/`cross-spawn`/`ws`/`glob` in `apps/dashboard`. These cannot be
+fixed from this repo; every one is a parent range that does not reach the fix:
+
 - `extract-zip <= 2.0.1` (high, no patched version) through
   `@cloudflare/puppeteer > @puppeteer/browsers` in `apps/dashboard`.
 - `katex` below 0.18.2 (low) through `mermaid` in `apps/dashboard` and
   `apps/docs`; the fix crosses `mermaid`'s range.
+- `glob` 13 (needs 14.0.6) and `minimatch` 10 (needs 11.0.8) through
+  `@sentry/bundler-plugin-core` in `apps/dashboard`, and `minimatch` 10 through
+  `deepsec` in `.deepsec`; each parent pins the previous major.
+- `zod` 3.24.4 (high, needs 4.6.6) through `@anthropic-ai/claude-agent-sdk`,
+  `@modelcontextprotocol/sdk` and `@vercel/sandbox` in `.deepsec`; a major bump.
+- `zod` in the vendored
+  `.agents/skills/remotion-to-hyperframes/assets/test-corpus/**/package.json`
+  (no lockfile; a test fixture, not shipped).
+
+`.deepsec` pins `tar: ^8.0.2` (override) because every `tar` 7.x advisory is
+fixed only in 8.x; tar 8 needs Node 22 or newer.
+
+**Why the workflow stays red.** `Dependabot Updates` retries each of the items
+above on every push, so a red run alone no longer means a new advisory. Compare
+`scripts/audit-lockfiles.sh` output (or the open alerts) against this list: a
+package not named here is new and fixable. The `exclude-paths` option of
+`dependabot.yml` only applies to version-update entries, and this repo has none
+for npm, so the vendored fixture cannot be excluded from security updates there;
+dismiss its alert with a reason in the GitHub UI instead.
 
 ## Release PRs
 
