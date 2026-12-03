@@ -32,7 +32,9 @@ describe('fetchNoRedirect', () => {
     expect(await res.text()).toBe('ok')
   })
 
-  test.each([301, 302, 307, 308])('rejects a %d redirect', async (status) => {
+  test.each([
+    301, 302, 303, 307, 308,
+  ])('rejects a %d redirect', async (status) => {
     stub(
       () =>
         new Response(null, {
@@ -45,11 +47,15 @@ describe('fetchNoRedirect', () => {
     expect(err.status).toBe(status)
   })
 
-  test('does not treat a 304 as success of a followed hop but still rejects it', async () => {
+  test('passes a 304 Not Modified through, since it is not a redirect', async () => {
     stub(() => new Response(null, { status: 304 }))
-    await expect(
-      fetchNoRedirect('https://example.test/')
-    ).rejects.toBeInstanceOf(RedirectBlockedError)
+    const res = await fetchNoRedirect('https://example.test/')
+    expect(res.status).toBe(304)
+  })
+
+  test('passes a 304 through assertNotRedirect', () => {
+    const notModified = new Response(null, { status: 304 })
+    expect(assertNotRedirect(notModified)).toBe(notModified)
   })
 
   test('rejects an opaqueredirect response', () => {

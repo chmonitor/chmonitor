@@ -23,11 +23,14 @@ export class RedirectBlockedError extends Error {
   }
 }
 
-/** True for a 3xx response, or the opaque redirect a browser returns for `manual`. */
+/**
+ * True for a 3xx redirect, or the opaque redirect a browser returns for `manual`.
+ * 304 Not Modified is a cache answer, not a redirect, so it is not one.
+ */
 export function isRedirectResponse(response: Response): boolean {
+  if (response.type === 'opaqueredirect') return true
   return (
-    response.type === 'opaqueredirect' ||
-    (response.status >= 300 && response.status <= 399)
+    response.status >= 300 && response.status <= 399 && response.status !== 304
   )
 }
 
