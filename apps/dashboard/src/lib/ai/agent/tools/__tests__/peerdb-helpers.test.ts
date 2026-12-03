@@ -40,6 +40,35 @@ afterEach(() => {
   }
 })
 
+describe('peerdbRequest redirects', () => {
+  test('follows a redirect from the operator URL', async () => {
+    process.env.PEERDB_API_URL = 'http://flow-api:8113'
+    const seen: string[] = []
+    const fake = async (
+      input: unknown,
+      init?: RequestInit
+    ): Promise<Response> => {
+      const url = String(input)
+      seen.push(url)
+      if (url.startsWith('http://')) {
+        if (init?.redirect === 'follow')
+          return fake(url.replace('http://', 'https://'), init)
+        return new Response(null, {
+          status: 301,
+          headers: { Location: url.replace('http://', 'https://') },
+        })
+      }
+      return Response.json({ version: 'v1' })
+    }
+    globalThis.fetch = fake as unknown as typeof fetch
+
+    expect(await peerdbRequest<{ version: string }>('/v1/version')).toEqual({
+      version: 'v1',
+    })
+    expect(seen[seen.length - 1]).toBe('https://flow-api:8113/v1/version')
+  })
+})
+
 const validators = [
   ['mirrorName', assertValidMirrorName],
   ['peerName', assertValidPeerName],

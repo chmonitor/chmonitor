@@ -40,13 +40,15 @@ import type {
 
 import { env } from 'cloudflare:workers'
 import { generateRequestId } from '@chm/logger'
-import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 import { summarizePeerDBFleet } from '@/lib/peerdb/fleet-metrics'
 import {
   buildPeerDBAuthHeader,
   envPeerDBConfig,
-  type ResolvedPeerDBConfig,
 } from '@/lib/peerdb/peerdb-auth'
+import {
+  fetchPeerDBUpstream,
+  type PeerDBUpstreamConfig,
+} from '@/lib/peerdb/peerdb-config'
 import { requirePeerDBSignIn } from '@/lib/peerdb/require-sign-in'
 import {
   PEERDB_CONNECTION_PARAM,
@@ -114,7 +116,7 @@ function sanitizeHost(baseUrl: string): string {
 }
 
 async function peerdbFetch<T>(
-  config: ResolvedPeerDBConfig,
+  config: PeerDBUpstreamConfig,
   path: string,
   timeoutMs: number,
   init?: { method: 'GET' | 'POST'; body?: string }
@@ -123,7 +125,7 @@ async function peerdbFetch<T>(
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetchNoRedirect(url, {
+    const response = await fetchPeerDBUpstream(config, url, {
       method: init?.method ?? 'GET',
       body: init?.body,
       signal: controller.signal,

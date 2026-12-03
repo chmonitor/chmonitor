@@ -56,6 +56,20 @@ describe('resolvePeerDBRequestConfig — stored URL validation', () => {
     expect(cfg?.baseUrl).toBe('http://93.184.216.34:8113')
   })
 
+  test('a saved connection refuses redirects', async () => {
+    creds = { peerdbApiUrl: 'http://93.184.216.34:8113/' }
+    const cfg = await resolvePeerDBRequestConfig(req(), {})
+    expect(cfg?.followRedirects).toBe(false)
+  })
+
+  test('the operator config follows redirects', async () => {
+    const cfg = await resolvePeerDBRequestConfig(
+      new Request('http://localhost/api/v1/peerdb/version'),
+      { PEERDB_API_URL: 'http://peerdb.internal:8113' }
+    )
+    expect(cfg?.followRedirects).toBe(true)
+  })
+
   test('env-wide config is not subject to the check', async () => {
     const cfg = await resolvePeerDBRequestConfig(
       new Request('http://localhost/api/v1/peerdb/version'),

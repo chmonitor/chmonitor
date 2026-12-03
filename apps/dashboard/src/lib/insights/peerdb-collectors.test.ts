@@ -296,6 +296,33 @@ describe('collectPeerDBInsights default reader (env config + auth parity)', () =
     }
   })
 
+  test('follows a redirect from the operator URL (http to https hop)', async () => {
+    process.env.PEERDB_API_URL = 'http://peerdb:8113'
+    delete process.env.PEERDB_PASSWORD
+    delete process.env.PEERDB_AUTH_SCHEME
+    mockUpstream()
+    const upstream = globalThis.fetch
+    // The http host only answers with a 301; a real fetch follows it on request.
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.startsWith('http://')) return upstream(input as string, init)
+      if (init?.redirect === 'follow')
+        return upstream(url.replace('http://', 'https://'), init)
+      return new Response(null, {
+        status: 301,
+        headers: { Location: url.replace('http://', 'https://') },
+      })
+    }) as typeof fetch
+    try {
+      const out = await collectPeerDBInsights()
+      expect(
+        out.find((c) => c.metric === 'peerdb_failed_mirrors')
+      ).toBeDefined()
+    } finally {
+      restoreEnv()
+    }
+  })
+
   test('unreachable flow-api degrades to [] without throwing', async () => {
     process.env.PEERDB_API_URL = 'http://127.0.0.1:9'
     delete process.env.PEERDB_PASSWORD

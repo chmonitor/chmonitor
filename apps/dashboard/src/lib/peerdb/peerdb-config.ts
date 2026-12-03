@@ -14,10 +14,27 @@
 import {
   buildPeerDBAuthHeader,
   envPeerDBConfig,
+  type PeerDBUpstreamConfig,
   type ResolvedPeerDBConfig,
 } from './peerdb-auth'
 import { debug, error } from '@chm/logger'
 import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
+
+/**
+ * Fetch a PeerDB upstream URL. An operator URL follows redirects (an
+ * http-to-https hop keeps working); a user-saved URL refuses them.
+ */
+export function fetchPeerDBUpstream(
+  config: { followRedirects?: boolean },
+  url: string,
+  init: RequestInit
+): Promise<Response> {
+  return config.followRedirects
+    ? fetch(url, { ...init, redirect: 'follow' })
+    : fetchNoRedirect(url, init)
+}
+
+export type { PeerDBUpstreamConfig }
 
 export interface PeerDBConfig {
   /** Base URL of the PeerDB flow-api, e.g. http://localhost:8113 */
@@ -334,8 +351,10 @@ export async function peerdbFetch<T = unknown>(
 
   let response: Response
   try {
-    response = await fetchNoRedirect(url, {
+    // The URL here is always the operator's (env or file), so follow redirects.
+    response = await fetch(url, {
       ...init,
+      redirect: 'follow',
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',

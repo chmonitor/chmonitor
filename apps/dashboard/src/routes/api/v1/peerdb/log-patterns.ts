@@ -23,7 +23,6 @@ import type { ListMirrorsResponse } from '@/lib/peerdb/types'
 import { env } from 'cloudflare:workers'
 import { generateRequestId } from '@chm/logger'
 import { parseTs } from '@/components/peerdb/peerdb-utils'
-import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 import {
   collectFleetLogPatterns,
   LOG_PATTERNS_PER_MIRROR,
@@ -33,10 +32,11 @@ import {
   extractMirrorLogs,
   mirrorLogsRequestBody,
 } from '@/lib/peerdb/mirror-logs'
+import { buildPeerDBAuthHeader } from '@/lib/peerdb/peerdb-auth'
 import {
-  buildPeerDBAuthHeader,
-  type ResolvedPeerDBConfig,
-} from '@/lib/peerdb/peerdb-auth'
+  fetchPeerDBUpstream,
+  type PeerDBUpstreamConfig,
+} from '@/lib/peerdb/peerdb-config'
 import { requirePeerDBSignIn } from '@/lib/peerdb/require-sign-in'
 import {
   PEERDB_CONNECTION_PARAM,
@@ -83,7 +83,7 @@ function resolveFetchTimeoutMs(
 }
 
 async function peerdbFetch<T>(
-  config: ResolvedPeerDBConfig,
+  config: PeerDBUpstreamConfig,
   path: string,
   timeoutMs: number,
   init?: { method: 'GET' | 'POST'; body?: string; signal?: AbortSignal }
@@ -93,15 +93,19 @@ async function peerdbFetch<T>(
   const onOuterAbort = () => controller.abort()
   init?.signal?.addEventListener('abort', onOuterAbort, { once: true })
   try {
-    const response = await fetchNoRedirect(`${config.baseUrl}${path}`, {
-      method: init?.method ?? 'GET',
-      body: init?.body,
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        ...buildPeerDBAuthHeader(config),
-      },
-    })
+    const response = await fetchPeerDBUpstream(
+      config,
+      `${config.baseUrl}${path}`,
+      {
+        method: init?.method ?? 'GET',
+        body: init?.body,
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          ...buildPeerDBAuthHeader(config),
+        },
+      }
+    )
     if (!response.ok) {
       throw new PeerDBError(
         `PeerDB API error ${response.status}: ${response.statusText}`,
