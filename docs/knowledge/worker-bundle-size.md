@@ -3,7 +3,7 @@ id: worker-bundle-size
 title: Cloudflare Worker Bundle Size
 type: decision
 status: active
-updated: 2026-11-12
+updated: 2026-12-03
 tags:
   - cloudflare-workers
   - bundle-size
@@ -17,22 +17,40 @@ related:
 
 # Cloudflare Worker Bundle Size
 
-The dashboard worker (`chmonitor-dash`) deploys with `no_bundle: true`, so `wrangler deploy` uploads **every** file under `dist/server/assets/*.js` against the size limit.
+The dashboard worker (`chmonitor-dash`) deploys with `no_bundle: true`, so `wrangler deploy` uploads **every** file under `dist/server/assets/*.js` against the size limit (uncompressed, 64 MiB).
 
-## Current measurement (2026-11-11)
+## Current measurement (2026-12-03)
 
 ```
-Total Upload: 14246.52 KiB / gzip: 3276.52 KiB   (809 modules)
+Total Upload: 14258.95 KiB / gzip: 3281.55 KiB   (809 modules)
 ```
 
-~3.20 MiB gzip — **above both budgets** in `.github/workflows/bundle-size.yml`
-(2560 KiB warn / 3072 KiB hard), yet production deploys remain green. The gate
-had been silent since at least 2026-10-10 (CI run 38083377268, gzip 3133.06 KiB)
-because the parser expected `MiB` while wrangler prints KiB; fixed 2026-11-12.
-Source: bundle-size CI run 43002596042 on main @ a09aac51.
+~13.92 MiB uncompressed, ~3.20 MiB gzip. Production deploys are green.
+Source: bundle-size CI on main (issue #4282).
 
-History: the 2026-08-07 measurement was ~11.9 MiB / gzip ~2.78 MiB (~660 modules);
-the free-plan ceiling claim no longer holds.
+## Cloudflare limit change (2026-09-04)
+
+Cloudflare removed the compressed Worker size limits (3 MB free / 10 MB paid).
+It now checks only the **uncompressed** bundle, **64 MiB on all plans**. The
+`Total Upload` value is that uncompressed size; the `gzip` value is shown for
+reference and is no longer a limit. See the
+[changelog](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/).
+
+The old "3 MiB free-plan gzip" gate was therefore wrong: once its parser was
+fixed (2026-11-12) it went red (gzip above 3072 KiB) while deploys kept succeeding.
+
+## Budgets (`.github/workflows/bundle-size.yml`)
+
+| Env var | Value | Meaning |
+|---------|-------|---------|
+| `BUNDLE_UPLOAD_WARN_KIB` | 16384 (16 MiB) | Growth budget, ~15% above today. Raise with a note when a justified increase ships. |
+| `BUNDLE_UPLOAD_ERROR_KIB` | 65536 (64 MiB) | Cloudflare's uncompressed limit; the job fails above it. |
+
+Gzip is printed in the step summary only. The workflow parses both numbers from
+the wrangler line (KiB/MiB/GiB each) and emits `::error::` if the line cannot
+be parsed, so the gate cannot go silent again. The job stays `continue-on-error`.
+
+History: the 2026-08-07 measurement was ~11.9 MiB / gzip ~2.78 MiB (~660 modules).
 
 Re-measure after any change that adds server imports:
 
@@ -61,7 +79,7 @@ pnpm exec wrangler deploy --minify --dry-run 2>&1 | grep -iE "Total Upload|gzip:
 | react-markdown, remark-* | Client markdown cells |
 | @cloudflare/puppeteer | PDF fails closed to HTML |
 | @dnd-kit/* | Column/dashboard drag is browser-only |
-| @opentelemetry/exporter-*, sdk-trace-base, resources, context-async-hooks, semantic-conventions | Opt-in OTEL export; stubbed on CF free plan (Node keeps real packages) |
+| @opentelemetry/exporter-*, sdk-trace-base, resources, context-async-hooks, semantic-conventions | Opt-in OTEL export; stubbed on the Worker to save size (Node keeps real packages) |
 
 ## What still dominates
 
@@ -78,8 +96,8 @@ pnpm exec wrangler deploy --minify --dry-run 2>&1 | grep -iE "Total Upload|gzip:
 
 - **MCP in dashboard worker**: largest remaining win is routing `/api/mcp` only to `apps/mcp` and dropping `@chm/mcp-server/http` → `createMcpHandler` from the dashboard graph. The MCP cut decision lives in [issue #4282](https://github.com/chmonitor/chmonitor/issues/4282).
 - **Clerk client bundle**: hard to stub without breaking auth UI SSR.
-- **CF free plan OTEL**: export packages are stubbed on Worker; set `CHM_OTEL_EXPORTER_URL` only works fully on Node/Docker until headroom allows un-stubbing.
-- **PDF**: Browser Rendering via `@cloudflare/puppeteer` is stubbed; use REST Browser Rendering later if PDF is required on CF free tier.
+- **OTEL on Worker**: export packages are stubbed on Worker; `CHM_OTEL_EXPORTER_URL` only works fully on Node/Docker until headroom allows un-stubbing.
+- **PDF**: Browser Rendering via `@cloudflare/puppeteer` is stubbed; use REST Browser Rendering later if PDF is required on the Worker.
 
 ## Decision: @opentelemetry/api is NOT fully stubbed
 
@@ -90,5 +108,6 @@ Keep `@opentelemetry/api` (and app code using `SpanStatusCode`) for the no-op pa
 | Date | gzip (wrangler) | Notes |
 |------|-----------------|-------|
 | 2026-06-14 | ~1.82 MiB | Post TanStack Start cutover |
-| 2026-08-07 (pre) | ~3.21 MiB | Over free limit; preview deploy failed 10027 |
+| 2026-08-07 (pre) | ~3.21 MiB | Over the then-enforced 3 MiB gzip limit; preview deploy failed 10027 |
 | 2026-08-07 (post stubs+polar) | ~2.78 MiB | Thin Polar + expanded SSR stubs |
+| 2026-12-03 | ~3.20 MiB (13.92 MiB uncompressed) | CF removed gzip limits (2026-09-04); gate moved to uncompressed |
