@@ -1,3 +1,4 @@
+import { formatLlmText } from './crawler-index'
 import { docsRoute } from './shared'
 import { docs } from 'collections/server'
 import { loader } from 'fumadocs-core/source'
@@ -49,5 +50,12 @@ export function getPageImage(page: (typeof source)['$inferPage']) {
 
 export async function getLLMText(page: (typeof source)['$inferPage']) {
   const processed = await page.data.getText('processed')
-  return `# ${page.data.title} (${page.url})\n\n${processed}`
+  return formatLlmText(
+    {
+      url: page.url,
+      title: page.data.title,
+      description: page.data.description,
+    },
+    processed
+  )
 }

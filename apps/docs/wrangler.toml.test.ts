@@ -16,3 +16,57 @@ describe('docs wrangler assets', () => {
     expect(toml).toContain('!/brand/*')
   })
 })
+
+const publicFile = (name: string) =>
+  readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'public', name),
+    'utf8'
+  )
+
+describe('docs static headers', () => {
+  const headers = publicFile('_headers')
+
+  test('caches the hashed /assets bundle forever and drops the Astro rules', () => {
+    expect(headers).toMatch(
+      /^\/assets\/\*\n\s+Cache-Control: public, max-age=31536000, immutable$/m
+    )
+    expect(headers).not.toMatch(/_astro|pagefind/)
+  })
+
+  test('unhashed fonts and brand files never get immutable', () => {
+    for (const path of ['/fonts/*', '/brand/*', '/og/*']) {
+      const block = new RegExp(
+        `^${path.replace('*', '\\*')}\\n\\s+(.+)$`,
+        'm'
+      ).exec(headers)
+      expect(block?.[1]).toBeDefined()
+      expect(block?.[1]).not.toContain('immutable')
+    }
+  })
+})
+
+describe('docs robots.txt', () => {
+  const robots = publicFile('robots.txt')
+
+  test('allows everything except /api/ and keeps the sitemap', () => {
+    expect(robots).toMatch(/User-agent: \*\nAllow: \/\nDisallow: \/api\/\n/)
+    expect(robots).not.toMatch(/Disallow: \/og/)
+    expect(robots).toContain('Sitemap: https://docs.chmonitor.dev/sitemap.xml')
+  })
+
+  test('names the AI search and training crawlers explicitly', () => {
+    for (const bot of [
+      'GPTBot',
+      'OAI-SearchBot',
+      'ChatGPT-User',
+      'ClaudeBot',
+      'Claude-User',
+      'Claude-SearchBot',
+      'PerplexityBot',
+      'Perplexity-User',
+      'Google-Extended',
+      'Applebot-Extended',
+    ])
+      expect(robots).toContain(`User-agent: ${bot}`)
+  })
+})

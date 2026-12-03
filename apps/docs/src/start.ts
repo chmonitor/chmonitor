@@ -10,6 +10,7 @@ import {
   isPreviewHost,
   previewRobotsTxt,
 } from './lib/canonical-path'
+import { negotiatesOnAccept } from './lib/crawler-index'
 import { slugsToMarkdownPath } from './lib/source'
 import { isMarkdownPreferred } from 'fumadocs-core/negotiation'
 
@@ -24,14 +25,7 @@ const llmMiddleware = createMiddleware().server(({ next, request }) => {
   const path = url.pathname
 
   // Skip API, OG, and asset routes.
-  if (
-    path.startsWith('/api/') ||
-    path.startsWith('/og/') ||
-    path.endsWith('.md') ||
-    path.includes('.')
-  ) {
-    return next()
-  }
+  if (!negotiatesOnAccept(path)) return next()
 
   if (isMarkdownPreferred(request)) {
     const slugs = path.split('/').filter(Boolean)
@@ -96,6 +90,12 @@ const cacheHeadersMiddleware = createMiddleware().server(
       !response.headers.has('cache-control')
     ) {
       response.headers.set('Cache-Control', PUBLIC_CACHE_CONTROL)
+    }
+
+    // Pages answer differently to `Accept: text/markdown` (llmMiddleware), so
+    // shared caches must key on Accept.
+    if (response && negotiatesOnAccept(url.pathname)) {
+      response.headers.append('Vary', 'Accept')
     }
 
     if (response && isPreviewHost(url.hostname)) {
