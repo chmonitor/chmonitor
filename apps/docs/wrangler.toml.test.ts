@@ -15,6 +15,12 @@ describe('docs wrangler assets', () => {
     expect(toml).toContain('!/assets/*')
     expect(toml).toContain('!/brand/*')
   })
+
+  test('runs the Worker first for /robots.txt so preview hosts can disallow', () => {
+    const rules = /run_worker_first\s*=\s*\[([\s\S]*?)\]/.exec(toml)?.[1] ?? ''
+    expect(rules).toMatch(/^\s*"\/robots\.txt",?\s*$/m)
+    expect(rules).not.toContain('!/robots.txt')
+  })
 })
 
 const publicFile = (name: string) =>

@@ -5,12 +5,10 @@ import {
   createStart,
 } from '@tanstack/react-start'
 
-import {
-  docsCanonicalRedirect,
-  isPreviewHost,
-  previewRobotsTxt,
-} from './lib/canonical-path'
+import robotsTxt from '../public/robots.txt?raw'
+import { docsCanonicalRedirect, isPreviewHost } from './lib/canonical-path'
 import { negotiatesOnAccept } from './lib/crawler-index'
+import { robotsResponse } from './lib/robots-response'
 import { slugsToMarkdownPath } from './lib/source'
 import { isMarkdownPreferred } from 'fumadocs-core/negotiation'
 
@@ -52,15 +50,10 @@ const canonicalUrlMiddleware = createMiddleware().server(
   async ({ next, request }) => {
     const url = new URL(request.url)
 
-    if (isPreviewHost(url.hostname) && url.pathname === '/robots.txt') {
-      return {
-        response: new Response(previewRobotsTxt(), {
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            'X-Robots-Tag': 'noindex, nofollow',
-          },
-        }),
-      }
+    // /robots.txt reaches the Worker (run_worker_first in wrangler.toml), so
+    // preview hosts answer Disallow: / and production serves the public file.
+    if (url.pathname === '/robots.txt') {
+      return { response: robotsResponse(url.hostname, robotsTxt) }
     }
 
     const dest = docsCanonicalRedirect(url.pathname)

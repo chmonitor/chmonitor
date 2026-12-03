@@ -28,20 +28,21 @@ enabled = true
 # "alternate with proper canonical" for slash variants).
 [assets]
 html_handling = "drop-trailing-slash"
-# Worker first only for API/OG. Static files (`!/assets/*`, brand, favicons)
+# Worker first only for API/OG and /robots.txt (src/start.ts answers
+# Disallow: / on preview hosts). Static files (`!/assets/*`, brand, favicons)
 # go to the assets binding — `run_worker_first = true` sent /assets/*.css
 # through the `$` docs route (HTML 404, unstyled site). Wrangler requires
 # at least one non-negative rule in this list.
 run_worker_first = [
   "/api/*",
   "/og/docs/*",
+  "/robots.txt",
   "!/assets/*",
   "!/brand/*",
   "!/favicon.svg",
   "!/favicon-16.png",
   "!/favicon-32.png",
   "!/apple-touch-icon.png",
-  "!/robots.txt",
 ]
 
 [[routes]]
