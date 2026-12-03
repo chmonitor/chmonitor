@@ -120,7 +120,8 @@ describe('doc builders', () => {
   test('BreadcrumbList walks the slugs and ends on the page title', () => {
     const list = buildBreadcrumbList(
       ['guide', 'guides', 'too-many-parts'],
-      'Too many parts'
+      'Too many parts',
+      () => true
     )
     const items = list.itemListElement as Array<Record<string, unknown>>
     expect(items.map((i) => i.name)).toEqual([
@@ -135,11 +136,77 @@ describe('doc builders', () => {
     )
   })
 
+  test('BreadcrumbList sets item only on prefixes that have a page', () => {
+    // Real slugs from the bug report: /guide/guides has no page, only the leaf does.
+    const pages = new Set(['guide/guides/too-many-parts'])
+    const probed: string[][] = []
+    const list = buildBreadcrumbList(
+      ['guide', 'guides', 'too-many-parts'],
+      'Too many parts',
+      (prefix) => {
+        probed.push(prefix)
+        return pages.has(prefix.join('/'))
+      }
+    )
+    const items = list.itemListElement as Array<Record<string, unknown>>
+    // Non-final crumbs without a page keep name and position, but no item.
+    expect(items[1]).toEqual({
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Guide',
+    })
+    expect(items[2]).toEqual({
+      '@type': 'ListItem',
+      position: 3,
+      name: 'Guides',
+    })
+    expect('item' in items[1]).toBe(false)
+    expect('item' in items[2]).toBe(false)
+    expect(items[3].item).toBe(
+      'https://docs.chmonitor.dev/guide/guides/too-many-parts'
+    )
+    // The builder asks about every prefix, not just the final page.
+    expect(probed).toEqual([
+      ['guide'],
+      ['guide', 'guides'],
+      ['guide', 'guides', 'too-many-parts'],
+    ])
+  })
+
+  test('BreadcrumbList keeps item on intermediate prefixes that do have a page', () => {
+    const pages = new Set(['operate', 'operate/advanced/tuning'])
+    const list = buildBreadcrumbList(
+      ['operate', 'advanced', 'tuning'],
+      'Tuning',
+      (prefix) => pages.has(prefix.join('/'))
+    )
+    const items = list.itemListElement as Array<Record<string, unknown>>
+    expect(items[1].item).toBe('https://docs.chmonitor.dev/operate')
+    expect('item' in items[2]).toBe(false)
+    expect(items[3].item).toBe(
+      'https://docs.chmonitor.dev/operate/advanced/tuning'
+    )
+  })
+
+  test('buildDocJsonLd passes the page check through to BreadcrumbList', () => {
+    const list = buildDocJsonLd({
+      slugs: ['guide', 'guides', 'too-many-parts'],
+      title: 'Too many parts',
+      url: 'https://docs.chmonitor.dev/guide/guides/too-many-parts',
+      hasPage: (prefix) => prefix.join('/') === 'guide/guides/too-many-parts',
+    }).find((g) => g['@type'] === 'BreadcrumbList')
+    const items = list?.itemListElement as Array<Record<string, unknown>>
+    expect('item' in items[1]).toBe(false)
+    expect('item' in items[2]).toBe(false)
+    expect('item' in items[3]).toBe(true)
+  })
+
   test('buildDocJsonLd adds FAQPage only with >= 2 Q&As', () => {
     const args = {
       slugs: ['reference', 'faq'],
       title: 'FAQ',
       url: 'https://docs.chmonitor.dev/reference/faq',
+      hasPage: () => true,
     }
     expect(buildDocJsonLd(args).map((g) => g['@type'])).toEqual([
       'TechArticle',
