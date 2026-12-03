@@ -1,8 +1,5 @@
 {
-  "scanned": [
-    "apps/dashboard/src",
-    "packages"
-  ],
+  "scanned": ["apps/dashboard/src", "packages"],
   "vars": [
     {
       "exampleDefault": null,

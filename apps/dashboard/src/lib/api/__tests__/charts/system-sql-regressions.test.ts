@@ -50,30 +50,39 @@ describe('memory-breakdown (#4332)', () => {
     }
   })
 
-  test('older servers without the merges column get a variant that omits it', () => {
+  // Column availability per src/Common/CurrentMetrics.cpp at each release tag:
+  // MergesMutationsMemoryTracking from 23.8, the three cache gauges from 25.6
+  // (absent through 25.5; the 24.8 audit failed on them).
+  const variants = () => {
     const result = systemCharts['memory-breakdown']({} as never)
     if (!('sql' in result) || !Array.isArray(result.sql)) {
       throw new Error('expected versioned sql')
     }
-    const [oldest, middle, newest] = result.sql
-    for (const v of [oldest, middle]) {
-      expect(v.sql).not.toContain('CurrentMetric_MergesMutationsMemoryTracking')
-    }
-    expect(newest.sql).toContain('CurrentMetric_MergesMutationsMemoryTracking')
+    return result.sql
+  }
+  const CACHE = /CurrentMetric_(Mark|Uncompressed|Query)CacheBytes/
+
+  test('before 23.8 neither merges nor cache gauges are read', () => {
+    const [oldest] = variants()
+    expect(oldest.since).toBe('1.0')
+    expect(oldest.sql).not.toContain(
+      'CurrentMetric_MergesMutationsMemoryTracking'
+    )
+    expect(oldest.sql).not.toMatch(CACHE)
+    expect(oldest.sql).toContain('AS caches_memory')
   })
 
-  test('servers before 23.8 reference no cache gauge columns (23.3 lacks them)', () => {
-    const result = systemCharts['memory-breakdown']({} as never)
-    if (!('sql' in result) || !Array.isArray(result.sql)) {
-      throw new Error('expected versioned sql')
-    }
-    const [oldest, middle] = result.sql
-    expect(oldest.since).toBe('1.0')
-    expect(oldest.sql).not.toMatch(
-      /CurrentMetric_(Mark|Uncompressed|Query)CacheBytes/
-    )
-    expect(oldest.sql).toContain('AS caches_memory')
-    expect(middle.sql).toContain('CurrentMetric_MarkCacheBytes')
+  test('23.8 to 25.5 read merges but not the cache gauges', () => {
+    const [, middle] = variants()
+    expect(middle.since).toBe('23.8')
+    expect(middle.sql).toContain('CurrentMetric_MergesMutationsMemoryTracking')
+    expect(middle.sql).not.toMatch(CACHE)
+  })
+
+  test('25.6 and later read the cache gauges', () => {
+    const [, , newest] = variants()
+    expect(newest.since).toBe('25.6')
+    expect(newest.sql).toMatch(CACHE)
   })
 })
 

@@ -2,20 +2,14 @@
   "compound": [
     {
       "category": "compound",
-      "depends": [
-        "replication-lag",
-        "readonly-replicas"
-      ],
+      "depends": ["replication-lag", "readonly-replicas"],
       "description": "Replication lag AND readonly replicas both firing at once — a stronger signal of a stuck/diverging replica than either metric alone.",
       "id": "replica-split-brain",
       "title": "Replica Split-Brain Risk"
     },
     {
       "category": "compound",
-      "depends": [
-        "stuck-merges",
-        "disk-usage"
-      ],
+      "depends": ["stuck-merges", "disk-usage"],
       "description": "Stuck merges AND high disk usage both firing at once — merges are likely stalled fighting for disk headroom rather than transient load.",
       "id": "merge-pressure",
       "title": "Merge Pressure"

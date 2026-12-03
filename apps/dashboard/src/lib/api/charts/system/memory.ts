@@ -33,8 +33,10 @@ export const memoryCharts: Record<string, ChartQueryBuilder> = {
   // subquery wrapped in any() (required so it's valid alongside the GROUP BY).
   // Source is system.metric_log (CurrentMetric_* columns): these gauges are
   // not asynchronous metrics, so asynchronous_metric_log never has them.
-  // CurrentMetric_MergesMutationsMemoryTracking arrives in 24.3 (merges_memory
-  // = 0 before); the cache gauges arrive in 23.8 (caches_memory = 0 before).
+  // CurrentMetric_MergesMutationsMemoryTracking is present from 23.8
+  // (merges_memory = 0 before); the cache gauges (MarkCacheBytes,
+  // UncompressedCacheBytes, QueryCacheBytes) only arrive in 25.6
+  // (caches_memory = 0 before), per src/Common/CurrentMetrics.cpp at each tag.
   'memory-breakdown': ({
     interval = 'toStartOfTenMinutes',
     lastHours = 24,
@@ -61,14 +63,18 @@ export const memoryCharts: Record<string, ChartQueryBuilder> = {
     return {
       query: current,
       sql: [
-        // The cache gauges are not CurrentMetric_* columns in system.metric_log
-        // before 23.8 (23.3 fails with "Missing columns"), so both are 0 there.
         {
           since: '1.0',
           sql: buildSql('toFloat64(0)', 'toFloat64(0)'),
         },
-        { since: '23.8', sql: buildSql('toFloat64(0)', cacheGauges) },
-        { since: '24.3', sql: current },
+        {
+          since: '23.8',
+          sql: buildSql(
+            'avg(CurrentMetric_MergesMutationsMemoryTracking)',
+            'toFloat64(0)'
+          ),
+        },
+        { since: '25.6', sql: current },
       ],
       optional: true,
       tableCheck: 'system.metric_log',
