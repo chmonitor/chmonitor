@@ -24,7 +24,7 @@ Three MergeTree settings enforce this, in escalating order:
 
 | Setting | Default | What happens |
 |---|---|---|
-| `parts_to_delay_insert` | 150 | Inserts start sleeping (artificial backpressure) once a partition crosses this many active parts |
+| `parts_to_delay_insert` | 1000 (150 on older releases) | Inserts start sleeping (artificial backpressure) once a partition crosses this many active parts |
 | `parts_to_throw_insert` | 3000 | Inserts fail outright with `TOO_MANY_PARTS` |
 | `max_parts_in_total` | 100000 | Server-wide ceiling across all partitions of a table |
 

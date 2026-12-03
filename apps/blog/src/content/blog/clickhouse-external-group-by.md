@@ -52,14 +52,14 @@ LIMIT 50;
 ```sql
 SELECT
     query_id,
-    ProfileEvents['ExternalAggregationWrittenRows']     AS spilled_rows,
+    ProfileEvents['ExternalAggregationWritePart']       AS spilled_parts,
     ProfileEvents['ExternalAggregationCompressedBytes'] AS spilled_bytes
 FROM system.query_log
 WHERE query_id = 'your-query-id'
   AND type = 'QueryFinish';
 ```
 
-Nonzero `spilled_rows` means it spilled; zero means it finished in memory and the threshold wasn't the bottleneck.
+Nonzero `spilled_parts` means it spilled; zero means it finished in memory and the threshold wasn't the bottleneck.
 
 ## How chmonitor surfaces this
 
