@@ -20,6 +20,8 @@ export const Route = createRootRoute({
           'chmonitor docs — install, configure & self-host the open-source ClickHouse monitoring dashboard.',
       },
       // Open Graph
+      { property: 'og:site_name', content: 'chmonitor' },
+      { property: 'og:locale', content: 'en_US' },
       { property: 'og:image', content: 'https://docs.chmonitor.dev/og/og.png' },
       { property: 'og:image:width', content: '1200' },
       { property: 'og:image:height', content: '630' },

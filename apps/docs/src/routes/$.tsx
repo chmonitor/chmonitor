@@ -17,6 +17,15 @@ import { SidebarFooter } from '@/components/sidebar-footer'
 import { legacyDocsPath } from '@/lib/canonical-path'
 import { baseOptions } from '@/lib/layout.shared'
 import { readingMinutes } from '@/lib/reading-time'
+import {
+  buildDocJsonLd,
+  extractFaq,
+  jsonLdScript,
+  pageTitles,
+  ROBOTS_INDEX,
+  readSeoFields,
+  sectionLabel,
+} from '@/lib/seo'
 import { gitConfig, siteUrl } from '@/lib/shared'
 import { getPageImage, slugsToMarkdownPath, source } from '@/lib/source'
 
@@ -29,22 +38,48 @@ export const Route = createFileRoute('/$')({
     await clientLoader.preload(data.path)
     return data
   },
-  // Per-page title/description/canonical/OG — overrides __root.tsx's
+  // Per-page title/description/canonical/OG/JSON-LD — overrides __root.tsx's
   // site-wide defaults (TanStack Router dedupes `title`/`meta` by
   // name/property, leaf route wins). Falls back to the generic copy for any
   // field frontmatter doesn't set.
   head: ({ loaderData }) => {
-    if (!loaderData) return {}
-    const { title, description, canonicalUrl, ogImageUrl } = loaderData
+    // No loader data means the loader threw (unknown slug => notFound()).
+    if (!loaderData) {
+      return {
+        meta: [
+          { title: 'Page not found | chmonitor docs' },
+          { name: 'robots', content: 'noindex' },
+        ],
+      }
+    }
+    const {
+      title,
+      description,
+      canonicalUrl,
+      ogImageUrl,
+      markdownUrl,
+      slugs,
+      seoTitle,
+      lastModified,
+      updated,
+      faq,
+    } = loaderData
     const ogImage = `${siteUrl}${ogImageUrl}`
+    const titles = title ? pageTitles(title, seoTitle) : undefined
+    const modified = lastModified ?? updated
     return {
       meta: [
-        ...(title
+        ...(titles
           ? [
-              { title: `${title} | chmonitor docs` },
-              { property: 'og:title', content: title },
-              { name: 'twitter:title', content: title },
+              { title: titles.title },
+              { property: 'og:title', content: titles.ogTitle },
+              { name: 'twitter:title', content: titles.ogTitle },
+              { property: 'og:image:alt', content: titles.ogTitle },
             ]
+          : []),
+        { property: 'og:type', content: 'article' },
+        ...(modified
+          ? [{ property: 'article:modified_time', content: modified }]
           : []),
         { property: 'og:url', content: canonicalUrl },
         { property: 'og:image', content: ogImage },
@@ -56,9 +91,25 @@ export const Route = createFileRoute('/$')({
               { name: 'twitter:description', content: description },
             ]
           : []),
-        { name: 'robots', content: 'index, follow' },
+        { name: 'robots', content: ROBOTS_INDEX },
       ],
-      links: [{ rel: 'canonical', href: canonicalUrl }],
+      links: [
+        { rel: 'canonical', href: canonicalUrl },
+        {
+          rel: 'alternate',
+          type: 'text/markdown',
+          href: `${siteUrl}${markdownUrl}`,
+        },
+      ],
+      scripts: buildDocJsonLd({
+        slugs,
+        title: title ?? '',
+        description,
+        url: canonicalUrl,
+        imageUrl: ogImage,
+        dateModified: modified,
+        faq,
+      }).map((entry) => jsonLdScript(entry)),
     }
   },
 })
@@ -75,8 +126,14 @@ const serverLoader = createServerFn({ method: 'GET' })
       }
       throw notFound()
     }
+    const processed = await page.data.getText('processed')
+    const { seoTitle, lastModified } = readSeoFields(page.data)
     return {
       path: page.path,
+      slugs: page.slugs,
+      seoTitle,
+      lastModified,
+      faq: extractFaq(processed),
       markdownUrl: slugsToMarkdownPath(page.slugs).url,
       ogImageUrl: getPageImage(page).url,
       pageTree: await source.serializePageTree(source.getPageTree()),
@@ -84,16 +141,10 @@ const serverLoader = createServerFn({ method: 'GET' })
       description: page.data.description,
       canonicalUrl: `${siteUrl}${page.url}`,
       section: sectionLabel(page.slugs[0]),
-      minutes: readingMinutes(await page.data.getText('processed')),
+      minutes: readingMinutes(processed),
       updated: frontmatterDate(page.data),
     }
   })
-
-// Top-level content folder (guide/operate/reference) as the hero eyebrow.
-function sectionLabel(slug?: string): string | undefined {
-  if (!slug) return undefined
-  return slug.charAt(0).toUpperCase() + slug.slice(1).replace(/-/g, ' ')
-}
 
 // Optional `updated:` frontmatter; omitted from the hero when absent.
 function frontmatterDate(data: object): string | undefined {

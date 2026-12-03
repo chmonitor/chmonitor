@@ -17,7 +17,7 @@ import { source } from '@/lib/source'
 export const Route = createFileRoute('/og/docs/$')({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         const rawSegments = (params._splat?.split('/') ?? []).filter(Boolean)
         const slugs =
           rawSegments[rawSegments.length - 1] === 'image.webp'
@@ -28,7 +28,8 @@ export const Route = createFileRoute('/og/docs/$')({
         if (!page) throw notFound()
 
         // Static image was pre-generated; this redirect is a last-resort fallback.
-        return Response.redirect('/og/og.png', 302)
+        // Response.redirect needs an absolute URL, so resolve against the request.
+        return Response.redirect(new URL('/og/og.png', request.url).href, 302)
       },
     },
   },

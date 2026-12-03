@@ -3,11 +3,37 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { HomeLayout } from 'fumadocs-ui/layouts/home'
 import { baseOptions } from '@/lib/layout.shared'
+import { buildHomeJsonLd, jsonLdScript, ROBOTS_INDEX } from '@/lib/seo'
 import { dashboardUrl, gitConfig, siteUrl } from '@/lib/shared'
+
+const HOME_TITLE = 'chmonitor docs — ClickHouse monitoring dashboard'
+const HOME_DESCRIPTION =
+  'Documentation for chmonitor, an open-source, read-only ClickHouse monitoring dashboard: install it, connect clusters, and monitor queries, merges and replication.'
+const HOME_IMAGE = `${siteUrl}/og/og.png`
 
 export const Route = createFileRoute('/')({
   component: HomePage,
-  head: () => ({ links: [{ rel: 'canonical', href: siteUrl }] }),
+  head: () => ({
+    meta: [
+      { title: HOME_TITLE },
+      { name: 'description', content: HOME_DESCRIPTION },
+      { name: 'robots', content: ROBOTS_INDEX },
+      { property: 'og:type', content: 'website' },
+      { property: 'og:title', content: HOME_TITLE },
+      { property: 'og:description', content: HOME_DESCRIPTION },
+      { property: 'og:url', content: siteUrl },
+      { property: 'og:image', content: HOME_IMAGE },
+      { property: 'og:image:alt', content: HOME_TITLE },
+      { name: 'twitter:title', content: HOME_TITLE },
+      { name: 'twitter:description', content: HOME_DESCRIPTION },
+      { name: 'twitter:image', content: HOME_IMAGE },
+    ],
+    // Same form as the sitemap's home entry (bare origin, no trailing slash).
+    links: [{ rel: 'canonical', href: siteUrl }],
+    scripts: buildHomeJsonLd(HOME_DESCRIPTION).map((entry) =>
+      jsonLdScript(entry)
+    ),
+  }),
 })
 
 interface DocLink {
@@ -123,12 +149,12 @@ function Intro() {
   return (
     <section className="max-w-2xl">
       <h1 className="text-balance font-normal text-[clamp(2rem,5vw,3rem)] leading-[1.06] tracking-tight">
-        chmonitor documentation
+        ClickHouse monitoring dashboard documentation
       </h1>
       <p className="mt-5 text-pretty text-base leading-relaxed text-fd-muted-foreground sm:text-lg">
-        Install, operate, and extend chmonitor, a read-only ClickHouse dashboard
-        powered by your <code className="text-fd-foreground">system.*</code>{' '}
-        tables.
+        chmonitor is an open-source, read-only ClickHouse monitoring dashboard
+        built on your <code className="text-fd-foreground">system.*</code>{' '}
+        tables. These docs cover how to install, operate, and extend it.
       </p>
       <a
         href="/guide/getting-started"
