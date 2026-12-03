@@ -91,6 +91,24 @@ describe('reemitEvent', () => {
     expect(body.text).toContain('Disk usage high')
   })
 
+  test('a 302 is reported as a failed send and the request is manual', async () => {
+    process.env.CHM_EVENTS_REEMIT_WEBHOOK_URL = 'https://hooks.example.com/x'
+    const modes: Array<RequestRedirect | undefined> = []
+    const redirecting = (async (_input: unknown, init?: RequestInit) => {
+      modes.push(init?.redirect)
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'http://169.254.169.254/' },
+      })
+    }) as typeof fetch
+    const sent = await reemitEvent(event, {
+      fetchImpl: redirecting,
+      resolveHostAddresses: resolvePublic,
+    })
+    expect(sent).toBe(false)
+    expect(modes).toEqual(['manual'])
+  })
+
   test('a failed outbound fetch is swallowed, never throws', async () => {
     process.env.CHM_EVENTS_REEMIT_WEBHOOK_URL = 'https://hooks.example.com/x'
     const throwingFetch = (async () => {

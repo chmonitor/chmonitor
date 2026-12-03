@@ -28,6 +28,7 @@ import { sendAlertEmail } from '@/lib/health/email-transport'
 import { PUSHOVER_MESSAGES_API_URL } from '@/lib/health/pushover-dispatch'
 import { resolveServerChannels } from '@/lib/health/server-channel-resolve'
 import { telegramSendMessageUrl } from '@/lib/health/telegram-dispatch'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 /** Discord's `content` and Telegram's `text` both cap near 2000/4096 chars. */
 const MAX_DIGEST_LENGTH = 1900
@@ -64,7 +65,10 @@ async function timedPost(
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
   try {
-    const res = await fetch(url, { ...init, signal: controller.signal })
+    const res = await fetchNoRedirect(url, {
+      ...init,
+      signal: controller.signal,
+    })
     return res.ok
   } catch {
     return false

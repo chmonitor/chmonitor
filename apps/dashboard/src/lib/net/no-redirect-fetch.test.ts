@@ -20,7 +20,7 @@ function stub(response: () => Response) {
 }
 
 describe('fetchNoRedirect', () => {
-  test('sends redirect: manual, never "error" (unsupported on Workers)', async () => {
+  test('sends redirect: manual, never the error mode (unsupported on Workers)', async () => {
     const inits = stub(() => new Response('ok'))
     await fetchNoRedirect('https://example.test/', { redirect: 'follow' })
     expect(inits[0]?.redirect).toBe('manual')

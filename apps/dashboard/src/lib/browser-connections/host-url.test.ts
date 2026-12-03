@@ -280,7 +280,7 @@ describe('createHostValidationFetch — redirects are not followed', () => {
     }
   }
 
-  test('sends redirect: manual, never "error" (throws on Workers)', async () => {
+  test('sends redirect: manual, never the error mode (throws on Workers)', async () => {
     const { seen } = await run(new Response('ok'))
     expect(seen?.redirect).toBe('manual')
   })
