@@ -56,9 +56,9 @@ jobs:
               exit 1
             fi
             case "$version" in
-              0.1.*) ;;
+              [0-9]*.[0-9]*.[0-9]*) ;;
               *)
-                echo "refusing to ship beta from unexpected Cargo.toml version '$version' (expected 0.1.x)" >&2
+                echo "refusing to ship beta from unexpected Cargo.toml version '$version' (expected X.Y.Z)" >&2
                 exit 1
                 ;;
             esac

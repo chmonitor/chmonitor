@@ -81,7 +81,7 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/chmonitor/chmonitor
-    newTag: v1.2.3
+    newTag: "X.Y.Z" # a release version, no v prefix
 replicas:
   - name: chmonitor
     count: 2

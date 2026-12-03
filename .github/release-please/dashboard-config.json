@@ -23,6 +23,14 @@
         {
           "type": "generic",
           "path": "README.md"
+        },
+        {
+          "type": "generic",
+          "path": "deploy/kubernetes/base/deployment.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "deploy/kubernetes/base/kustomization.yaml"
         }
       ],
       "changelog-sections": [

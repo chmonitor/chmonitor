@@ -43,6 +43,15 @@ jobs:
           ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
           fetch-depth: 0
 
+      - name: Resolve release commit
+        id: commit
+        run: |
+          # On workflow_dispatch the event sha is main's HEAD, not the tag's
+          # commit; name images after the commit actually built.
+          SHA="$(git rev-parse HEAD)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "short=${SHA:0:7}" >> "$GITHUB_OUTPUT"
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
 
@@ -66,7 +75,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=sha,prefix=sha-,format=long,suffix=-amd64
+            type=raw,value=sha-${{ steps.commit.outputs.sha }}-amd64
 
       - name: Build and push AMD64 image
         uses: docker/build-push-action@v7
@@ -77,7 +86,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            GITHUB_SHA=${{ github.sha }}
+            GITHUB_SHA=${{ steps.commit.outputs.sha }}
             GITHUB_REF=${{ github.ref }}
             SKIP_RUST=true
           # Reuse ci.yml's warm AMD64 layer cache. ci.yml builds on every main
@@ -100,6 +109,15 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+
+      - name: Resolve release commit
+        id: commit
+        run: |
+          # On workflow_dispatch the event sha is main's HEAD, not the tag's
+          # commit; name images after the commit actually built.
+          SHA="$(git rev-parse HEAD)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "short=${SHA:0:7}" >> "$GITHUB_OUTPUT"
 
       - name: Login to Container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
@@ -124,11 +142,11 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=sha,prefix=sha-,format=long,suffix=-arm64
+            type=raw,value=sha-${{ steps.commit.outputs.sha }}-arm64
 
       - name: Extract build artifacts from AMD64 image
         run: |
-          AMD64_TAG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}-amd64"
+          AMD64_TAG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ steps.commit.outputs.sha }}-amd64"
           echo "Pulling AMD64 image: $AMD64_TAG"
           docker pull "$AMD64_TAG"
 
@@ -162,6 +180,15 @@ jobs:
           ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
           fetch-depth: 0
 
+      - name: Resolve release commit
+        id: commit
+        run: |
+          # On workflow_dispatch the event sha is main's HEAD, not the tag's
+          # commit; name images after the commit actually built.
+          SHA="$(git rev-parse HEAD)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "short=${SHA:0:7}" >> "$GITHUB_OUTPUT"
+
       - name: Extract release metadata
         id: release_meta
         env:
@@ -175,11 +202,21 @@ jobs:
           VERSION="${TAG#v}"
           MAJOR="${VERSION%%.*}"
           MINOR="$(echo "$VERSION" | cut -d. -f1,2)"
+          # Moving tags (latest, X.Y, X) only follow the newest stable release in
+          # their range, so re-running an old tag cannot move them backwards.
+          newest() { git tag -l "$1" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1; }
+          IS_LATEST=false; IS_LATEST_MINOR=false; IS_LATEST_MAJOR=false
           if [[ "$VERSION" == *-* ]]; then
             echo "stable=false" >> "$GITHUB_OUTPUT"
           else
             echo "stable=true" >> "$GITHUB_OUTPUT"
+            [ "$(newest 'v*')" = "$TAG" ] && IS_LATEST=true
+            [ "$(newest "v$MINOR.*")" = "$TAG" ] && IS_LATEST_MINOR=true
+            [ "$(newest "v$MAJOR.*")" = "$TAG" ] && IS_LATEST_MAJOR=true
           fi
+          echo "is_latest=$IS_LATEST" >> "$GITHUB_OUTPUT"
+          echo "is_latest_minor=$IS_LATEST_MINOR" >> "$GITHUB_OUTPUT"
+          echo "is_latest_major=$IS_LATEST_MAJOR" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "major=$MAJOR" >> "$GITHUB_OUTPUT"
@@ -205,10 +242,10 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=${{ steps.release_meta.outputs.version }}
-            type=raw,value=${{ steps.release_meta.outputs.minor }},enable=${{ steps.release_meta.outputs.stable == 'true' }}
-            type=raw,value=${{ steps.release_meta.outputs.major }},enable=${{ steps.release_meta.outputs.stable == 'true' }}
-            type=raw,value=latest,enable=${{ steps.release_meta.outputs.stable == 'true' }}
-            type=sha,prefix=sha-
+            type=raw,value=${{ steps.release_meta.outputs.minor }},enable=${{ steps.release_meta.outputs.is_latest_minor == 'true' }}
+            type=raw,value=${{ steps.release_meta.outputs.major }},enable=${{ steps.release_meta.outputs.is_latest_major == 'true' }}
+            type=raw,value=latest,enable=${{ steps.release_meta.outputs.is_latest == 'true' }}
+            type=raw,value=sha-${{ steps.commit.outputs.short }}
 
       - name: Create and push multi-arch manifests
         shell: bash
@@ -216,8 +253,8 @@ jobs:
           TAGS_JSON: ${{ steps.meta.outputs.json }}
         run: |
           set -euo pipefail
-          AMD64=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}-amd64
-          ARM64=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}-arm64
+          AMD64=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ steps.commit.outputs.sha }}-amd64
+          ARM64=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ steps.commit.outputs.sha }}-arm64
 
           TAGS=$(jq -r '.tags[]' <<<"$TAGS_JSON")
           [ -n "$TAGS" ] || { echo "::error::metadata-action produced no tags"; exit 1; }

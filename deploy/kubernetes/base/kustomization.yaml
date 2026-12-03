@@ -17,7 +17,7 @@ resources:
 # Pin the image in one place. Override the tag per-environment with an overlay:
 #   images:
 #     - name: ghcr.io/chmonitor/chmonitor
-#       newTag: v1.2.3
+#       newTag: "X.Y.Z"
 images:
   - name: ghcr.io/chmonitor/chmonitor
-    newTag: "0.2.0"
+    newTag: "0.3.11" # x-release-please-version
