@@ -195,7 +195,10 @@ describe('PATCH /api/v1/user-connections/$id — Postgres connections', () => {
   test('unchanged envelope host is also accepted', async () => {
     const res = await patch({ host: 'db.example.com', name: 'x' })
     expect(res.status).toBe(200)
-    expect(storeUpdate.mock.calls[0]?.[2]?.hostUrl).toBeUndefined()
+    const update = storeUpdate.mock.calls[0]?.[2] as
+      | { hostUrl?: string }
+      | undefined
+    expect(update?.hostUrl).toBeUndefined()
   })
 
   test('a changed host is rejected with 400 and nothing is written', async () => {
