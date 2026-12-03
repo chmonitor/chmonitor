@@ -8,8 +8,12 @@
 import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const DASHBOARD = resolve(import.meta.dir, '../../apps/dashboard')
+const DASHBOARD = resolve(
+  fileURLToPath(new URL('.', import.meta.url)),
+  '../../apps/dashboard'
+)
 const DASHBOARD_ROUTES_DIR = join(DASHBOARD, 'src/routes/(dashboard)')
 const SWEEP_FILE = join(DASHBOARD, 'cypress/e2e/page-render-sweep.cy.ts')
 

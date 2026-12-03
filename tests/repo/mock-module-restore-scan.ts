@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const DASHBOARD = resolve(import.meta.dir, '../../apps/dashboard')
+const DASHBOARD = resolve(
+  fileURLToPath(new URL('.', import.meta.url)),
+  '../../apps/dashboard'
+)
 const SRC = join(DASHBOARD, 'src')
 
 function walk(dir: string): string[] {

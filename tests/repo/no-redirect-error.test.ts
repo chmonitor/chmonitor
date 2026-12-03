@@ -7,8 +7,9 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = resolve(import.meta.dir, '../..')
+const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..')
 const SELF = 'tests/repo/no-redirect-error.test.ts'
 const PATTERN = new RegExp(
   ['redirect[\'"]?\\s*[:=]', '[^,;}\\n]{0,80}', '[\'"]', 'error', '[\'"]'].join(
