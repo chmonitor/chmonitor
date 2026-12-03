@@ -211,7 +211,9 @@ describe('resolveServerChannels — D1 row wins over env', () => {
 
 describe('resolveServerChannels — URL trust derivation (ntfyTrusted / webhookUrlTrusted)', () => {
   let dir = ''
-  const declare = (yaml: string) => {
+  // Not named `declare`: bun 1.3.14 parses `declare(x)` + newline + `const y` as a
+  // TS ambient declaration and erases the const.
+  const writeChannelsFile = (yaml: string) => {
     dir = mkdtempSync(join(tmpdir(), 'chm-resolve-trust-'))
     writeFileSync(join(dir, 'channels.yaml'), yaml)
     process.env.SSR = 'true'
@@ -243,7 +245,7 @@ describe('resolveServerChannels — URL trust derivation (ntfyTrusted / webhookU
   })
 
   test('a file-declared ntfy row with no D1 row is trusted', async () => {
-    declare(FILE_CHANNELS)
+    writeChannelsFile(FILE_CHANNELS)
     const resolved = await resolveServerChannels('')
     expect(resolved.ntfy?.url).toBe('https://1.1.1.1/file-topic')
     expect(resolved.ntfyTrusted).toBe(true)
@@ -257,7 +259,7 @@ describe('resolveServerChannels — URL trust derivation (ntfyTrusted / webhookU
   })
 
   test('a D1 row merged over a file row is untrusted', async () => {
-    declare(FILE_CHANNELS)
+    writeChannelsFile(FILE_CHANNELS)
     channelRows = [
       row({
         channel: 'ntfy',
@@ -271,7 +273,7 @@ describe('resolveServerChannels — URL trust derivation (ntfyTrusted / webhookU
 
   test('webhookUrlTrusted follows the same derivation', async () => {
     expect((await resolveServerChannels('')).webhookUrlTrusted).toBe(true)
-    declare(FILE_CHANNELS)
+    writeChannelsFile(FILE_CHANNELS)
     expect((await resolveServerChannels('')).webhookUrlTrusted).toBe(true)
     channelRows = [
       row({
