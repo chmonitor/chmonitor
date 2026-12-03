@@ -14,16 +14,19 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # Budget constants (KiB). Baseline: ~1820 KiB gzip (PR #1613, 2026-06-14).
+  # Budget constants (KiB), gated on the UNCOMPRESSED "Total Upload" value.
+  # Cloudflare removed the compressed Worker size limits (3 MB free / 10 MB paid)
+  # on 2026-09-04 and now only checks the uncompressed bundle (64 MiB, all plans):
+  # https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/
+  # gzip is reported for reference only and is not gated.
   # See docs/knowledge/worker-bundle-size.md for history and investigation notes.
   #
-  # BUNDLE_SIZE_WARN_KIB  = 2.5 MiB — warn-only gate, comfortable headroom
-  #   before the CF free-plan limit. Raise with a note when a justified size
-  #   increase ships.
-  # BUNDLE_SIZE_ERROR_KIB = 3.0 MiB — Cloudflare Workers free-plan hard ceiling.
+  # BUNDLE_UPLOAD_WARN_KIB  = 16 MiB — growth budget, ~15% above the 2026-12
+  #   measurement (14258.95 KiB). Raise with a note when a justified increase ships.
+  # BUNDLE_UPLOAD_ERROR_KIB = 64 MiB — Cloudflare's uncompressed Worker size limit.
   #   Crossing this breaks production deploys (wrangler rejects the upload).
-  BUNDLE_SIZE_WARN_KIB: '2560'
-  BUNDLE_SIZE_ERROR_KIB: '3072'
+  BUNDLE_UPLOAD_WARN_KIB: '16384'
+  BUNDLE_UPLOAD_ERROR_KIB: '65536'
 
 permissions:
   contents: read
@@ -34,8 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Non-required: informational gate that does not block PR merges.
-    # Annotates with ::warning:: above BUNDLE_SIZE_WARN_KIB and ::error::
-    # (exit 1, still continue-on-error) above BUNDLE_SIZE_ERROR_KIB.
+    # Annotates with ::warning:: above BUNDLE_UPLOAD_WARN_KIB and ::error::
+    # (exit 1, still continue-on-error) above BUNDLE_UPLOAD_ERROR_KIB.
     # Remove continue-on-error once the budget has been validated over several
     # cycles and the check is added to the required-checks list in GitHub
     # branch protection settings.
@@ -79,63 +82,76 @@ jobs:
       - name: Measure bundle size (wrangler dry-run)
         id: size
         env:
-          BUNDLE_SIZE_WARN_KIB: ${{ env.BUNDLE_SIZE_WARN_KIB }}
-          BUNDLE_SIZE_ERROR_KIB: ${{ env.BUNDLE_SIZE_ERROR_KIB }}
+          BUNDLE_UPLOAD_WARN_KIB: ${{ env.BUNDLE_UPLOAD_WARN_KIB }}
+          BUNDLE_UPLOAD_ERROR_KIB: ${{ env.BUNDLE_UPLOAD_ERROR_KIB }}
         run: |
           set -euo pipefail
           DRY_OUTPUT=$(pnpm exec wrangler deploy --minify --dry-run 2>&1)
           echo "$DRY_OUTPUT"
 
-          # Parse "gzip: <num> <KiB|MiB|GiB>" from wrangler output.
-          # Example: "Total Upload: 14246.52 KiB / gzip: 3276.52 KiB   (809 modules)"
+          # Parse "Total Upload: <num> <KiB|MiB|GiB> / gzip: <num> <KiB|MiB|GiB>".
+          # Example: "Total Upload: 14258.95 KiB / gzip: 3281.55 KiB   (809 modules)"
+          # Prints "<upload_kib> <gzip_kib>" (integers), or nothing if no match.
           PARSED=$(echo "$DRY_OUTPUT" | python3 -c "
           import re, sys
           out = sys.stdin.read()
-          m = re.search(r'gzip:\s*([0-9]+(?:\.[0-9]+)?)\s*(KiB|MiB|GiB)', out)
+          num = r'([0-9]+(?:\.[0-9]+)?)\s*(KiB|MiB|GiB)'
+          m = re.search(r'Total Upload:\s*' + num + r'\s*/\s*gzip:\s*' + num, out)
           if m:
-              val = float(m.group(1))
-              unit = m.group(2)
-              kib = val * {'KiB': 1, 'MiB': 1024, 'GiB': 1024 * 1024}[unit]
-              print(f'{kib / 1024:.2f} {int(kib)}')
+              scale = {'KiB': 1, 'MiB': 1024, 'GiB': 1024 * 1024}
+              upload = float(m.group(1)) * scale[m.group(2)]
+              gzip = float(m.group(3)) * scale[m.group(4)]
+              print(f'{int(upload)} {int(gzip)}')
           ")
 
           if [ -z "$PARSED" ]; then
-            echo "::warning::Could not parse gzip size from wrangler dry-run output"
-            exit 0
+            echo "::error::Could not parse 'Total Upload: <n> <unit> / gzip: <n> <unit>' from wrangler dry-run output; the bundle size gate did not run."
+            exit 1
           fi
 
-          GZIP_MIB=$(echo "$PARSED" | awk '{print $1}')
+          UPLOAD_KIB=$(echo "$PARSED" | awk '{print $1}')
           GZIP_KIB=$(echo "$PARSED" | awk '{print $2}')
-          echo "gzip_mib=$GZIP_MIB" >> "$GITHUB_OUTPUT"
-          echo "gzip_kib=$GZIP_KIB" >> "$GITHUB_OUTPUT"
+          UPLOAD_MIB=$(awk -v k="$UPLOAD_KIB" 'BEGIN { printf "%.2f", k / 1024 }')
+          GZIP_MIB=$(awk -v k="$GZIP_KIB" 'BEGIN { printf "%.2f", k / 1024 }')
+          WARN_MIB=$(awk -v k="$BUNDLE_UPLOAD_WARN_KIB" 'BEGIN { printf "%.0f", k / 1024 }')
+          ERROR_MIB=$(awk -v k="$BUNDLE_UPLOAD_ERROR_KIB" 'BEGIN { printf "%.0f", k / 1024 }')
+          {
+            echo "upload_mib=$UPLOAD_MIB"
+            echo "upload_kib=$UPLOAD_KIB"
+            echo "gzip_mib=$GZIP_MIB"
+            echo "gzip_kib=$GZIP_KIB"
+          } >> "$GITHUB_OUTPUT"
 
-          if [ "$GZIP_KIB" -gt "$BUNDLE_SIZE_ERROR_KIB" ]; then
-            echo "::error::Worker gzip bundle ${GZIP_MIB} MiB (${GZIP_KIB} KiB) exceeds the CF free-plan hard limit ${BUNDLE_SIZE_ERROR_KIB} KiB (3 MiB). Production deploys will be rejected."
+          if [ "$UPLOAD_KIB" -gt "$BUNDLE_UPLOAD_ERROR_KIB" ]; then
+            echo "::error::Worker uncompressed bundle ${UPLOAD_MIB} MiB (${UPLOAD_KIB} KiB) exceeds the Cloudflare limit ${BUNDLE_UPLOAD_ERROR_KIB} KiB (${ERROR_MIB} MiB). Production deploys will be rejected."
             exit 1
-          elif [ "$GZIP_KIB" -gt "$BUNDLE_SIZE_WARN_KIB" ]; then
-            echo "::warning::Worker gzip bundle ${GZIP_MIB} MiB (${GZIP_KIB} KiB) exceeds warn budget ${BUNDLE_SIZE_WARN_KIB} KiB (2.5 MiB). Investigate before the CF limit is reached."
+          elif [ "$UPLOAD_KIB" -gt "$BUNDLE_UPLOAD_WARN_KIB" ]; then
+            echo "::warning::Worker uncompressed bundle ${UPLOAD_MIB} MiB (${UPLOAD_KIB} KiB) exceeds growth budget ${BUNDLE_UPLOAD_WARN_KIB} KiB (${WARN_MIB} MiB). Investigate before the Cloudflare limit is reached."
           else
-            echo "Bundle OK: ${GZIP_MIB} MiB gzip (budget: ${BUNDLE_SIZE_WARN_KIB} KiB warn / ${BUNDLE_SIZE_ERROR_KIB} KiB hard limit)"
+            echo "Bundle OK: ${UPLOAD_MIB} MiB uncompressed (budget: ${BUNDLE_UPLOAD_WARN_KIB} KiB warn / ${BUNDLE_UPLOAD_ERROR_KIB} KiB limit), gzip ${GZIP_MIB} MiB for reference"
           fi
 
       - name: Step summary
         if: always()
         env:
-          BUNDLE_SIZE_WARN_KIB: ${{ env.BUNDLE_SIZE_WARN_KIB }}
-          BUNDLE_SIZE_ERROR_KIB: ${{ env.BUNDLE_SIZE_ERROR_KIB }}
+          BUNDLE_UPLOAD_WARN_KIB: ${{ env.BUNDLE_UPLOAD_WARN_KIB }}
+          BUNDLE_UPLOAD_ERROR_KIB: ${{ env.BUNDLE_UPLOAD_ERROR_KIB }}
+          UPLOAD_MIB: ${{ steps.size.outputs.upload_mib }}
+          UPLOAD_KIB: ${{ steps.size.outputs.upload_kib }}
           GZIP_MIB: ${{ steps.size.outputs.gzip_mib }}
           GZIP_KIB: ${{ steps.size.outputs.gzip_kib }}
         run: |
           echo "### Worker Bundle Size" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -n "$GZIP_MIB" ]; then
+          if [ -n "$UPLOAD_MIB" ]; then
             echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
             echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
-            echo "| Gzip size | **${GZIP_MIB} MiB** (${GZIP_KIB} KiB) |" >> $GITHUB_STEP_SUMMARY
-            echo "| Warn budget | 2.5 MiB (${BUNDLE_SIZE_WARN_KIB} KiB) |" >> $GITHUB_STEP_SUMMARY
-            echo "| CF free-plan hard limit | 3 MiB (${BUNDLE_SIZE_ERROR_KIB} KiB) |" >> $GITHUB_STEP_SUMMARY
+            echo "| Total upload (uncompressed, gated) | **${UPLOAD_MIB} MiB** (${UPLOAD_KIB} KiB) |" >> $GITHUB_STEP_SUMMARY
+            echo "| Growth budget (warn) | 16 MiB (${BUNDLE_UPLOAD_WARN_KIB} KiB) |" >> $GITHUB_STEP_SUMMARY
+            echo "| Cloudflare limit (uncompressed) | 64 MiB (${BUNDLE_UPLOAD_ERROR_KIB} KiB) |" >> $GITHUB_STEP_SUMMARY
+            echo "| Gzip (reference only, not a limit) | ${GZIP_MIB} MiB (${GZIP_KIB} KiB) |" >> $GITHUB_STEP_SUMMARY
           else
             echo "_Could not parse bundle size from wrangler output._" >> $GITHUB_STEP_SUMMARY
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "_Baseline: ~1.82 MiB (PR #1613, 2026-06-14). See [worker-bundle-size.md](../../docs/knowledge/worker-bundle-size.md)._" >> $GITHUB_STEP_SUMMARY
+          echo "_Gate is on uncompressed size; Cloudflare removed the gzip limits on 2026-09-04. See [worker-bundle-size.md](../../docs/knowledge/worker-bundle-size.md)._" >> $GITHUB_STEP_SUMMARY
