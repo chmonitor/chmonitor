@@ -2,10 +2,23 @@
  * Outbound PeerDB fetches validate the target URL, so they must not follow a
  * redirect to an unvalidated location.
  */
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from 'bun:test'
 
 const envBindings: Record<string, string | undefined> = {}
 mock.module('cloudflare:workers', () => ({ env: envBindings }))
+
+// Reset the module so this mock never leaks into other test files.
+afterAll(() => {
+  mock.module('cloudflare:workers', () => ({ env: {} }))
+})
 
 const { __handleForTests: proxy } = await import('../$')
 const { __handlePostForTests: validate } = await import('../validate')

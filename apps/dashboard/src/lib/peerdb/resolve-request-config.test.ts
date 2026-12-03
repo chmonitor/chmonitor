@@ -2,9 +2,17 @@
  * A per-connection PeerDB URL is re-validated when it is used, not only when
  * it was saved.
  */
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
 
 let creds: Record<string, string> | null = null
+
+const realAuth = { ...(await import('@/lib/connection-store/auth')) }
+const realResolveStore = {
+  ...(await import('@/lib/connection-store/resolve-store')),
+}
+const realServerFeature = {
+  ...(await import('@/lib/connection-store/server-feature')),
+}
 
 mock.module('@/lib/connection-store/auth', () => ({
   resolveConnectionUserId: async () => 'user-1',
@@ -15,6 +23,17 @@ mock.module('@/lib/connection-store/resolve-store', () => ({
 mock.module('@/lib/connection-store/server-feature', () => ({
   getUserConnectionsServerConfig: () => ({ dbStorageEnabled: true }),
 }))
+
+// Restore the real modules so these mocks never leak into other test files.
+afterAll(() => {
+  mock.module('@/lib/connection-store/auth', () => ({ ...realAuth }))
+  mock.module('@/lib/connection-store/resolve-store', () => ({
+    ...realResolveStore,
+  }))
+  mock.module('@/lib/connection-store/server-feature', () => ({
+    ...realServerFeature,
+  }))
+})
 
 const { resolvePeerDBRequestConfig } = await import('./resolve-request-config')
 
