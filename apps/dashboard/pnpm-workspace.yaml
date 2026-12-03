@@ -30,3 +30,4 @@ overrides:
   undici: ^7.30.1
   source-map-js: ^1.2.2
   ws: ^8.21.3
+  minimatch: ^11.0.8

@@ -79,9 +79,11 @@ fixed from this repo; every one is a parent range that does not reach the fix:
   `@cloudflare/puppeteer > @puppeteer/browsers` in `apps/dashboard`.
 - `katex` below 0.18.2 (low) through `mermaid` in `apps/dashboard` and
   `apps/docs`; the fix crosses `mermaid`'s range.
-- `glob` 13 (needs 14.0.6) and `minimatch` 10 (needs 11.0.8) through
-  `@sentry/bundler-plugin-core` in `apps/dashboard`, and `minimatch` 10 through
-  `deepsec` in `.deepsec`; each parent pins the previous major.
+- `glob` 13 (needs 14.0.6) through `@sentry/bundler-plugin-core` in
+  `apps/dashboard`; the parent pins the previous major. `minimatch` is forced to
+  11 with an override in `apps/dashboard` and `.deepsec` (2026-12-03): `glob` 13
+  only uses `minimatch`'s stable API, and a scratch run of `glob@13.0.7` gave
+  identical results on 10.2.6 and 11.0.10.
 - `zod` 3.24.4 (high, needs 4.6.6) through `@anthropic-ai/claude-agent-sdk`,
   `@modelcontextprotocol/sdk` and `@vercel/sandbox` in `.deepsec`; a major bump.
 - `zod` in the vendored
