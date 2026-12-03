@@ -15,6 +15,7 @@ import type {
   PeerDBRuleMatchKind,
   PeerDBRuleSeverity,
 } from '@/lib/peerdb/alert-rules'
+import type { ResolvedPeerDBLogAlertSettings } from '@/lib/peerdb/log-alert-settings'
 
 import { canWriteHealthStore, HealthStoreNotice } from './health-store-notice'
 import { useState } from 'react'
@@ -45,6 +46,11 @@ import {
   PEERDB_RULE_MATCH_KINDS,
 } from '@/lib/peerdb/alert-rules'
 import { DEFAULT_PEERDB_ALERT_THRESHOLDS } from '@/lib/peerdb/alerting-thresholds'
+import {
+  MAX_PEERDB_LOG_PATTERN_SPIKE_COUNT,
+  PEERDB_LOG_ALERT_LEVELS,
+  type PeerDBLogAlertLevel,
+} from '@/lib/peerdb/log-alert-settings'
 import { describeError } from '@/lib/swr/fetch-error'
 import { cn } from '@/lib/utils'
 
@@ -53,6 +59,17 @@ const MUTE_OPTIONS = [
   { label: '4 hours', ms: 4 * 60 * 60 * 1000 },
   { label: '24 hours', ms: 24 * 60 * 60 * 1000 },
 ] as const
+
+const LOG_LEVEL_LABEL: Record<PeerDBLogAlertLevel, string> = {
+  error: 'Error',
+  warn: 'Warning and error',
+}
+
+const SOURCE_LABEL = {
+  saved: 'Saved here',
+  env: 'From environment',
+  default: 'Default',
+} as const
 
 const MATCH_KIND_LABEL: Record<PeerDBRuleMatchKind, string> = {
   exact: 'Exact name',
@@ -413,8 +430,127 @@ function RuleForm({
   )
 }
 
+/**
+ * Log alert level and spike count. Both apply to the whole fleet, not to a
+ * mirror, so they sit apart from the per-mirror rules.
+ */
+function LogAlertSettingsForm({
+  settings,
+  canWrite,
+}: {
+  settings: ResolvedPeerDBLogAlertSettings
+  canWrite: boolean
+}) {
+  const { saveLogSettings, resetLogSettings } = usePeerDBRulesMutations()
+  const [logLevel, setLogLevel] = useState<PeerDBLogAlertLevel>(
+    settings.logLevel
+  )
+  const [spikeCount, setSpikeCount] = useState(String(settings.spikeCount))
+  const [busy, setBusy] = useState(false)
+  const saved =
+    settings.sources.logLevel === 'saved' ||
+    settings.sources.spikeCount === 'saved'
+
+  const run = async (action: () => Promise<void>, failure: string) => {
+    setBusy(true)
+    try {
+      await action()
+      toast.success('PeerDB log alert settings updated')
+    } catch (err) {
+      toast.error(failure, { description: describeError(err) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleSave = () => {
+    const count = Number(spikeCount)
+    if (
+      !Number.isInteger(count) ||
+      count < 1 ||
+      count > MAX_PEERDB_LOG_PATTERN_SPIKE_COUNT
+    ) {
+      toast.error(
+        `Spike count must be a whole number from 1 to ${MAX_PEERDB_LOG_PATTERN_SPIKE_COUNT}`
+      )
+      return
+    }
+    return run(
+      () => saveLogSettings({ logLevel, spikeCount: count }),
+      'Failed to save log alert settings'
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md border p-3">
+      <Label className="text-sm font-medium">Log alerts</Label>
+      <p className="text-xs text-muted-foreground">
+        New log patterns found in one check are sent as one alert. A pattern
+        that reaches the spike count in one check gets its own critical alert.
+      </p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs text-muted-foreground">Log level</Label>
+          <Select
+            value={logLevel}
+            onValueChange={(v) => v && setLogLevel(v as PeerDBLogAlertLevel)}
+            disabled={busy || !canWrite}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PEERDB_LOG_ALERT_LEVELS.map((level) => (
+                <SelectItem key={level} value={level}>
+                  {LOG_LEVEL_LABEL[level]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-xs text-muted-foreground">
+            {SOURCE_LABEL[settings.sources.logLevel]}
+          </span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs text-muted-foreground">
+            Spike count (log entries per check)
+          </Label>
+          <Input
+            type="number"
+            min={1}
+            max={MAX_PEERDB_LOG_PATTERN_SPIKE_COUNT}
+            value={spikeCount}
+            disabled={busy || !canWrite}
+            onChange={(e) => setSpikeCount(e.target.value)}
+          />
+          <span className="text-xs text-muted-foreground">
+            {SOURCE_LABEL[settings.sources.spikeCount]}
+          </span>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" disabled={busy || !canWrite} onClick={handleSave}>
+          Save
+        </Button>
+        {saved && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy || !canWrite}
+            onClick={() =>
+              run(resetLogSettings, 'Failed to reset log alert settings')
+            }
+          >
+            Use environment defaults
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function PeerDBRulesPanel({ className }: { className?: string }) {
-  const { rules, isLoading, error } = usePeerDBRules()
+  const { rules, logSettings, isLoading, error } = usePeerDBRules()
   const availability = useHealthStoreAvailability({ probeError: error })
   const canWrite = canWriteHealthStore(availability)
   const [editing, setEditing] = useState<PeerDBRuleInfo | null>(null)
@@ -447,6 +583,14 @@ export function PeerDBRulesPanel({ className }: { className?: string }) {
       </div>
 
       <HealthStoreNotice availability={availability} feature="PeerDB rules" />
+      {logSettings && (
+        <LogAlertSettingsForm
+          // Re-seed the form when the saved values change.
+          key={`${logSettings.logLevel}:${logSettings.spikeCount}:${logSettings.sources.logLevel}`}
+          settings={logSettings}
+          canWrite={canWrite}
+        />
+      )}
       <RuleForm
         key={editing?.id ?? 'new'}
         initial={editing}

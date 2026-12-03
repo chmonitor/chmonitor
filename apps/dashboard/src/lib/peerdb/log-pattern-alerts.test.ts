@@ -1,10 +1,15 @@
 import {
   decidePeerDBLogPatternAlert,
+  formatPeerDBLogPatternGroupLabel,
+  formatPeerDBLogPatternGroupTitle,
   formatPeerDBLogPatternLabel,
   groupPeerDBErrorPatterns,
   hashLogFingerprint,
+  isPeerDBLogPatternGroupRuleId,
+  PEERDB_LOG_PATTERN_MAX_GROUP_LISTED,
   PEERDB_LOG_PATTERN_MAX_MIRRORS_LISTED,
   PEERDB_LOG_PATTERN_SPIKE_COUNT,
+  peerDBLogPatternGroupRuleId,
   peerDBLogPatternRuleId,
 } from './log-pattern-alerts'
 import { describe, expect, test } from 'bun:test'
@@ -69,5 +74,68 @@ describe('decidePeerDBLogPatternAlert', () => {
     expect(decidePeerDBLogPatternAlert({ count: t - 1 }, firing)).toBeNull()
     expect(decidePeerDBLogPatternAlert({ count: t }, firing)).toBe('spike')
     expect(decidePeerDBLogPatternAlert({ count: t }, undefined)).toBe('spike')
+  })
+})
+
+describe('grouped new-pattern alert', () => {
+  const patterns = groupPeerDBErrorPatterns([
+    { flowName: 'a', message: 'disk full on node 1' },
+    { flowName: 'b', message: 'disk full on node 2' },
+    { flowName: 'a', message: 'slot dropped' },
+  ])
+
+  test('title carries the pattern count', () => {
+    expect(formatPeerDBLogPatternGroupTitle(patterns.length)).toBe(
+      '2 new PeerDB error patterns'
+    )
+  })
+
+  test('title says "log patterns" when WARN logs are read too', () => {
+    expect(formatPeerDBLogPatternGroupTitle(3, 'warn')).toBe(
+      '3 new PeerDB log patterns'
+    )
+    expect(formatPeerDBLogPatternGroupTitle(3, 'error')).toBe(
+      '3 new PeerDB error patterns'
+    )
+  })
+
+  test('label is one bullet per pattern with counts', () => {
+    const label = formatPeerDBLogPatternGroupLabel(patterns)
+    const lines = label.split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines.every((l) => l.startsWith('- '))).toBe(true)
+    expect(label).toContain('2 errors, 2 mirrors')
+  })
+
+  test('label is capped and says how many were left out', () => {
+    const many = groupPeerDBErrorPatterns(
+      Array.from({ length: 15 }, (_, i) => ({
+        flowName: 'm',
+        message: `unique-${'x'.repeat(i + 1)} failure`,
+      }))
+    )
+    const lines = formatPeerDBLogPatternGroupLabel(many).split('\n')
+    expect(lines).toHaveLength(PEERDB_LOG_PATTERN_MAX_GROUP_LISTED + 1)
+    expect(lines.at(-1)).toBe(
+      `- +${many.length - PEERDB_LOG_PATTERN_MAX_GROUP_LISTED} more`
+    )
+  })
+
+  test('group id depends on the member set, not on order', () => {
+    const [p, q] = patterns
+    const id = peerDBLogPatternGroupRuleId([p!, q!])
+    expect(peerDBLogPatternGroupRuleId([q!, p!])).toBe(id)
+    expect(peerDBLogPatternGroupRuleId([p!])).not.toBe(id)
+    expect(isPeerDBLogPatternGroupRuleId(id)).toBe(true)
+    expect(isPeerDBLogPatternGroupRuleId(p!.ruleId)).toBe(false)
+    // Shares the base prefix, so mutes and per-rule settings still apply.
+    expect(id.startsWith('peerdb-log-pattern:')).toBe(true)
+  })
+})
+
+describe('decidePeerDBLogPatternAlert with a configured spike count', () => {
+  test('a lower spike count escalates earlier', () => {
+    expect(decidePeerDBLogPatternAlert({ count: 5 }, firing, 5)).toBe('spike')
+    expect(decidePeerDBLogPatternAlert({ count: 5 }, firing, 6)).toBeNull()
   })
 })

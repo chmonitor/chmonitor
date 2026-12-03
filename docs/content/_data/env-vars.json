@@ -1120,6 +1120,18 @@
     {
       "exampleDefault": null,
       "inEnvExample": false,
+      "name": "PEERDB_LOG_ALERT_LEVEL",
+      "prefix": "PEERDB"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "PEERDB_LOG_PATTERN_SPIKE_COUNT",
+      "prefix": "PEERDB"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
       "name": "PEERDB_SWEEP_BUDGET_MS",
       "prefix": "PEERDB"
     },

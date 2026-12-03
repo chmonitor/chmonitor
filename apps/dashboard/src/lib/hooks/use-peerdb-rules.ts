@@ -2,6 +2,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { HealthDefinitionSource } from '@/lib/health/declarative/merge'
 import type { PeerDBRule } from '@/lib/peerdb/alert-rules'
+import type {
+  PeerDBLogAlertSettings,
+  ResolvedPeerDBLogAlertSettings,
+} from '@/lib/peerdb/log-alert-settings'
 
 import { useCloudAccess } from '@/lib/cloud/use-cloud-access'
 import { apiFetch } from '@/lib/swr/api-fetch'
@@ -23,14 +27,18 @@ export function usePeerDBRules(enabled = true) {
     queryFn: async () => {
       const response = await apiFetch('/api/v1/health/peerdb-rules')
       await throwIfNotOk(response, 'Failed to load PeerDB rules')
-      const json = (await response.json()) as { rules?: PeerDBRuleInfo[] }
-      return json.rules ?? []
+      const json = (await response.json()) as {
+        rules?: PeerDBRuleInfo[]
+        logSettings?: ResolvedPeerDBLogAlertSettings
+      }
+      return { rules: json.rules ?? [], logSettings: json.logSettings ?? null }
     },
     enabled: enabled && canRead,
     staleTime: 15_000,
   })
   return {
-    rules: query.data ?? [],
+    rules: query.data?.rules ?? [],
+    logSettings: query.data?.logSettings ?? null,
     isLoading: query.isLoading,
     error: query.error,
     refetch: query.refetch,
@@ -61,5 +69,26 @@ export function usePeerDBRulesMutations() {
     await invalidate()
   }
 
-  return { saveRule, deleteRule }
+  const saveLogSettings = async (
+    settings: PeerDBLogAlertSettings
+  ): Promise<void> => {
+    const response = await apiFetch('/api/v1/health/peerdb-rules', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    })
+    await throwIfNotOk(response, 'Failed to save log alert settings')
+    await invalidate()
+  }
+
+  const resetLogSettings = async (): Promise<void> => {
+    const response = await apiFetch(
+      '/api/v1/health/peerdb-rules?settings=log-alert',
+      { method: 'DELETE' }
+    )
+    await throwIfNotOk(response, 'Failed to reset log alert settings')
+    await invalidate()
+  }
+
+  return { saveRule, deleteRule, saveLogSettings, resetLogSettings }
 }

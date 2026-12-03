@@ -49,6 +49,11 @@ import type {
   PeerDBInvestigation,
   PeerDBMirrorSignal,
 } from './alerting'
+import type {
+  PeerDBLogAlertLevel,
+  PeerDBLogAlertSettings,
+} from './log-alert-settings'
+import type { PeerDBLogPattern } from './log-pattern-alerts'
 import type { PeerDBSweepCoverage } from './sweep-coverage'
 
 import {
@@ -68,11 +73,14 @@ import {
 import { peerDBFlowSlug } from './flow-slug'
 import {
   decidePeerDBLogPatternAlert,
+  formatPeerDBLogPatternGroupLabel,
+  formatPeerDBLogPatternGroupTitle,
   formatPeerDBLogPatternLabel,
   formatPeerDBLogPatternTitle,
   groupPeerDBErrorPatterns,
+  isPeerDBLogPatternGroupRuleId,
   PEERDB_LOG_PATTERN_RULE_ID,
-  PEERDB_LOG_PATTERN_SPIKE_COUNT,
+  peerDBLogPatternGroupRuleId,
 } from './log-pattern-alerts'
 import { formatSweepCoverage, summarizeSweepCoverage } from './sweep-coverage'
 import {
@@ -82,7 +90,11 @@ import {
 } from './throughput-samples'
 import { debug } from '@chm/logger'
 import { alertStateStore } from '@/lib/health/alert-state-store'
-import { getPeerDBApiCriticalAfterMs } from '@/lib/health/server-alert-config'
+import {
+  getPeerDBApiCriticalAfterMs,
+  getServerMutedRules,
+} from '@/lib/health/server-alert-config'
+import { isRuleMuted } from '@/lib/health/sweep/suppression'
 
 /** Pseudo-host id for PeerDB conditions (ClickHouse hosts are 0..n). */
 export const PEERDB_ALERT_HOST_ID = -1
@@ -230,6 +242,12 @@ export interface PeerDBCycleOptions {
    * DB; `null`, no DB, or a failed read skips the throughput-zero check.
    */
   throughputStore?: PeerDBThroughputStore | null
+  /**
+   * Log level and spike count for log-pattern alerts. Defaults to the saved
+   * setting, then `PEERDB_LOG_ALERT_LEVEL` / `PEERDB_LOG_PATTERN_SPIKE_COUNT`,
+   * then `error` / 50.
+   */
+  logAlertSettings?: PeerDBLogAlertSettings
 }
 
 interface DeterministicInvestigationInput {
@@ -490,6 +508,9 @@ async function evaluatePeerDBLogPatterns(
     audit: PeerDBAuditFn
     dispatch?: PeerDBDispatchFn
     dryRun: boolean
+    spikeCount: number
+    logLevel: PeerDBLogAlertLevel
+    now: number
   }
 ): Promise<void> {
   const patterns = groupPeerDBErrorPatterns(collection.errorLogs)
@@ -502,7 +523,7 @@ async function evaluatePeerDBLogPatterns(
     title: string
     label: string
     value: number
-  }): Promise<void> => {
+  }): Promise<boolean> => {
     const auditSeverity =
       params.severity === 'critical'
         ? ('error' as const)
@@ -523,7 +544,7 @@ async function evaluatePeerDBLogPatterns(
         })
         .catch(() => {})
       ctx.result.audited++
-      return
+      return false
     }
     // AUDIT-BEFORE-DELIVERY, same contract as the per-mirror path.
     await ctx
@@ -548,20 +569,113 @@ async function evaluatePeerDBLogPatterns(
       value: params.value,
       label: params.label,
       warnThreshold: 1,
-      critThreshold: PEERDB_LOG_PATTERN_SPIKE_COUNT,
+      critThreshold: ctx.spikeCount,
     })
     ctx.result.dispatched++
+    return true
   }
 
+  /**
+   * One new pattern keeps its own alert. Two or more become one grouped
+   * alert whose id hashes the member set. The grouped condition is the only
+   * one the dispatcher sees, so each member's own state record is written here
+   * once the group was really committed: that is what keeps a member "seen"
+   * and lets its recovery fire per fingerprint later. A group that was held
+   * back (maintenance, quiet hours, ack, hysteresis) leaves its members new,
+   * so they are grouped again on the next tick.
+   */
+  const sendNewPatterns = async (fresh: PeerDBLogPattern[]): Promise<void> => {
+    const groupId =
+      fresh.length >= 2 ? peerDBLogPatternGroupRuleId(fresh) : null
+    // Group records only carry the current tick's condition; drop older ones
+    // so they never pile up or trigger a recovery of their own.
+    const groupPrefix = `${PEERDB_ALERT_HOST_ID}:${PEERDB_LOG_PATTERN_RULE_ID}:`
+    for (const [key] of [...alertStateStore.entries()]) {
+      if (
+        key.startsWith(groupPrefix) &&
+        isPeerDBLogPatternGroupRuleId(
+          key.slice(`${PEERDB_ALERT_HOST_ID}:`.length)
+        ) &&
+        key !== `${PEERDB_ALERT_HOST_ID}:${groupId}`
+      ) {
+        alertStateStore.delete(key)
+      }
+    }
+    if (fresh.length === 0) return
+    if (groupId === null) {
+      const pattern = fresh[0]!
+      const title = formatPeerDBLogPatternTitle(pattern, 'new')
+      const label = formatPeerDBLogPatternLabel(pattern)
+      ctx.result.findings.push({
+        hostId: PEERDB_ALERT_HOST_ID,
+        hostName: PEERDB_LOG_PATTERN_HOST_NAME,
+        checkId: pattern.ruleId,
+        title,
+        severity: 'warning',
+        value: pattern.count,
+        label,
+      })
+      await send({
+        ruleId: pattern.ruleId,
+        flowName: PEERDB_FLEET_AUDIT_FLOW,
+        severity: 'warning',
+        title,
+        label,
+        value: pattern.count,
+      })
+      return
+    }
+    const title = formatPeerDBLogPatternGroupTitle(fresh.length, ctx.logLevel)
+    const label = formatPeerDBLogPatternGroupLabel(fresh)
+    const total = fresh.reduce((n, p) => n + p.count, 0)
+    ctx.result.findings.push({
+      hostId: PEERDB_ALERT_HOST_ID,
+      hostName: PEERDB_LOG_PATTERN_HOST_NAME,
+      checkId: groupId,
+      title,
+      severity: 'warning',
+      value: total,
+      label,
+    })
+    const dispatched = await send({
+      ruleId: groupId,
+      flowName: PEERDB_FLEET_AUDIT_FLOW,
+      severity: 'warning',
+      title,
+      label,
+      value: total,
+    })
+    const committed = alertStateStore.get(`${PEERDB_ALERT_HOST_ID}:${groupId}`)
+    if (!dispatched || !committed || committed.severity === 'ok') return
+    for (const pattern of fresh) {
+      alertStateStore.set(`${PEERDB_ALERT_HOST_ID}:${pattern.ruleId}`, {
+        severity: 'warning',
+        updatedAt: ctx.now,
+        notifiedAt: ctx.now,
+        firstFiredAt: ctx.now,
+        lastNotifiedValue: pattern.count,
+      })
+    }
+  }
+
+  // Patterns new this tick are collected and sent as ONE grouped alert; a
+  // spike keeps its own critical alert. Muted patterns are left out of the
+  // group, as the dispatcher would drop them anyway.
+  const mutedRules = getServerMutedRules()
+  const fresh: PeerDBLogPattern[] = []
   for (const pattern of patterns) {
     const prev = alertStateStore.get(
       `${PEERDB_ALERT_HOST_ID}:${pattern.ruleId}`
     )
-    const kind = decidePeerDBLogPatternAlert(pattern, prev)
+    const kind = decidePeerDBLogPatternAlert(pattern, prev, ctx.spikeCount)
     if (kind === null) continue
+    if (kind === 'new') {
+      if (!isRuleMuted(mutedRules, pattern.ruleId)) fresh.push(pattern)
+      continue
+    }
     const title = formatPeerDBLogPatternTitle(pattern, kind)
     const label = formatPeerDBLogPatternLabel(pattern)
-    const severity = kind === 'spike' ? 'critical' : 'warning'
+    const severity = 'critical'
     ctx.result.findings.push({
       hostId: PEERDB_ALERT_HOST_ID,
       hostName: PEERDB_LOG_PATTERN_HOST_NAME,
@@ -581,6 +695,8 @@ async function evaluatePeerDBLogPatterns(
     })
   }
 
+  await sendNewPatterns(fresh)
+
   // Recovery: pattern records absent from this tick — a fired incident, and a
   // HELD breach streak that has to start over (#4033). Filtering held records
   // out (`rec.severity !== 'ok'`) let a `pendingCount` streak survive every
@@ -599,6 +715,7 @@ async function evaluatePeerDBLogPatterns(
     )
     .map(([key]) => key.slice(`${PEERDB_ALERT_HOST_ID}:`.length))
     .filter((ruleId) => !present.has(ruleId))
+    .filter((ruleId) => !isPeerDBLogPatternGroupRuleId(ruleId))
   for (const ruleId of clearing) {
     if (!collection.errorLogsComplete) {
       await ctx
@@ -655,7 +772,13 @@ export async function runPeerDBAlertCycle(
   }
   try {
     const { collectPeerDBSignals } = await import('./alert-collector')
+    const { logLevel, spikeCount } =
+      opts.logAlertSettings ??
+      (await (
+        await import('./log-alert-settings-store')
+      ).getPeerDBLogAlertSettings(''))
     const collection = await collectPeerDBSignals(opts.reader, {
+      logLevel,
       concurrency: opts.concurrency,
       budgetMs: opts.budgetMs,
       maxMirrors: opts.maxMirrors,
@@ -963,6 +1086,9 @@ export async function runPeerDBAlertCycle(
         audit,
         dispatch: opts.dispatch,
         dryRun,
+        spikeCount,
+        logLevel,
+        now: now ?? Date.now(),
       })
     } catch (err) {
       result.errored++
