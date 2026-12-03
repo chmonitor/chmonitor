@@ -104,10 +104,13 @@ async function handlePost(request: Request): Promise<Response> {
   }
 
   try {
+    // Consume first so concurrent exchanges of one device_code issue one key.
+    if (!(await markConsumed(deviceCode))) {
+      return oauthError('invalid_grant', 'device_code already used')
+    }
     const accessToken = await issueApiKey(record.userId, TOKEN_DAYS, [
       ...ALL_API_KEY_SCOPES,
     ])
-    await markConsumed(deviceCode)
     return Response.json({
       access_token: accessToken,
       token_type: 'Bearer',

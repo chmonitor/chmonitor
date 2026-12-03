@@ -350,14 +350,17 @@ export async function enforceDeviceCodePollInterval(
   }
 }
 
-/** Mark a device_code as consumed after minting the access token. */
+/**
+ * Atomically mark a device_code as consumed. Returns true only for the caller
+ * that performed the transition; callers must issue the token only then.
+ */
 export async function markConsumed(deviceCode: string): Promise<boolean> {
   try {
     const now = Date.now()
     const db = getDb()
     if (db) {
       if (!(await ensureTable(db))) return false
-      await db
+      const result = await db
         .prepare(
           `UPDATE ${TABLE}
            SET consumed_at = ?1
@@ -365,7 +368,7 @@ export async function markConsumed(deviceCode: string): Promise<boolean> {
         )
         .bind(now, deviceCode)
         .run()
-      return true
+      return result.meta?.changes === 1
     }
 
     const current = memoryByDevice.get(deviceCode)
