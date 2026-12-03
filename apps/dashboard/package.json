@@ -18,6 +18,7 @@
     "preview": "vite preview",
     "deploy": "pnpm run build:production && bun scripts/patch-wrangler-env.ts && wrangler deploy --minify",
     "cf:deploy": "pnpm run build:production && bun scripts/patch-wrangler-env.ts && wrangler deploy --minify",
+    "cf:deploy:self": "vite build && wrangler deploy --minify",
     "cf:dry-run": "CHM_BUILD_ENV=production vite build && bun scripts/patch-wrangler-env.ts && wrangler deploy --dry-run",
     "cf-typegen": "wrangler types",
     "cf:sync-clerk": "bun scripts/sync-clerk.ts",

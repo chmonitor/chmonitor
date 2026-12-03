@@ -1,18 +1,18 @@
 ---
 title: Cloudflare Workers
-description: Deploy chmonitor to Cloudflare Workers for globally distributed, serverless hosting with D1 and Cron Trigger support.
+description: Deploy chmonitor to Cloudflare Workers for globally distributed, serverless hosting with optional D1 and Cron Trigger support.
 icon: Cloud
 ---
 
-Deploy to Cloudflare Workers — globally cached, serverless, no servers. The dashboard (`apps/dashboard`) uses `@cloudflare/vite-plugin` for a native Workers bundle. Deploy is `pnpm run build && wrangler deploy`.
+Deploy to Cloudflare Workers — globally cached, serverless, no servers. The dashboard (`apps/dashboard`) uses `@cloudflare/vite-plugin` for a native Workers bundle. Self-hosted deploy is `pnpm run cf:deploy:self`: a plain `vite build` (self-hosted defaults, no cloud mode) followed by `wrangler deploy` with your own `wrangler.toml`.
 
 ```mermaid
 flowchart LR
-  Env[".env.production / secrets"] --> Build[vite build]
+  Env["wrangler.toml / secrets"] --> Build[vite build]
   Build --> W[wrangler deploy]
   W --> Edge[Worker]
   Edge --> CH[(ClickHouse)]
-  Edge --> D1[(D1 / DO optional)]
+  Edge --> D1[(D1 optional)]
 ```
 
 ## Prerequisites
@@ -27,7 +27,7 @@ flowchart LR
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/chmonitor/chmonitor/tree/main/apps/dashboard)
 
-This deploys the `apps/dashboard` worker. Set the three ClickHouse vars when prompted. Full list: [Environment variables](/reference/environment-variables).
+The button clones the repo and uses `apps/dashboard/wrangler.toml`, which still names the project's own D1 and KV resources. Replace or remove those bindings in your copy before you deploy (see [Cloudflare bindings](#cloudflare-bindings)), or use the command line steps below. Set the three ClickHouse vars when prompted. Full list: [Environment variables](/reference/environment-variables).
 
 ## Setup
 
@@ -43,6 +43,12 @@ pnpm install
 </Step>
 
 <Step>
+### Make the config yours
+
+In `apps/dashboard/wrangler.toml` change `name`, and replace or remove the `[[d1_databases]]`, `[[kv_namespaces]]`, `[[unsafe.bindings]]` and `[browser]` blocks that point at the project's own account. The vite plugin does not carry `[[routes]]` or `[vars]` into the build; attach your domain in the Cloudflare dashboard and set non-secret vars there.
+</Step>
+
+<Step>
 ### Set ClickHouse secrets
 
 ```bash
@@ -55,8 +61,10 @@ wrangler secret put CLICKHOUSE_PASSWORD
 ### Build and deploy
 
 ```bash
-pnpm run cf:deploy   # vite build → wrangler deploy
+pnpm run cf:deploy:self   # vite build → wrangler deploy
 ```
+
+`cf:deploy` is the project's hosted pipeline (`CHM_BUILD_ENV=production`): it bakes in the project's cloud mode and the route and name of `dash.chmonitor.dev`. Do not use it for your own deployment.
 </Step>
 
 <Step>
@@ -81,7 +89,7 @@ Mixing these two kinds is the most common source of bugs.
 | Kind | Where to set | Who reads it | Example |
 |---|---|---|---|
 | **Build-time** | CI / shell before `pnpm run build` | Browser (derived `VITE_*`) | `CHM_AUTH_PROVIDER`, `CHM_CLERK_PUBLISHABLE_KEY` |
-| **Runtime** | `.env.production` (hosted) or `wrangler secret put` | Worker | `CLICKHOUSE_HOST`, `LLM_API_KEY`, `CLERK_SECRET_KEY` |
+| **Runtime** | `wrangler secret put` or Workers dashboard vars (the project's hosted deploy uses `.env.production`) | Worker | `CLICKHOUSE_HOST`, `LLM_API_KEY`, `CLERK_SECRET_KEY` |
 
 Set `CHM_*` once. Do not also set `VITE_*`. Hosted dashboard `wrangler.toml` has no `[vars]` block — edit `.env.production`.
 
@@ -102,7 +110,7 @@ Optional (`CLERK_SECRET_KEY`, `ANYROUTER_API_KEY`, `CRON_SECRET`, …):
 [Environment variables](/reference/environment-variables).
 
 <Callout type="info" title="Redeploy after secret changes">
-After `wrangler secret put`, redeploy: `pnpm run cf:deploy`.
+After `wrangler secret put`, redeploy: `pnpm run cf:deploy:self`.
 </Callout>
 
 ## Configure
@@ -116,10 +124,10 @@ Auth: [Authentication](/operate/authentication). Conversations: [Conversation st
 ## Deploy
 
 ```bash
-pnpm run cf:deploy
+pnpm run cf:deploy:self
 ```
 
-Runs `vite build` → `wrangler deploy`.
+Runs `vite build` → `wrangler deploy`, using your `wrangler.toml`.
 
 **CI:** push to `main` runs `.github/workflows/cloudflare.yml`. Set `CLOUDFLARE_API_TOKEN`, `CLICKHOUSE_*`, and build-time `CHM_*` (e.g. `CHM_AUTH_PROVIDER`, `CHM_CLERK_PUBLISHABLE_KEY`).
 
@@ -138,9 +146,12 @@ cd apps/dashboard && pnpm run build && pnpm run preview
 | Binding | Type | Purpose |
 |---|---|---|
 | `CHM_CLOUD_D1` | D1 Database | Conversation history (optional) |
-| `AGENT_CONVERSATIONS_DO` | Durable Object | Conversation history via Durable Objects (optional) |
+| `CHM_DASHBOARD_QUERY_KV` | KV | L2 cache for the dashboard-query allowlist (optional; in-memory when absent) |
+| `CHM_VERSION_CACHE_KV` | KV | ClickHouse version cache (optional; in-memory when absent) |
+| `BROWSER` | Browser Rendering | PDF report export (optional; HTML only when absent) |
+| `CHM_RATE_LIMIT_*` | Rate Limiting | Fleet-wide rate limits (optional; per-isolate when absent) |
 
-TanStack Start via `@cloudflare/vite-plugin` does not need KV, R2, or cache-tag bindings. Add conversation-store bindings only if you persist chats server-side.
+Every binding is optional. Add conversation-store bindings only if you persist chats server-side.
 
 ## Upgrading
 
@@ -165,7 +176,7 @@ pnpm install
 ### Rebuild and deploy
 
 ```bash
-pnpm run cf:deploy
+pnpm run cf:deploy:self
 ```
 </Step>
 </Steps>
@@ -178,13 +189,13 @@ For breaking changes, see [Migrating to v0.3](/reference/migrating/v0-3).
 
 <Accordions>
 <Accordion title="wrangler deploy ships nothing or stale assets">
-Run `pnpm run build` (or `pnpm run cf:deploy`) before `wrangler deploy` — Vite must produce the Workers bundle first.
+Run `pnpm run build` (or `pnpm run cf:deploy:self`) before `wrangler deploy` — Vite must produce the Workers bundle first.
 </Accordion>
 <Accordion title="Runtime errors / blank pages">
 Check Workers logs. Verify secrets (`wrangler secret list`) and redeploy after any `wrangler secret put`.
 </Accordion>
 <Accordion title="Build-time client var not taking effect">
-`VITE_*` must be in the environment when `pnpm run build` runs, not in `wrangler.toml [vars]`.
+`VITE_*` must be in the environment when `pnpm run build` runs; `wrangler.toml [vars]` does not reach the build.
 </Accordion>
 </Accordions>
 
