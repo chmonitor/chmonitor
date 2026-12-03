@@ -109,6 +109,7 @@ export const Route = createFileRoute('/$')({
         imageUrl: ogImage,
         dateModified: modified,
         faq,
+        hasPage: (prefix) => !!source.getPage(prefix),
       }).map((entry) => jsonLdScript(entry)),
     }
   },

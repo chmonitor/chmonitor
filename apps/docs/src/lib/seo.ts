@@ -118,7 +118,15 @@ export function buildHomeJsonLd(description: string): JsonLd[] {
   ]
 }
 
-export function buildBreadcrumbList(slugs: string[], title: string): JsonLd {
+// `hasPage` tells whether a docs page exists for a path prefix. A crumb whose
+// prefix has no page keeps its name and position but gets no `item`, so the
+// breadcrumb never links to a 404. Google accepts a missing `item` on
+// non-final crumbs only.
+export function buildBreadcrumbList(
+  slugs: string[],
+  title: string,
+  hasPage: (slugs: string[]) => boolean
+): JsonLd {
   const items: JsonLd[] = [
     {
       '@type': 'ListItem',
@@ -129,11 +137,12 @@ export function buildBreadcrumbList(slugs: string[], title: string): JsonLd {
   ]
   slugs.forEach((slug, i) => {
     const last = i === slugs.length - 1
+    const prefix = slugs.slice(0, i + 1)
     items.push({
       '@type': 'ListItem',
       position: i + 2,
       name: last ? title : (sectionLabel(slug) ?? slug),
-      item: `${siteUrl}/${slugs.slice(0, i + 1).join('/')}`,
+      ...(hasPage(prefix) ? { item: `${siteUrl}/${prefix.join('/')}` } : {}),
     })
   })
   return {
@@ -187,11 +196,12 @@ export function buildDocJsonLd(args: {
   imageUrl?: string
   dateModified?: string
   faq?: FaqItem[]
+  hasPage: (slugs: string[]) => boolean
 }): JsonLd[] {
   const faq = buildFaqPage(args.faq ?? [])
   return [
     buildTechArticle(args),
-    buildBreadcrumbList(args.slugs, args.title),
+    buildBreadcrumbList(args.slugs, args.title, args.hasPage),
     ...(faq ? [faq] : []),
   ]
 }
