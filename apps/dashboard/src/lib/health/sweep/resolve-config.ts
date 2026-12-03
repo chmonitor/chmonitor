@@ -14,7 +14,7 @@
 
 import type { ClickHouseConfig } from '@chm/clickhouse-client'
 import type { CompoundRuleDef } from '@/lib/alerting/compound-rules'
-import type { AlertRuleDef } from '@/lib/alerting/rule-registry'
+import type { AlertRuleDef, RuleContext } from '@/lib/alerting/rule-registry'
 import type { AlertAck } from './../alert-ack-store'
 import type { ChannelSettingsMap } from './../alert-channel-settings'
 import type { RoutedAlertRoute } from './../alert-routing'
@@ -31,6 +31,7 @@ import { alertStateStore } from './../alert-state-store'
 import { loadCustomRulesIntoRegistry } from './../custom-rules-store'
 import { resolveRepeatConfig } from './../declarative/repeat'
 import { resolveThresholdOverrides } from './../declarative/thresholds'
+import { resolveLogAlertLevel } from './../log-alert-level-store'
 import { listWindows } from './../maintenance-windows'
 import { getPagerDutyFallbackRoutingKey } from './../pagerduty-config'
 import { listQuietHours } from './../quiet-hours'
@@ -50,7 +51,7 @@ import {
   compoundRuleRegistry,
   topoSortCompound,
 } from '@/lib/alerting/compound-rules'
-import { ruleRegistry } from '@/lib/alerting/rule-registry'
+import { bindRule, ruleRegistry } from '@/lib/alerting/rule-registry'
 import { PEERDB_ALERT_RULE_IDS } from '@/lib/peerdb/alert-rule-ids'
 
 /**
@@ -142,7 +143,12 @@ export async function resolveSweepContext(): Promise<SweepContext> {
   // load fails — see `loadCustomRulesIntoRegistry`'s own try/catch.
   await loadCustomRulesIntoRegistry()
 
-  const rules = ruleRegistry.getAll()
+  // The log entries rule's SQL depends on the saved level (#4445). Resolve it
+  // once for this tick and bind it into the rules; no shared state is read later.
+  const ruleCtx: RuleContext = {
+    logAlertLevel: (await resolveLogAlertLevel(SWEEP_ROUTING_OWNER_ID)).level,
+  }
+  const rules = ruleRegistry.getAll().map((rule) => bindRule(rule, ruleCtx))
   const thresholdOverrides = await resolveThresholdOverrides(
     rules.map((r) => r.id)
   )

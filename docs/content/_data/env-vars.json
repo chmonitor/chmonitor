@@ -976,6 +976,12 @@
     {
       "exampleDefault": null,
       "inEnvExample": false,
+      "name": "HEALTH_LOG_ALERT_MIN_LEVEL",
+      "prefix": "HEALTH"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
       "name": "HEALTH_PEERDB_API_CRITICAL_AFTER_MINUTES",
       "prefix": "HEALTH"
     },

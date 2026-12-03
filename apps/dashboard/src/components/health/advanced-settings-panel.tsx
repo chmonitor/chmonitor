@@ -8,6 +8,7 @@ import {
   Mails,
   MoonStar,
   Route,
+  ScrollText,
   Sparkles,
   Webhook,
   Wrench,
@@ -22,6 +23,7 @@ import type {
 import { AlertRoutingPanel } from './alert-routing-dialog'
 import { AlertSuggestionsPanel } from './alert-suggestions-panel'
 import { DigestSettingsPanel } from './digest-settings-panel'
+import { LogAlertLevelPanel } from './log-alert-level-panel'
 import { MaintenanceWindowsPanel } from './maintenance-windows-panel'
 import { PeerDBRulesPanel } from './peerdb-rules-panel'
 import { QuietHoursPanel } from './quiet-hours-panel'
@@ -121,6 +123,15 @@ export const ADVANCED_SECTIONS: readonly AdvancedSection[] = [
     icon: Braces,
     wide: true,
     render: () => <RuleBuilderPanel />,
+  },
+  {
+    id: 'log-level',
+    group: 'define',
+    title: 'Log alert level',
+    description:
+      'The minimum server log level (Fatal, Critical, Error, Warning) that raises an alert.',
+    icon: ScrollText,
+    render: () => <LogAlertLevelPanel />,
   },
   {
     id: 'peerdb-rules',

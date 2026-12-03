@@ -23,6 +23,11 @@ import {
   TTL_PARTITION_HEALTH_SETTINGS,
 } from '../health/ttl-partition-sql'
 import { atLeast, compoundRuleRegistry } from './compound-rules'
+import {
+  buildLogEntriesSql,
+  DEFAULT_LOG_ALERT_LEVEL,
+  type LogAlertLevel,
+} from './log-alert-level'
 import { ruleRegistry } from './rule-registry'
 
 const fmtCount =
@@ -31,6 +36,27 @@ const fmtCount =
     const n = v ?? 0
     return `${n.toLocaleString()} ${n === 1 ? singular : (plural ?? `${singular}s`)}`
   }
+
+/**
+ * The log entries rule (id `fatal-log-entries`, kept stable) for one minimum
+ * level (#4445). Built per level so nothing is read from shared state: the
+ * sweep calls `bind` with the level it resolved for that tick.
+ */
+export function buildLogEntriesRule(level: LogAlertLevel): AlertRuleDef {
+  return {
+    id: 'fatal-log-entries',
+    type: 'custom',
+    title: `Log entries at or above ${level}`,
+    description: `Server text log entries at or above ${level} in the last hour.`,
+    sql: buildLogEntriesSql(level),
+    valueKey: 'log_count',
+    defaults: { warning: 1, critical: 5 },
+    formatLabel: (v) => `${v ?? 0} log entries at or above ${level}`,
+    optional: true,
+    tableCheck: 'system.text_log',
+    bind: (ctx) => buildLogEntriesRule(ctx.logAlertLevel),
+  }
+}
 
 /**
  * All built-in alert rule definitions.
@@ -835,21 +861,7 @@ LIMIT 50`,
     ],
   },
 
-  {
-    id: 'fatal-log-entries',
-    type: 'custom',
-    title: 'Fatal Log Entries',
-    description: 'Fatal errors in the server text log in the last hour.',
-    sql: `SELECT count() AS fatal_count
-FROM system.text_log
-WHERE level = 'Fatal'
-  AND event_time >= now() - INTERVAL 1 HOUR`,
-    valueKey: 'fatal_count',
-    defaults: { warning: 1, critical: 5 },
-    formatLabel: (v) => `${v ?? 0} fatal log entries`,
-    optional: true,
-    tableCheck: 'system.text_log',
-  },
+  buildLogEntriesRule(DEFAULT_LOG_ALERT_LEVEL),
 ]
 
 /**
