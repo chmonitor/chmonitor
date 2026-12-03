@@ -7,7 +7,11 @@ import type {
   UserConnectionMeta,
 } from './types'
 
-import { decryptCredentials, encryptCredentials } from './crypto'
+import {
+  decryptCredentials,
+  encryptCredentials,
+  mergeCredentialsForUpdate,
+} from './crypto'
 import { ConnectionStoreError, DB_CONNECTION_HOST_ID_START } from './types'
 import { getPlatformBindings } from '@chm/platform'
 import { DEFAULT_SOURCE_ENGINE, parseSourceEngine } from '@chm/types'
@@ -203,14 +207,11 @@ export class D1ConnectionStore implements ConnectionStore {
     const chUser = input.chUser ?? existing.chUser
 
     let encryptedPayload = existing.encryptedPayload
-    if (input.credentials) {
-      encryptedPayload = await encryptCredentials(input.credentials)
-    } else if (input.hostUrl || input.chUser) {
-      const current = await decryptCredentials(existing.encryptedPayload)
-      encryptedPayload = await encryptCredentials({
-        host: hostUrl,
-        user: chUser,
-        password: current.password,
+    if (input.credentials || input.hostUrl || input.chUser) {
+      encryptedPayload = await mergeCredentialsForUpdate(encryptedPayload, {
+        hostUrl: input.hostUrl,
+        chUser,
+        credentials: input.credentials,
       })
     }
 

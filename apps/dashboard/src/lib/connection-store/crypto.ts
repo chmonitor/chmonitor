@@ -88,6 +88,35 @@ export async function encryptCredentials(
   return btoa(String.fromCharCode(...payload))
 }
 
+/**
+ * Re-encrypt a stored envelope for an update, merging the changes onto the
+ * decrypted existing envelope so fields the edit does not touch (Postgres
+ * `kind`/`port`/`database`/`sslmode`, `peerdb*`) survive. `hostUrl` is the
+ * display URL: it only replaces the envelope `host` for ClickHouse, since a
+ * Postgres envelope holds a bare hostname.
+ */
+export async function mergeCredentialsForUpdate(
+  existingPayload: string,
+  update: {
+    hostUrl?: string
+    chUser: string
+    credentials?: ConnectionCredentials
+  }
+): Promise<string> {
+  const current = await decryptCredentials(existingPayload)
+  const merged: ConnectionCredentials = {
+    ...current,
+    ...(update.credentials ?? {}),
+    user: update.chUser,
+  }
+  if (current.kind === 'postgres') {
+    merged.host = current.host
+  } else if (update.hostUrl) {
+    merged.host = update.hostUrl
+  }
+  return encryptCredentials(merged)
+}
+
 export async function decryptCredentials(
   encrypted: string
 ): Promise<ConnectionCredentials> {
