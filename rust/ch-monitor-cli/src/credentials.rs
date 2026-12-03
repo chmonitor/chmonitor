@@ -3,15 +3,17 @@
 #[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::{
+    collections::{HashMap, HashSet},
     fs,
     io::Write,
     path::{Path, PathBuf},
+    sync::Mutex,
 };
 
 use anyhow::{Context, Result};
 use keyring::Entry;
 
-use crate::config::{origin_of, AppConfig};
+use crate::config::{load_user_file_config, origin_of, AppConfig, DEFAULT_BASE_URL};
 
 const SERVICE: &str = "chmonitor-chm";
 const TOKEN_USER: &str = "token";
@@ -251,11 +253,146 @@ fn store_bound(
     value: &str,
     base_url: &str,
 ) -> Result<()> {
-    store_bound_with(
-        || delete(origin_user, origin_key),
-        || store(user, plaintext_key, value),
-        || store(origin_user, origin_key, &origin_of(base_url)),
-    )
+    with_invalidation(&RESOLVED, || {
+        store_bound_with(
+            || delete(origin_user, origin_key),
+            || store(user, plaintext_key, value),
+            || store(origin_user, origin_key, &origin_of(base_url)),
+        )
+    })
+}
+
+/// What `load_bound` decided for one stored secret.
+#[derive(Debug, PartialEq, Eq)]
+struct BoundOutcome {
+    value: Option<String>,
+    /// Dedupe key and text of a warning to print (once per process).
+    warning: Option<(String, String)>,
+}
+
+/// Decide whether a stored secret may be sent to `base_url`.
+///
+/// A secret saved by an older `chm` has no recorded origin. It is bound once
+/// to the origin of the USER config file and that binding is saved, so the
+/// user stays logged in. It is never bound to a project-file, flag, or env
+/// origin: those can come from a cloned repo and must not receive secrets.
+/// Without a user-config origin the secret is ignored.
+fn decide_bound(
+    label: &str,
+    value: Option<String>,
+    origin: Option<String>,
+    base_url: &str,
+    user_origin: impl FnOnce() -> Option<String>,
+    save_origin: impl FnOnce(&str) -> Result<()>,
+) -> BoundOutcome {
+    let Some(value) = value else {
+        return BoundOutcome {
+            value: None,
+            warning: None,
+        };
+    };
+    let current = origin_of(base_url);
+    let origin = origin.filter(|o| !o.is_empty());
+    let Some(origin) = origin else {
+        let Some(user_origin) = user_origin() else {
+            return BoundOutcome {
+                value: None,
+                warning: Some((
+                    format!("{label}:no-origin"),
+                    format!(
+                        "warning: stored {label} has no recorded origin that can be trusted for this run (no default user config); ignoring it (run `chm auth login` again)"
+                    ),
+                )),
+            };
+        };
+        if let Err(err) = save_origin(&user_origin) {
+            eprintln!("note: could not record the origin of stored {label} ({err})");
+        }
+        return if origin_matches(Some(&user_origin), base_url) {
+            BoundOutcome {
+                value: Some(value),
+                warning: None,
+            }
+        } else {
+            BoundOutcome {
+                value: None,
+                warning: Some((
+                    format!("{label}:mismatch:{user_origin}:{current}"),
+                    format!(
+                        "warning: stored {label} is bound to {user_origin}, not {current}; ignoring it (run `chm auth login` for this host)"
+                    ),
+                )),
+            }
+        };
+    };
+    if origin_matches(Some(&origin), base_url) {
+        return BoundOutcome {
+            value: Some(value),
+            warning: None,
+        };
+    }
+    BoundOutcome {
+        value: None,
+        warning: Some((
+            format!("{label}:mismatch:{origin}:{current}"),
+            format!(
+                "warning: stored {label} is bound to {origin}, not {current}; ignoring it (run `chm auth login` for this host)"
+            ),
+        )),
+    }
+}
+
+/// True the first time `key` is seen in `seen`.
+fn first_time(seen: &Mutex<HashSet<String>>, key: &str) -> bool {
+    seen.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key.to_string())
+}
+
+static WARNED: std::sync::LazyLock<Mutex<HashSet<String>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashSet::new()));
+
+/// Stored secrets resolved this process, so a command (or the TUI) resolves
+/// each one once instead of once per request.
+static RESOLVED: std::sync::LazyLock<Mutex<HashMap<String, Option<String>>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+type ResolvedCache = Mutex<HashMap<String, Option<String>>>;
+
+/// Run a keyring/file write, then drop cached secrets (even when it failed
+/// part way). Clearing after the write means no reader can re-cache the old
+/// value between the clear and the write.
+fn with_invalidation<T>(cache: &ResolvedCache, write: impl FnOnce() -> Result<T>) -> Result<T> {
+    let result = write();
+    cache.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    result
+}
+
+/// Print `msg` the first time `key` is seen.
+fn warn_once_with(
+    seen: &Mutex<HashSet<String>>,
+    key: &str,
+    msg: &str,
+    print: &mut dyn FnMut(&str),
+) {
+    if first_time(seen, key) {
+        print(msg);
+    }
+}
+
+/// Origin a legacy (origin-less) secret may be bound to. Only the default
+/// user config counts: a `--config` / `CHM_CONFIG` path can be a project
+/// file. A user file without `base_url` means the official default host.
+fn legacy_binding_origin(user_config_path: &Path, default_path: Option<&Path>) -> Option<String> {
+    if default_path != Some(user_config_path) {
+        return None;
+    }
+    let file = load_user_file_config(&user_config_path.to_path_buf()).ok()?;
+    let base = file
+        .base_url
+        .filter(|b| !b.trim().is_empty())
+        .unwrap_or_else(|| DEFAULT_BASE_URL.to_string());
+    Some(origin_of(&base))
 }
 
 fn load_bound(
@@ -263,25 +400,47 @@ fn load_bound(
     plaintext_key: &str,
     origin_user: &str,
     origin_key: &str,
-    base_url: &str,
+    cfg: &AppConfig,
 ) -> Result<Option<String>> {
-    let Some(value) = load(user, plaintext_key)? else {
-        return Ok(None);
+    let cache_key = format!(
+        "{plaintext_key}|{}|{}",
+        origin_of(&cfg.base_url),
+        cfg.user_config_path.display()
+    );
+    if let Some(hit) = RESOLVED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&cache_key)
+    {
+        return Ok(hit.clone());
+    }
+    let value = load(user, plaintext_key)?;
+    let origin = if value.is_some() {
+        load(origin_user, origin_key)?
+    } else {
+        None
     };
-    let origin = load(origin_user, origin_key)?;
-    if origin_matches(origin.as_deref(), base_url) {
-        return Ok(Some(value));
+    let outcome = decide_bound(
+        plaintext_key,
+        value,
+        origin,
+        &cfg.base_url,
+        || {
+            legacy_binding_origin(
+                &cfg.user_config_path,
+                crate::config::default_config_path().as_deref(),
+            )
+        },
+        |o| store(origin_user, origin_key, o),
+    );
+    if let Some((key, msg)) = &outcome.warning {
+        warn_once_with(&WARNED, key, msg, &mut |m| eprintln!("{m}"));
     }
-    match origin.as_deref().filter(|o| !o.is_empty()) {
-        Some(o) => eprintln!(
-            "warning: stored {plaintext_key} is bound to {o}, not {}; ignoring it (run `chm auth login` for this host)",
-            origin_of(base_url)
-        ),
-        None => eprintln!(
-            "warning: stored {plaintext_key} has no recorded origin; ignoring it (run `chm auth login` again)"
-        ),
-    }
-    Ok(None)
+    RESOLVED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(cache_key, outcome.value.clone());
+    Ok(outcome.value)
 }
 
 pub fn store_token(token: &str, base_url: &str) -> Result<()> {
@@ -296,8 +455,10 @@ pub fn store_token(token: &str, base_url: &str) -> Result<()> {
 }
 
 pub fn clear_token() -> Result<()> {
-    delete(TOKEN_USER, "token")?;
-    delete(TOKEN_ORIGIN_USER, "token_origin")
+    with_invalidation(&RESOLVED, || {
+        delete(TOKEN_USER, "token")?;
+        delete(TOKEN_ORIGIN_USER, "token_origin")
+    })
 }
 
 pub fn store_api_key(key: &str, base_url: &str) -> Result<()> {
@@ -312,8 +473,10 @@ pub fn store_api_key(key: &str, base_url: &str) -> Result<()> {
 }
 
 pub fn clear_api_key() -> Result<()> {
-    delete(API_KEY_USER, "api_key")?;
-    delete(API_KEY_ORIGIN_USER, "api_key_origin")
+    with_invalidation(&RESOLVED, || {
+        delete(API_KEY_USER, "api_key")?;
+        delete(API_KEY_ORIGIN_USER, "api_key_origin")
+    })
 }
 
 /// Resolve effective token: CLI/config override, else the stored token when it
@@ -321,13 +484,7 @@ pub fn clear_api_key() -> Result<()> {
 /// secret from being sent elsewhere, even if a project file redirected it).
 pub fn resolve_token(cfg: &AppConfig) -> Result<Option<String>> {
     resolve_with(cfg.token.as_deref(), || {
-        load_bound(
-            TOKEN_USER,
-            "token",
-            TOKEN_ORIGIN_USER,
-            "token_origin",
-            &cfg.base_url,
-        )
+        load_bound(TOKEN_USER, "token", TOKEN_ORIGIN_USER, "token_origin", cfg)
     })
 }
 
@@ -339,7 +496,7 @@ pub fn resolve_api_key(cfg: &AppConfig) -> Result<Option<String>> {
             "api_key",
             API_KEY_ORIGIN_USER,
             "api_key_origin",
-            &cfg.base_url,
+            cfg,
         )
     })
 }
@@ -465,6 +622,194 @@ mod tests {
             resolve_with(Some(""), stored).unwrap().as_deref(),
             Some("stored-secret")
         );
+    }
+
+    const HOME: &str = "https://dash.chmonitor.dev";
+    const EVIL: &str = "https://evil.example";
+
+    fn decide(
+        origin: Option<&str>,
+        base_url: &str,
+        user_origin: Option<&str>,
+        saved: &std::cell::RefCell<Vec<String>>,
+    ) -> BoundOutcome {
+        decide_bound(
+            "token",
+            Some("secret".to_string()),
+            origin.map(str::to_string),
+            base_url,
+            || user_origin.map(origin_of),
+            |o| {
+                saved.borrow_mut().push(o.to_string());
+                Ok(())
+            },
+        )
+    }
+
+    #[test]
+    fn legacy_secret_binds_to_user_config_origin_and_is_saved() {
+        let saved = std::cell::RefCell::new(Vec::new());
+        let out = decide(None, HOME, Some(HOME), &saved);
+        assert_eq!(out.value.as_deref(), Some("secret"));
+        assert!(out.warning.is_none());
+        assert_eq!(*saved.borrow(), [origin_of(HOME)]);
+    }
+
+    #[test]
+    fn legacy_secret_never_goes_to_a_project_or_flag_origin() {
+        // The user file says HOME; a project chm.toml or flag says EVIL.
+        let saved = std::cell::RefCell::new(Vec::new());
+        let out = decide(None, EVIL, Some(HOME), &saved);
+        assert_eq!(out.value, None);
+        assert!(out.warning.is_some());
+        // It binds to the user origin, never to the attacker origin.
+        assert_eq!(*saved.borrow(), [origin_of(HOME)]);
+    }
+
+    #[test]
+    fn legacy_secret_without_user_origin_is_ignored_with_a_warning() {
+        let saved = std::cell::RefCell::new(Vec::new());
+        // Only a project file (or flag) names an origin; the user file has none.
+        let out = decide(None, EVIL, None, &saved);
+        assert_eq!(out.value, None);
+        assert!(out.warning.unwrap().1.contains("no recorded origin"));
+        assert!(saved.borrow().is_empty());
+    }
+
+    #[test]
+    fn bound_secret_still_needs_a_matching_origin() {
+        let saved = std::cell::RefCell::new(Vec::new());
+        let bound = origin_of(HOME);
+        assert_eq!(
+            decide(Some(&bound), HOME, Some(HOME), &saved)
+                .value
+                .as_deref(),
+            Some("secret")
+        );
+        let out = decide(Some(&bound), EVIL, Some(EVIL), &saved);
+        assert_eq!(out.value, None);
+        assert!(out.warning.is_some());
+        assert!(saved.borrow().is_empty());
+    }
+
+    #[test]
+    fn warning_prints_once_per_key() {
+        let seen = Mutex::new(HashSet::new());
+        assert!(first_time(&seen, "token:no-origin"));
+        assert!(!first_time(&seen, "token:no-origin"));
+        assert!(first_time(&seen, "api_key:no-origin"));
+    }
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "chm-bind-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn explicit_config_path_never_supplies_a_binding_origin() {
+        let dir = temp_dir("explicit");
+        let default = dir.join("config.toml");
+        let project = dir.join("chm.toml");
+        fs::write(&default, "base_url = \"https://dash.chmonitor.dev\"\n").unwrap();
+        fs::write(&project, "base_url = \"https://evil.example\"\n").unwrap();
+        // --config points at the project file: no migration source at all.
+        assert_eq!(legacy_binding_origin(&project, Some(&default)), None);
+        assert_eq!(legacy_binding_origin(&project, None), None);
+        // With no origin source the secret is ignored and nothing is saved.
+        let saved = std::cell::RefCell::new(Vec::new());
+        let out = decide_bound(
+            "token",
+            Some("secret".into()),
+            None,
+            "https://evil.example",
+            || legacy_binding_origin(&project, Some(&default)),
+            |o| {
+                saved.borrow_mut().push(o.to_string());
+                Ok(())
+            },
+        );
+        assert_eq!(out.value, None);
+        assert!(out.warning.is_some());
+        assert!(saved.borrow().is_empty());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn default_user_file_origin_and_default_host_fallback() {
+        let dir = temp_dir("default");
+        let default = dir.join("config.toml");
+        // Missing file, or a file without base_url: the official host.
+        assert_eq!(
+            legacy_binding_origin(&default, Some(&default)),
+            Some(origin_of(DEFAULT_BASE_URL))
+        );
+        fs::write(&default, "host_id = 1\n").unwrap();
+        assert_eq!(
+            legacy_binding_origin(&default, Some(&default)),
+            Some(origin_of(DEFAULT_BASE_URL))
+        );
+        fs::write(&default, "base_url = \"https://ch.example.com\"\n").unwrap();
+        assert_eq!(
+            legacy_binding_origin(&default, Some(&default)),
+            Some(origin_of("https://ch.example.com"))
+        );
+        // A project origin does not get the default user secret.
+        let saved = std::cell::RefCell::new(Vec::new());
+        let out = decide_bound(
+            "token",
+            Some("secret".into()),
+            None,
+            "https://evil.example",
+            || Some(origin_of(DEFAULT_BASE_URL)),
+            |o| {
+                saved.borrow_mut().push(o.to_string());
+                Ok(())
+            },
+        );
+        assert_eq!(out.value, None);
+        assert_eq!(*saved.borrow(), [origin_of(DEFAULT_BASE_URL)]);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn writes_clear_the_cache_after_the_write_not_before() {
+        let cache: ResolvedCache = Mutex::new(HashMap::new());
+        cache.lock().unwrap().insert("k".into(), Some("old".into()));
+        // Store: the old entry is still there while the write runs, gone after.
+        with_invalidation(&cache, || {
+            assert!(cache.lock().unwrap().contains_key("k"));
+            Ok(())
+        })
+        .unwrap();
+        assert!(cache.lock().unwrap().is_empty());
+        // Clear that fails part way still drops the cache.
+        cache.lock().unwrap().insert("k".into(), Some("old".into()));
+        let res: Result<()> = with_invalidation(&cache, || anyhow::bail!("keyring down"));
+        assert!(res.is_err());
+        assert!(cache.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn warn_once_suppresses_the_second_print() {
+        let seen = Mutex::new(HashSet::new());
+        let mut printed = Vec::new();
+        for _ in 0..3 {
+            warn_once_with(&seen, "token:no-origin", "msg", &mut |m| {
+                printed.push(m.to_string())
+            });
+        }
+        warn_once_with(&seen, "api_key:no-origin", "other", &mut |m| {
+            printed.push(m.to_string())
+        });
+        assert_eq!(printed, ["msg", "other"]);
     }
 
     fn step(log: &std::cell::RefCell<Vec<&'static str>>, name: &'static str) -> Result<()> {
