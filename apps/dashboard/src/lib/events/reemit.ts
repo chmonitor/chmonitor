@@ -14,6 +14,7 @@ import type { NormalizedEvent } from './types'
 
 import { warn } from '@chm/logger'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 /** Injectable deps for tests (fetch + resolver, mirrors webhook.ts). */
 export interface ReemitDeps {
@@ -60,16 +61,19 @@ export async function reemitEvent(
     return false
   }
 
-  const doFetch = deps.fetchImpl ?? fetch
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 10_000)
   try {
-    const res = await doFetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildReemitBody(event)),
-      signal: controller.signal,
-    })
+    const res = await fetchNoRedirect(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildReemitBody(event)),
+        signal: controller.signal,
+      },
+      deps.fetchImpl
+    )
     return res.ok
   } catch (err) {
     warn('[events/reemit] Re-emit fetch failed', err as Error)

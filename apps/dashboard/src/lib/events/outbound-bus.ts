@@ -44,6 +44,7 @@ import {
 } from './subscription-store'
 import { error } from '@chm/logger'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 /** Bounded retry: exactly 3 attempts total, waiting this long BEFORE each. */
 const BACKOFF_DELAYS_MS = [0, 2000, 8000] as const
@@ -157,7 +158,6 @@ export async function deliver(
   evt: EventPayload,
   deps: DeliverDeps = {}
 ): Promise<DeliveryOutcome> {
-  const fetchImpl = deps.fetchImpl ?? fetch
   const delay = deps.delay ?? defaultDelay
   const recordDelivery = deps.recordDelivery ?? recordDeliveryToStore
   const occurredAt = eventTimeMs(evt)
@@ -207,12 +207,11 @@ export async function deliver(
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS)
       try {
-        const res = await fetchImpl(sub.url, {
-          method: 'POST',
-          headers,
-          body,
-          signal: controller.signal,
-        })
+        const res = await fetchNoRedirect(
+          sub.url,
+          { method: 'POST', headers, body, signal: controller.signal },
+          deps.fetchImpl
+        )
         lastStatusCode = res.status
 
         if (res.ok) {

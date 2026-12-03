@@ -32,6 +32,7 @@ import { persistWeeklyReport } from './weekly-report-store'
 import { debug, warn } from '@chm/logger'
 import { forecastDiskFull } from '@/lib/ai/advisor/capacity-forecaster'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 const PERIOD_WINDOW_DAYS: Record<ReportPeriod, number> = {
   weekly: 7,
@@ -476,7 +477,7 @@ async function deliverWeeklyReportWebhook(
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10_000)
     try {
-      const res = await fetch(url, {
+      const res = await fetchNoRedirect(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, content: text }),

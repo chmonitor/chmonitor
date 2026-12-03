@@ -186,6 +186,27 @@ describe('buildWeeklyReport', () => {
 })
 
 describe('runWeeklyReportForHost', () => {
+  test('does not follow a webhook redirect: the send is manual and reported undelivered', async () => {
+    process.env.HEALTH_ALERT_WEBHOOK_URL = 'https://93.184.216.34/hook'
+    const realFetch = globalThis.fetch
+    const modes: Array<RequestRedirect | undefined> = []
+    globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+      modes.push(init?.redirect)
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'http://169.254.169.254/' },
+      })
+    }) as unknown as typeof fetch
+    try {
+      const result = await runWeeklyReportForHost(0, 'prod-eu')
+      expect(result.channelConfigured).toBe(true)
+      expect(result.delivered).toBe(false)
+      expect(modes).toEqual(['manual'])
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+
   test('persists the report even when no delivery channel is configured', async () => {
     const result = await runWeeklyReportForHost(0, 'prod-eu')
 

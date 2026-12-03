@@ -19,6 +19,7 @@ import type { SlackBlock, SlackHomeView } from './blocks'
 import { SLACK_API_BASE } from './config'
 import { error as logError } from '@chm/logger'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 const FETCH_TIMEOUT_MS = 10_000
 
@@ -42,7 +43,10 @@ async function fetchWithTimeout(
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    return await fetchNoRedirect(url, {
+      ...init,
+      signal: controller.signal,
+    })
   } finally {
     clearTimeout(timeout)
   }

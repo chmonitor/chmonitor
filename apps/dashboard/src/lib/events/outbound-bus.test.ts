@@ -143,6 +143,29 @@ describe('deliver', () => {
     expect(recorded[0]).toMatchObject({ status: 'delivered', attempts: 1 })
   })
 
+  test('a 302 is not followed: the request is manual and the redirect is reported as a failed attempt', async () => {
+    const sub = makeSubscription()
+    const seen: Array<RequestRedirect | undefined> = []
+    const fetchImpl = mock(async (_url: string, init: RequestInit) => {
+      seen.push(init.redirect)
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'http://169.254.169.254/latest' },
+      })
+    })
+
+    const outcome = await deliver(sub, makeEvent(), {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      delay: noDelay,
+      recordDelivery,
+      resolveHostAddresses: publicResolver,
+    })
+
+    expect(seen.every((r) => r === 'manual')).toBe(true)
+    expect(outcome.status).toBe('dead')
+    expect(outcome.lastError).toContain('Redirect not followed')
+  })
+
   test('SSRF guard rejects a private/link-local subscription URL — no fetch attempted', async () => {
     const sub = makeSubscription({ url: 'http://169.254.169.254/metadata' })
     const fetchImpl = mock(async () => new Response(null, { status: 200 }))
