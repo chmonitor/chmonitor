@@ -630,7 +630,7 @@ pub async fn run_diagnostics(client: &Client, cfg: &ChConfig) -> Result<Report> 
             }
             Err(err) => skipped.push(SkippedCheck {
                 check: id,
-                reason: format!("{err:#}"),
+                reason: crate::client::truncate_body(&format!("{err:#}"), 300).unwrap_or_default(),
             }),
         }
     }

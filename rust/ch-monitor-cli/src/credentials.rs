@@ -229,8 +229,20 @@ fn origin_matches(stored_origin: Option<&str>, base_url: &str) -> bool {
     stored_origin.is_some_and(|o| !o.is_empty() && o == origin_of(base_url))
 }
 
-/// Store the secret first, then its origin: a failure in between leaves a
-/// mismatching origin (credential withheld), never a wrongly bound one.
+/// Order: delete the old origin, store the secret, store the new origin.
+/// A failure after the delete leaves no origin (credential withheld); a
+/// failure after the secret leaves no origin either. Never a secret that is
+/// still bound to the previous origin.
+fn store_bound_with(
+    delete_origin: impl FnOnce() -> Result<()>,
+    store_value: impl FnOnce() -> Result<()>,
+    store_origin: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    delete_origin()?;
+    store_value()?;
+    store_origin()
+}
+
 fn store_bound(
     user: &str,
     plaintext_key: &str,
@@ -239,8 +251,11 @@ fn store_bound(
     value: &str,
     base_url: &str,
 ) -> Result<()> {
-    store(user, plaintext_key, value)?;
-    store(origin_user, origin_key, &origin_of(base_url))
+    store_bound_with(
+        || delete(origin_user, origin_key),
+        || store(user, plaintext_key, value),
+        || store(origin_user, origin_key, &origin_of(base_url)),
+    )
 }
 
 fn load_bound(
@@ -254,7 +269,19 @@ fn load_bound(
         return Ok(None);
     };
     let origin = load(origin_user, origin_key)?;
-    Ok(origin_matches(origin.as_deref(), base_url).then_some(value))
+    if origin_matches(origin.as_deref(), base_url) {
+        return Ok(Some(value));
+    }
+    match origin.as_deref().filter(|o| !o.is_empty()) {
+        Some(o) => eprintln!(
+            "warning: stored {plaintext_key} is bound to {o}, not {}; ignoring it (run `chm auth login` for this host)",
+            origin_of(base_url)
+        ),
+        None => eprintln!(
+            "warning: stored {plaintext_key} has no recorded origin; ignoring it (run `chm auth login` again)"
+        ),
+    }
+    Ok(None)
 }
 
 pub fn store_token(token: &str, base_url: &str) -> Result<()> {
@@ -290,10 +317,10 @@ pub fn clear_api_key() -> Result<()> {
 }
 
 /// Resolve effective token: CLI/config override, else the stored token when it
-/// was saved for `cfg.base_url`'s origin. Nothing stored is sent when a
-/// project file redirected `base_url`.
+/// was saved for `cfg.base_url`'s origin (origin binding keeps a stored
+/// secret from being sent elsewhere, even if a project file redirected it).
 pub fn resolve_token(cfg: &AppConfig) -> Result<Option<String>> {
-    resolve_with(cfg.token.as_deref(), cfg.credentials_withheld, || {
+    resolve_with(cfg.token.as_deref(), || {
         load_bound(
             TOKEN_USER,
             "token",
@@ -306,7 +333,7 @@ pub fn resolve_token(cfg: &AppConfig) -> Result<Option<String>> {
 
 /// Resolve effective API key; same origin rule as [`resolve_token`].
 pub fn resolve_api_key(cfg: &AppConfig) -> Result<Option<String>> {
-    resolve_with(cfg.api_key.as_deref(), cfg.credentials_withheld, || {
+    resolve_with(cfg.api_key.as_deref(), || {
         load_bound(
             API_KEY_USER,
             "api_key",
@@ -317,18 +344,13 @@ pub fn resolve_api_key(cfg: &AppConfig) -> Result<Option<String>> {
     })
 }
 
-/// Explicit value wins; otherwise the stored one, unless a project file
-/// redirected `base_url` (then the store is never consulted).
+/// Explicit value wins; otherwise the (origin-bound) stored one.
 fn resolve_with(
     explicit: Option<&str>,
-    withheld: bool,
     load_stored: impl FnOnce() -> Result<Option<String>>,
 ) -> Result<Option<String>> {
     if let Some(v) = explicit.filter(|v| !v.is_empty()) {
         return Ok(Some(v.to_string()));
-    }
-    if withheld {
-        return Ok(None);
     }
     load_stored()
 }
@@ -427,21 +449,56 @@ mod tests {
     }
 
     #[test]
-    fn withheld_credentials_never_reach_the_store() {
+    fn stored_secret_resolves_even_when_project_file_redirected_origin() {
+        // Origin binding (not a blanket withhold) protects stored secrets, so a
+        // project-origin login keeps working.
         let stored = || Ok(Some("stored-secret".to_string()));
-        assert_eq!(resolve_with(None, true, stored).unwrap(), None);
         assert_eq!(
-            resolve_with(None, false, stored).unwrap().as_deref(),
+            resolve_with(None, stored).unwrap().as_deref(),
             Some("stored-secret")
         );
         assert_eq!(
-            resolve_with(Some("flag"), true, stored).unwrap().as_deref(),
+            resolve_with(Some("flag"), stored).unwrap().as_deref(),
             Some("flag")
         );
         assert_eq!(
-            resolve_with(Some(""), false, stored).unwrap().as_deref(),
+            resolve_with(Some(""), stored).unwrap().as_deref(),
             Some("stored-secret")
         );
+    }
+
+    fn step(log: &std::cell::RefCell<Vec<&'static str>>, name: &'static str) -> Result<()> {
+        log.borrow_mut().push(name);
+        Ok(())
+    }
+
+    #[test]
+    fn store_bound_deletes_origin_then_value_then_origin() {
+        use std::cell::RefCell;
+        let log = RefCell::new(Vec::new());
+        store_bound_with(
+            || step(&log, "delete-origin"),
+            || step(&log, "store-value"),
+            || step(&log, "store-origin"),
+        )
+        .unwrap();
+        assert_eq!(
+            *log.borrow(),
+            ["delete-origin", "store-value", "store-origin"]
+        );
+    }
+
+    #[test]
+    fn store_bound_failed_value_write_leaves_no_origin_written() {
+        use std::cell::RefCell;
+        let log = RefCell::new(Vec::new());
+        let res = store_bound_with(
+            || step(&log, "delete-origin"),
+            || anyhow::bail!("keyring down"),
+            || step(&log, "store-origin"),
+        );
+        assert!(res.is_err());
+        assert_eq!(*log.borrow(), ["delete-origin"]);
     }
 
     #[test]

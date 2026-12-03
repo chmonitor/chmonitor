@@ -231,7 +231,20 @@ async fn login(client: &Client, cfg: &AppConfig, args: AuthLoginArgs) -> Result<
     }
 }
 
+/// A login is stored bound to `cfg.base_url`. When the project file chose that
+/// URL the user never confirmed it, so require an explicit `--base-url`.
+fn ensure_explicit_origin(cfg: &AppConfig) -> Result<()> {
+    if cfg.credentials_withheld {
+        bail!(
+            "base_url comes from the project chm.toml ({}); pass --base-url explicitly to log in to it",
+            cfg.base_url
+        );
+    }
+    Ok(())
+}
+
 async fn api_key_login(cfg: &AppConfig, args: AuthLoginArgs) -> Result<i32> {
+    ensure_explicit_origin(cfg)?;
     let key = if let Some(k) = args
         .api_key
         .or(cfg.api_key.clone())
@@ -261,6 +274,7 @@ async fn api_key_login(cfg: &AppConfig, args: AuthLoginArgs) -> Result<i32> {
 }
 
 async fn device_login(client: &Client, cfg: &AppConfig) -> Result<i32> {
+    ensure_explicit_origin(cfg)?;
     let base = cfg.base_url.trim_end_matches('/');
     let code_url = format!("{base}/api/v1/auth/device/code");
 
