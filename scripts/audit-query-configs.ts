@@ -378,7 +378,8 @@ async function auditBinary(
           continue
         }
       }
-      const sql = selectVersionedSql(item.sql, parsed)
+      // Pass the server's tables so `requires` variants are chosen as in the app.
+      const sql = selectVersionedSql(item.sql, parsed, tables)
       const { bound, invented } = bindParams(sql, item.params)
       const res = await server.query(
         `EXPLAIN PLAN ${sql}`,
