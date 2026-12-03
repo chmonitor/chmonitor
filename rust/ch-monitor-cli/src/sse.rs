@@ -62,8 +62,13 @@ fn decode_line(line: &[u8], out: &mut Vec<String>) -> Result<()> {
 }
 
 fn extract_text_delta(v: &Value) -> Option<String> {
-    if let Some(s) = v.get("delta").and_then(|d| d.as_str()) {
-        return Some(s.to_string());
+    // A typed event only counts as answer text when it is `text-delta`; other
+    // typed events (for example `reasoning-delta`) also carry a `delta`.
+    let kind = v.get("type").and_then(|t| t.as_str());
+    if matches!(kind, None | Some("text-delta")) {
+        if let Some(s) = v.get("delta").and_then(|d| d.as_str()) {
+            return Some(s.to_string());
+        }
     }
     if let Some(s) = v
         .pointer("/choices/0/delta/content")
@@ -130,6 +135,16 @@ mod tests {
         let err =
             feed(&[b"data: {\"type\":\"error\",\"errorText\":\"quota exceeded\"}\n"]).unwrap_err();
         assert!(err.to_string().contains("quota exceeded"), "{err}");
+    }
+
+    #[test]
+    fn typed_events_other_than_text_delta_are_not_answer_text() {
+        let text = feed(&[
+            b"data: {\"type\":\"reasoning-delta\",\"id\":\"r1\",\"delta\":\"thinking\"}\n",
+            b"data: {\"type\":\"text-delta\",\"id\":\"t1\",\"delta\":\"answer\"}\n",
+        ])
+        .unwrap();
+        assert_eq!(text, "answer");
     }
 
     #[test]
