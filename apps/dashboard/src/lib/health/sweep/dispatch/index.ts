@@ -35,6 +35,7 @@ import type {
 import type { ServerAlertIdentity } from './../../server-alert-config'
 import type { SweepContext } from './../resolve-config'
 import type { FindingContext } from './finding-context'
+import type { StormSummary } from './storm-guard'
 import type {
   DispatchCounters,
   Dispatcher,
@@ -85,6 +86,7 @@ import {
 } from './../suppression'
 import { createAlertBlockResolver, incidentStartedAt } from './alert-block'
 import {
+  customTargetPasses,
   dispatchCustomWebhookTargets,
   eligibleGroupableCustomTargets,
   loadSweepCustomTargets,
@@ -103,7 +105,9 @@ import {
   partitionWebhookTargets,
 } from './channels/webhook-fanout'
 import { createDigestPipeline } from './digest'
+import { buildChannelPayload } from './finding-context'
 import { createLongFiringDigest } from './long-firing'
+import { createStormGuard, secretFingerprint } from './storm-guard'
 import { debug } from '@chm/logger'
 import { formatDuration } from '@/lib/utils'
 
@@ -174,6 +178,8 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
     emailsDispatched: 0,
     digestBuffered: 0,
     digestFlushed: 0,
+    cappedNotifications: 0,
+    stormSummaries: 0,
   }
 
   // Digest grouping (#2663) — Slack/generic-webhook/Telegram sends buffer here
@@ -181,6 +187,9 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
   const digest = await createDigestPipeline(ctx, counters)
   const longFiring = createLongFiringDigest(ctx)
   const customTargets = await loadSweepCustomTargets()
+  // Per-destination cap (#4444): unset = off, so a hand-built context keeps
+  // the one-message-per-finding behaviour.
+  const stormGuard = createStormGuard(ctx.maxPerDestination ?? 0)
   const identity = getServerAlertIdentity()
   // In-flight bus deliveries: not awaited inline (a slow subscriber must not
   // delay the legacy fan-out) but settled by `flushBusEvents` at the end of
@@ -243,7 +252,12 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
         ruleId,
         ctx.repeatMinDelta.default
       ),
-      backoffMaxMs: ctx.repeatBackoffMaxMs,
+      // The 24 h default back-off is for warnings only. A critical reminder
+      // keeps the fixed cooldown unless the operator set a cap explicitly.
+      backoffMaxMs:
+        effective === 'critical' && !ctx.repeatBackoffExplicit
+          ? null
+          : ctx.repeatBackoffMaxMs,
     })
     const isRecovery = decision.kind === 'recovery'
 
@@ -699,9 +713,61 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
     // the commit gate at the end.
     let anyDelivered = false
 
+    // Storm cap (#4444): inline per-finding channels (not the grouped ones,
+    // not paging, never critical alerts) go through the guard.
+    let anyCapped = false
+    // A held-back finding only counts as delivered once its destination's
+    // summary is accepted. When no channel delivered it directly, that result
+    // decides the commit; a failed summary leaves the state untouched, like a
+    // failed normal send, so the next sweep retries it. The commit is guarded
+    // so the digest path and the summary path never both commit (and count)
+    // the same finding.
+    let committed = false
+    const commitOnce = (): boolean => {
+      if (committed) return false
+      committed = true
+      commit()
+      return true
+    }
+    let commitOnSummary = false
+    const onSummaryResult = (delivered: boolean) => {
+      if (!delivered || !commitOnSummary || !commitOnce()) return
+      counters.alertsDispatched++
+      if (isRecovery) counters.recoveries++
+    }
+    const withinCap = <T>(
+      items: readonly T[],
+      keyOf: (item: T) => string,
+      send: (item: T, summary: StormSummary) => Promise<boolean>
+    ): T[] =>
+      items.filter((item) => {
+        const ok = stormGuard.admit(
+          keyOf(item),
+          finding,
+          (summary) => send(item, summary),
+          onSummaryResult
+        )
+        if (!ok) {
+          anyCapped = true
+          counters.cappedNotifications++
+        }
+        return ok
+      })
+
+    const cappedImmediateWebhookTargets = withinCap(
+      immediateWebhookTargets,
+      (t) => `webhook:${t.url}`,
+      (t, s) =>
+        dispatchWebhookFanoutChannel(
+          s.finding,
+          [t],
+          buildChannelPayload(s.finding)
+        )
+    )
+
     const webhookDelivered = await dispatchWebhookFanoutChannel(
       finding,
-      immediateWebhookTargets,
+      cappedImmediateWebhookTargets,
       webhookPayload
     )
     if (webhookDelivered) anyDelivered = true
@@ -709,8 +775,29 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
     // Custom webhook targets are an additive fan-out. They share the same
     // finding payload and suppression/dedup decision, but each target chooses
     // its own formatter and severity floor.
+    const inlineCustomTargets = customTargets.filter(
+      (t) =>
+        groupableCustomFormat(t) === null &&
+        !skipsReminder(t, decision.kind) &&
+        deliverSeverity !== null &&
+        customTargetPasses(t, deliverSeverity, settings.minSeverity)
+    )
+    const cappedCustomTargets = withinCap(
+      inlineCustomTargets,
+      (t) => `custom:${t.id}`,
+      (t, s) =>
+        dispatchCustomWebhookTargets(s.finding, {
+          targets: [t],
+          payload: buildChannelPayload(s.finding),
+          text: s.finding.text,
+          globalMinSeverity: settings.minSeverity,
+          severity: s.finding.isRecovery
+            ? (s.finding.decision.previousSeverity as AlertSeverityFloor)
+            : (s.finding.effective as AlertSeverityFloor),
+        })
+    )
     const customDelivered = await dispatchCustomWebhookTargets(finding, {
-      targets: customTargets,
+      targets: cappedCustomTargets,
       payload: webhookPayload,
       text,
       globalMinSeverity: settings.minSeverity,
@@ -746,10 +833,17 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
     }
 
     if (emailConfig && emailEligible) {
-      const ok = await dispatchEmailChannel(finding, emailConfig)
-      if (ok) {
-        anyDelivered = true
-        counters.emailsDispatched++
+      const [admitted] = withinCap(
+        [emailConfig],
+        (c) => `email:${c.to.join(',')}`,
+        (c, s) => dispatchEmailChannel(s.finding, c)
+      )
+      if (admitted) {
+        const ok = await dispatchEmailChannel(finding, admitted)
+        if (ok) {
+          anyDelivered = true
+          counters.emailsDispatched++
+        }
       }
     }
 
@@ -760,9 +854,14 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
       telegramTargets
     )
 
+    const cappedNtfyTargets = withinCap(
+      ntfyTargets,
+      (t) => `ntfy:${t.url}`,
+      (t, s) => dispatchNtfyChannel(s.finding, [t], ntfyFallback ?? null)
+    )
     const ntfyDelivered = await dispatchNtfyChannel(
       finding,
-      ntfyTargets,
+      cappedNtfyTargets,
       ntfyFallback ?? null
     )
     if (ntfyDelivered) anyDelivered = true
@@ -770,9 +869,14 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
     const twilio = await dispatchTwilioChannel(finding, twilioConfig)
     if (twilio.delivered) anyDelivered = true
 
+    const cappedPushoverTargets = withinCap(
+      pushoverTargets,
+      (t) => `pushover:${t.user}:${secretFingerprint(t.token)}`,
+      (t, s) => dispatchPushoverChannel(s.finding, [t])
+    )
     const pushoverDelivered = await dispatchPushoverChannel(
       finding,
-      pushoverTargets
+      cappedPushoverTargets
     )
     if (pushoverDelivered) anyDelivered = true
 
@@ -786,6 +890,8 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
       const ok = await dispatchHealthchecksChannel(finding, healthchecksUrl)
       if (ok) anyDelivered = true
     }
+
+    commitOnSummary = anyCapped && !anyDelivered
 
     // Every non-groupable channel above already dispatched inline; its count
     // feeds the digest layer's commit gate.
@@ -802,7 +908,9 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
 
     await digest.settleFinding({
       finding,
-      commit,
+      commit: () => {
+        commitOnce()
+      },
       anyDelivered,
       groupableWebhookTargets,
       findingTelegramTargets,
@@ -820,8 +928,13 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
   return {
     dispatchFinding,
     flushDigests: async () => {
-      await digest.flushDigests()
-      await longFiring.flush()
+      // The storm summaries must go out even if a digest flush throws.
+      try {
+        await digest.flushDigests()
+        await longFiring.flush()
+      } finally {
+        counters.stormSummaries += await stormGuard.flush()
+      }
     },
     flushBusEvents,
     counters,

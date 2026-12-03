@@ -16,9 +16,10 @@ import {
   getServerAlertCooldownConfig,
   getServerDigestWindowMinutes,
   getServerLongFiringDigestMs,
-  getServerRepeatBackoffMaxMs,
   getServerRepeatMinDeltaConfig,
   getServerThresholdOverrides,
+  parseMaxPerDestinationEnv,
+  parseRepeatBackoffEnv,
 } from '../server-alert-config'
 
 export interface HealthConfigEnvOptions {
@@ -94,8 +95,19 @@ function loadEnvRepeat(
   if (Object.keys(minDeltaByRule).length > 0)
     repeat.minDeltaByRule = minDeltaByRule
 
-  const backoffMs = getServerRepeatBackoffMaxMs()
-  if (backoffMs !== null) repeat.backoffMaxMinutes = backoffMs / 60_000
+  // Only an explicitly set value is a layer entry; the defaults live in
+  // `resolveRepeatConfig`, so an empty env stays an empty layer.
+  const backoffMs = parseRepeatBackoffEnv(
+    process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES
+  )
+  if (backoffMs !== undefined)
+    repeat.backoffMaxMinutes = backoffMs === null ? 0 : backoffMs / 60_000
+
+  const maxPerDestination = parseMaxPerDestinationEnv(
+    process.env.HEALTH_ALERT_MAX_PER_DESTINATION
+  )
+  if (maxPerDestination !== undefined)
+    repeat.maxPerDestination = maxPerDestination
 
   const digestMs = getServerLongFiringDigestMs()
   if (digestMs !== null) repeat.longFiringDigestHours = digestMs / 3_600_000

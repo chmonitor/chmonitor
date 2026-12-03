@@ -11,6 +11,10 @@
 
 import type { DeclarativeRepeat } from './schema'
 
+import {
+  DEFAULT_BACKOFF_MAX_MINUTES,
+  DEFAULT_MAX_PER_DESTINATION,
+} from '../server-alert-config'
 import { readHealthConfigLayers, warnOnce } from './sources'
 
 export interface ResolvedRepeatConfig {
@@ -20,8 +24,12 @@ export interface ResolvedRepeatConfig {
     default: number | null
     byRule: Record<string, number | null>
   }
-  /** Back-off cap in ms; `null` = off. */
+  /** Back-off cap in ms; on by default (24 h), `null` = off (explicit 0). */
   repeatBackoffMaxMs: number | null
+  /** True when env or `alerts.yaml` set the cap; the default applies to warnings only. */
+  repeatBackoffExplicit: boolean
+  /** Most individual notifications per destination per sweep; `0` = no cap. */
+  maxPerDestination: number
   /** Age in ms at which an open alert joins the daily digest; `null` = off. */
   longFiringDigestMs: number | null
 }
@@ -39,7 +47,9 @@ export async function resolveRepeatConfig(
   const bySeverity: ResolvedRepeatConfig['bySeverity'] = {}
   let globalDelta: number | null = null
   const ruleDelta: Record<string, number> = {}
-  let backoffMinutes: number | null = null
+  let backoffMinutes = DEFAULT_BACKOFF_MAX_MINUTES
+  let backoffExplicit = false
+  let maxPerDestination = DEFAULT_MAX_PER_DESTINATION
   let digestHours: number | null = null
   for (const repeat of layers) {
     const { warning, critical } = repeat.cooldownMinutes ?? {}
@@ -55,8 +65,12 @@ export async function resolveRepeatConfig(
       }
       ruleDelta[rule] = delta
     }
-    if (repeat.backoffMaxMinutes !== undefined)
+    if (repeat.backoffMaxMinutes !== undefined) {
       backoffMinutes = repeat.backoffMaxMinutes
+      backoffExplicit = true
+    }
+    if (repeat.maxPerDestination !== undefined)
+      maxPerDestination = repeat.maxPerDestination
     if (repeat.longFiringDigestHours !== undefined)
       digestHours = repeat.longFiringDigestHours
   }
@@ -66,8 +80,9 @@ export async function resolveRepeatConfig(
   return {
     bySeverity,
     repeatMinDelta: { default: globalDelta, byRule },
-    repeatBackoffMaxMs:
-      backoffMinutes === null ? null : backoffMinutes * 60_000,
+    repeatBackoffMaxMs: backoffMinutes === 0 ? null : backoffMinutes * 60_000,
+    repeatBackoffExplicit: backoffExplicit,
+    maxPerDestination,
     longFiringDigestMs: digestHours === null ? null : digestHours * 3_600_000,
   }
 }

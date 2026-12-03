@@ -40,6 +40,10 @@ export interface DispatchCounters {
   emailsDispatched: number
   digestBuffered: number
   digestFlushed: number
+  /** Individual notifications rolled into a per-destination storm summary. */
+  cappedNotifications: number
+  /** Storm summary messages sent (one per capped destination). */
+  stormSummaries: number
 }
 
 export interface Dispatcher {

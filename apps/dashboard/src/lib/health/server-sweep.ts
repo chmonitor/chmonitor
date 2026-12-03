@@ -79,6 +79,10 @@ export interface SweepSummary {
    * closed, delivered (and grouped) now (#2663).
    */
   digestFlushed: number
+  /** Individual notifications rolled into a per-destination storm summary. */
+  cappedNotifications: number
+  /** Storm summary messages sent (one per capped destination). */
+  stormSummaries: number
   /** Emails successfully sent (only counted when email is configured). */
   emailsDispatched: number
   /** Total AI insights generated and persisted across all hosts. */
@@ -200,6 +204,8 @@ export async function runHealthSweep(): Promise<SweepSummary> {
     recoveries: counters.recoveries,
     digestBuffered: counters.digestBuffered,
     digestFlushed: counters.digestFlushed,
+    cappedNotifications: counters.cappedNotifications,
+    stormSummaries: counters.stormSummaries,
     emailsDispatched: counters.emailsDispatched,
     insightsGenerated,
     hosts,

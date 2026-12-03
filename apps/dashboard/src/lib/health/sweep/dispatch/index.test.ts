@@ -7,6 +7,7 @@
 
 import type { SweepContext } from '../resolve-config'
 
+import { alertStateKey, alertStateStore } from '../../alert-state-store'
 import { createDispatcher } from './index'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
@@ -251,5 +252,238 @@ describe('createDispatcher grouped hookshot target', () => {
     await dispatcher.flushBusEvents()
     expect(calls).toEqual([HOOK_URL])
     expect(dispatcher.counters.alertsDispatched).toBe(3)
+  })
+})
+
+describe('createDispatcher storm cap (#4444)', () => {
+  async function fireMany(
+    ctx: SweepContext,
+    n: number,
+    severityOf: (i: number) => 'warning' | 'critical' = () => 'warning'
+  ) {
+    const dispatcher = await createDispatcher(ctx)
+    for (let i = 0; i < n; i++) {
+      await dispatcher.dispatchFinding({
+        hostId: nextHostId++,
+        hostName: 'ch-1',
+        ruleId: `storm-test-${i}`,
+        ruleType: 'threshold',
+        ruleTitle: `Storm rule ${i}`,
+        severity: severityOf(i),
+        value: 99,
+        label: 'too high',
+      })
+    }
+    await dispatcher.flushDigests()
+    await dispatcher.flushBusEvents()
+    return dispatcher
+  }
+  const ntfyCalls = () => calls.filter((u) => u === NTFY_URL).length
+
+  test('N+1 findings to one destination send N messages plus one summary', async () => {
+    const d = await fireMany(makeCtx({ maxPerDestination: 3 }), 4)
+    expect(ntfyCalls()).toBe(4)
+    expect(d.counters.cappedNotifications).toBe(1)
+    expect(d.counters.stormSummaries).toBe(1)
+    // A capped finding counts as delivered through the summary.
+    expect(d.counters.alertsDispatched).toBe(4)
+  })
+
+  test('many capped findings still produce a single summary', async () => {
+    const d = await fireMany(makeCtx({ maxPerDestination: 2 }), 7)
+    expect(ntfyCalls()).toBe(3)
+    expect(d.counters.cappedNotifications).toBe(5)
+    expect(d.counters.stormSummaries).toBe(1)
+  })
+
+  test('a cap of 0 or an unset cap sends every finding', async () => {
+    const off = await fireMany(makeCtx({ maxPerDestination: 0 }), 5)
+    expect(ntfyCalls()).toBe(5)
+    expect(off.counters.stormSummaries).toBe(0)
+    calls = []
+    const unset = await fireMany(makeCtx(), 5)
+    expect(ntfyCalls()).toBe(5)
+    expect(unset.counters.cappedNotifications).toBe(0)
+  })
+
+  test('at or under the cap sends no summary', async () => {
+    const d = await fireMany(makeCtx({ maxPerDestination: 3 }), 3)
+    expect(ntfyCalls()).toBe(3)
+    expect(d.counters.stormSummaries).toBe(0)
+  })
+
+  test('a failed summary leaves capped findings uncommitted so they retry', async () => {
+    // No healthchecks ping: another channel delivering would commit anyway.
+    const base = makeCtx()
+    const ctx = makeCtx({
+      maxPerDestination: 2,
+      channels: { ...base.channels, healthchecksUrl: '' },
+    })
+    // Admitted ntfy sends succeed; the summary (third ntfy call) fails.
+    let ntfySeen = 0
+    responder = (url) =>
+      url === NTFY_URL && ++ntfySeen === 3
+        ? new Response('boom', { status: 500 })
+        : new Response('ok', { status: 200 })
+    const firstHost = nextHostId
+    const d = await fireMany(ctx, 4)
+    expect(d.counters.stormSummaries).toBe(0)
+    expect(d.counters.alertsDispatched).toBe(2)
+    const committed = (i: number) =>
+      alertStateStore.get(alertStateKey(firstHost + i, `storm-test-${i}`))
+    expect(committed(0)).toBeDefined()
+    expect(committed(1)).toBeDefined()
+    expect(committed(2)).toBeUndefined()
+    expect(committed(3)).toBeUndefined()
+  })
+
+  test('a delivered summary commits the capped findings', async () => {
+    const firstHost = nextHostId
+    const base = makeCtx()
+    await fireMany(
+      makeCtx({
+        maxPerDestination: 2,
+        channels: { ...base.channels, healthchecksUrl: '' },
+      }),
+      4
+    )
+    for (const i of [2, 3])
+      expect(
+        alertStateStore.get(alertStateKey(firstHost + i, `storm-test-${i}`))
+      ).toBeDefined()
+  })
+
+  test('a critical alert is never capped, even past the cap', async () => {
+    // 10 warnings fill the cap, then a critical to the same ntfy topic.
+    const d = await fireMany(makeCtx({ maxPerDestination: 10 }), 11, (i) =>
+      i === 10 ? 'critical' : 'warning'
+    )
+    expect(ntfyCalls()).toBe(11)
+    expect(d.counters.cappedNotifications).toBe(0)
+    expect(d.counters.stormSummaries).toBe(0)
+  })
+
+  test('warnings past the cap are rolled up while a later critical still goes out', async () => {
+    const d = await fireMany(makeCtx({ maxPerDestination: 2 }), 5, (i) =>
+      i === 4 ? 'critical' : 'warning'
+    )
+    // 2 warnings + 1 critical individually, 2 warnings in one summary.
+    expect(ntfyCalls()).toBe(4)
+    expect(d.counters.cappedNotifications).toBe(2)
+    expect(d.counters.stormSummaries).toBe(1)
+  })
+
+  test('summaries are still sent when a digest flush throws', async () => {
+    const d = await createDispatcher(makeCtx({ maxPerDestination: 1 }))
+    for (let i = 0; i < 3; i++)
+      await d.dispatchFinding({
+        hostId: nextHostId++,
+        hostName: 'ch-1',
+        ruleId: `storm-throw-${i}`,
+        ruleType: 'threshold',
+        ruleTitle: `Throw rule ${i}`,
+        severity: 'warning',
+        value: 99,
+        label: 'too high',
+      })
+    const realEntries = alertStateStore.entries
+    alertStateStore.entries = () => {
+      throw new Error('digest flush boom')
+    }
+    try {
+      await expect(d.flushDigests()).rejects.toThrow('digest flush boom')
+    } finally {
+      alertStateStore.entries = realEntries
+    }
+    // 1 individual + 1 summary for the two capped.
+    expect(ntfyCalls()).toBe(2)
+    expect(d.counters.stormSummaries).toBe(1)
+  })
+
+  test('a capped finding that also targets a digest destination is committed once', async () => {
+    const base = makeCtx()
+    const ctx = makeCtx({
+      maxPerDestination: 1,
+      channels: {
+        ...base.channels,
+        webhookUrl: 'https://hooks.example.test/generic',
+        healthchecksUrl: '',
+      },
+      settings: {
+        ...base.settings,
+        webhookUrl: 'https://hooks.example.test/generic',
+        webhookEnabled: true,
+      },
+    })
+    const d = await fireMany(ctx, 3)
+    expect(calls).toContain('https://hooks.example.test/generic')
+    // One alert per finding: the digest and the summary never both count it.
+    expect(d.counters.alertsDispatched).toBe(3)
+  })
+
+  test('healthchecks pings are never capped', async () => {
+    await fireMany(makeCtx({ maxPerDestination: 1 }), 4)
+    expect(calls.filter((u) => u === HC_URL).length).toBe(4)
+  })
+})
+
+describe('createDispatcher reminder back-off default (#4444)', () => {
+  const COOLDOWN = 60_000
+  /**
+   * An open alert whose last notice was 2 cooldowns ago with 5 flat reminders
+   * behind it. A back-off of 24 h would wait 32 cooldowns; a fixed cooldown
+   * sends the reminder now. Returns how many ntfy sends the sweep made.
+   */
+  async function remind(
+    severity: 'warning' | 'critical',
+    ctxOverrides: Partial<SweepContext>
+  ): Promise<number> {
+    const hostId = nextHostId++
+    const now = Date.now()
+    alertStateStore.set(alertStateKey(hostId, 'backoff-test'), {
+      severity,
+      updatedAt: now - 3_600_000,
+      notifiedAt: now - 2 * COOLDOWN,
+      firstFiredAt: now - 3_600_000,
+      lastNotifiedValue: 99,
+      repeatCount: 5,
+    })
+    const d = await createDispatcher(
+      makeCtx({
+        cooldown: { defaultMs: COOLDOWN, bySeverity: {}, byRule: {} },
+        ...ctxOverrides,
+      })
+    )
+    await d.dispatchFinding({
+      hostId,
+      hostName: 'ch-1',
+      ruleId: 'backoff-test',
+      ruleType: 'threshold',
+      ruleTitle: 'Back-off test',
+      severity,
+      value: 99,
+      label: 'too high',
+    })
+    await d.flushDigests()
+    await d.flushBusEvents()
+    return calls.filter((u) => u === NTFY_URL).length
+  }
+  const DAY = 1440 * 60_000
+
+  test('the default back-off holds back a warning reminder', async () => {
+    expect(await remind('warning', { repeatBackoffMaxMs: DAY })).toBe(0)
+  })
+
+  test('a critical reminder keeps the fixed cooldown under the default', async () => {
+    expect(await remind('critical', { repeatBackoffMaxMs: DAY })).toBe(1)
+  })
+
+  test('an explicit cap applies to critical reminders too', async () => {
+    expect(
+      await remind('critical', {
+        repeatBackoffMaxMs: DAY,
+        repeatBackoffExplicit: true,
+      })
+    ).toBe(0)
   })
 })

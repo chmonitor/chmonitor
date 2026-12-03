@@ -66,6 +66,8 @@ const newCounters = (): DispatchCounters => ({
   emailsDispatched: 0,
   digestBuffered: 0,
   digestFlushed: 0,
+  cappedNotifications: 0,
+  stormSummaries: 0,
 })
 
 const payload = {

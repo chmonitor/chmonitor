@@ -668,17 +668,64 @@ function parseMinDeltaEnv(value: string | undefined): number | null {
   return delta
 }
 
+/** Default cap for reminder back-off: reminders double up to 24 hours. */
+export const DEFAULT_BACKOFF_MAX_MINUTES = 1440
+
+/** Default per-destination cap on individual notifications per sweep. */
+export const DEFAULT_MAX_PER_DESTINATION = 10
+
+/**
+ * Parse `HEALTH_ALERT_BACKOFF_MAX_MINUTES`. `undefined` = not set (unset,
+ * empty, invalid or negative: the caller keeps its default), `null` = an
+ * explicit `0` (off, fixed-interval reminders), a number = the cap in ms.
+ */
+export function parseRepeatBackoffEnv(
+  raw: string | undefined
+): number | null | undefined {
+  const trimmed = raw?.trim()
+  if (trimmed === undefined || trimmed === '') return undefined
+  const minutes = Number(trimmed)
+  if (!Number.isFinite(minutes) || minutes < 0) return undefined
+  return minutes === 0 ? null : minutes * 60_000
+}
+
 /**
  * Cap, in ms, for back-off of repeat reminders while a value stays flat
- * (#4049): `HEALTH_ALERT_BACKOFF_MAX_MINUTES`. Unset (the default), empty,
- * invalid, zero or negative = `null` (off, fixed cooldown as before).
+ * (#4049): `HEALTH_ALERT_BACKOFF_MAX_MINUTES`. On by default (1440 minutes,
+ * doubling from the cooldown up to 24 h). An explicit `0` = `null` (off,
+ * fixed cooldown). Empty, invalid or negative values keep the default.
  */
 export function getServerRepeatBackoffMaxMs(): number | null {
-  const raw = process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES?.trim()
-  if (raw === undefined || raw === '') return null
-  const minutes = Number(raw)
-  if (!Number.isFinite(minutes) || minutes <= 0) return null
-  return minutes * 60_000
+  const parsed = parseRepeatBackoffEnv(
+    process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES
+  )
+  return parsed === undefined ? DEFAULT_BACKOFF_MAX_MINUTES * 60_000 : parsed
+}
+
+/**
+ * Parse `HEALTH_ALERT_MAX_PER_DESTINATION`. `undefined` = not set (unset,
+ * empty, invalid, negative or fractional: the caller keeps its default); a
+ * whole number, including `0` (cap off), is returned as is.
+ */
+export function parseMaxPerDestinationEnv(
+  raw: string | undefined
+): number | undefined {
+  const trimmed = raw?.trim()
+  if (trimmed === undefined || trimmed === '') return undefined
+  const n = Number(trimmed)
+  return Number.isInteger(n) && n >= 0 ? n : undefined
+}
+
+/**
+ * Most individual notifications one destination gets per sweep
+ * (`HEALTH_ALERT_MAX_PER_DESTINATION`, default 10). The rest are rolled into
+ * one summary message. `0` turns the cap off. Paging channels are never capped.
+ */
+export function getServerMaxPerDestination(): number {
+  return (
+    parseMaxPerDestinationEnv(process.env.HEALTH_ALERT_MAX_PER_DESTINATION) ??
+    DEFAULT_MAX_PER_DESTINATION
+  )
 }
 
 /**

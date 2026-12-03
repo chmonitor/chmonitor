@@ -7,6 +7,7 @@ import {
   getServerEmailConfig,
   getServerHysteresisConfig,
   getServerMatrixConfig,
+  getServerMaxPerDestination,
   getServerMutedRules,
   getServerNtfyConfig,
   getServerOpsgenieConfig,
@@ -1310,7 +1311,12 @@ describe('getServerRepeatBackoffMaxMs (#4049)', () => {
     else process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES = saved
   })
 
-  it('is off (null) when unset', () => {
+  it('is on by default: 24 h when unset', () => {
+    expect(getServerRepeatBackoffMaxMs()).toBe(1440 * 60_000)
+  })
+
+  it('an explicit 0 turns it off', () => {
+    process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES = '0'
     expect(getServerRepeatBackoffMaxMs()).toBeNull()
   })
 
@@ -1322,15 +1328,48 @@ describe('getServerRepeatBackoffMaxMs (#4049)', () => {
   })
 
   it.each([
-    '0',
     '-5',
     'abc',
     '',
     '  ',
     'Infinity',
-  ])('an invalid or non-positive value %p turns it off', (value) => {
+  ])('an invalid value %p keeps the default', (value) => {
     process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES = value
-    expect(getServerRepeatBackoffMaxMs()).toBeNull()
+    expect(getServerRepeatBackoffMaxMs()).toBe(1440 * 60_000)
+  })
+})
+
+describe('getServerMaxPerDestination (#4444)', () => {
+  let saved: string | undefined
+  beforeEach(() => {
+    saved = process.env.HEALTH_ALERT_MAX_PER_DESTINATION
+    delete process.env.HEALTH_ALERT_MAX_PER_DESTINATION
+  })
+  afterEach(() => {
+    if (saved === undefined) delete process.env.HEALTH_ALERT_MAX_PER_DESTINATION
+    else process.env.HEALTH_ALERT_MAX_PER_DESTINATION = saved
+  })
+
+  it('defaults to 10', () => {
+    expect(getServerMaxPerDestination()).toBe(10)
+  })
+
+  it('reads a whole number and 0 turns the cap off', () => {
+    process.env.HEALTH_ALERT_MAX_PER_DESTINATION = '25'
+    expect(getServerMaxPerDestination()).toBe(25)
+    process.env.HEALTH_ALERT_MAX_PER_DESTINATION = '0'
+    expect(getServerMaxPerDestination()).toBe(0)
+  })
+
+  it.each([
+    '-1',
+    '2.5',
+    'abc',
+    '',
+    ' ',
+  ])('invalid %p keeps the default', (v) => {
+    process.env.HEALTH_ALERT_MAX_PER_DESTINATION = v
+    expect(getServerMaxPerDestination()).toBe(10)
   })
 })
 

@@ -52,14 +52,16 @@ describe('alerts.yaml repeat', () => {
     expect(r.repeatBackoffMaxMs).toBe(240 * 60_000)
   })
 
-  test('no file and no env leaves everything off', async () => {
+  test('no file and no env keeps only the defaults', async () => {
     expect(await resolveRepeatConfig(IDS)).toEqual({
       bySeverity: {},
       repeatMinDelta: {
         default: null,
         byRule: { 'disk-usage': null, 'replication-lag': null },
       },
-      repeatBackoffMaxMs: null,
+      repeatBackoffMaxMs: 1440 * 60_000,
+      repeatBackoffExplicit: false,
+      maxPerDestination: 10,
       longFiringDigestMs: null,
     })
   })
@@ -87,13 +89,45 @@ describe('alerts.yaml repeat', () => {
     })
   })
 
+  test('an explicit 0 turns back-off off, from the file or from env', async () => {
+    write('repeat:\n  backoffMaxMinutes: 0\n')
+    expect((await resolveRepeatConfig(IDS)).repeatBackoffMaxMs).toBeNull()
+    _resetHealthConfigCache()
+    write('repeat:\n  minDelta: 1\n')
+    process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES = '0'
+    expect((await resolveRepeatConfig(IDS)).repeatBackoffMaxMs).toBeNull()
+  })
+
+  test('maxPerDestination: file beats env, 0 is allowed, negative is rejected', async () => {
+    process.env.HEALTH_ALERT_MAX_PER_DESTINATION = '4'
+    expect((await resolveRepeatConfig(IDS)).maxPerDestination).toBe(4)
+    _resetHealthConfigCache()
+    write('repeat:\n  maxPerDestination: 0\n')
+    expect((await resolveRepeatConfig(IDS)).maxPerDestination).toBe(0)
+    _resetHealthConfigCache()
+    write('repeat:\n  maxPerDestination: -2\n')
+    expect(loadHealthConfigFiles(dir).data.repeat).toBeUndefined()
+  })
+
+  test('back-off counts as explicit when env or yaml sets it, including 0', async () => {
+    expect((await resolveRepeatConfig(IDS)).repeatBackoffExplicit).toBe(false)
+    process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES = '30'
+    expect((await resolveRepeatConfig(IDS)).repeatBackoffExplicit).toBe(true)
+    delete process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES
+    _resetHealthConfigCache()
+    write('repeat:\n  backoffMaxMinutes: 0\n')
+    const off = await resolveRepeatConfig(IDS)
+    expect(off.repeatBackoffExplicit).toBe(true)
+    expect(off.repeatBackoffMaxMs).toBeNull()
+  })
+
   test('env alone still applies', async () => {
     process.env.HEALTH_ALERT_BACKOFF_MAX_MINUTES = '30'
     expect((await resolveRepeatConfig(IDS)).repeatBackoffMaxMs).toBe(1_800_000)
   })
 
   test('invalid values skip the whole repeat block and keep env', () => {
-    write('repeat:\n  backoffMaxMinutes: 0\n')
+    write('repeat:\n  backoffMaxMinutes: -1\n')
     const result = loadHealthConfigFiles(dir)
     expect(result.data.repeat).toBeUndefined()
     expect(result.skipped).toHaveLength(1)
