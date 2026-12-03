@@ -113,6 +113,20 @@ pub(crate) async fn ch_query(client: &Client, cfg: &ChConfig, sql: &str) -> Resu
     }
 }
 
+/// Return `raw` with any username and password removed, so a URL such as
+/// `http://user:pw@host:8123/` prints as `http://host:8123/`. Input that
+/// does not parse returns a fixed placeholder, never the raw text.
+pub(crate) fn redact_url(raw: &str) -> String {
+    match reqwest::Url::parse(raw) {
+        Ok(mut url) => {
+            let _ = url.set_username("");
+            let _ = url.set_password(None);
+            url.to_string()
+        }
+        Err(_) => "(invalid URL)".to_string(),
+    }
+}
+
 async fn ch_query_once(
     client: &Client,
     cfg: &ChConfig,
@@ -129,13 +143,16 @@ async fn ch_query_once(
         params.push(("max_execution_time", "20"));
     }
 
+    // `without_url` drops the request URL from the error, so the chain
+    // never shows credentials or the query string.
     let resp = client
         .get(&cfg.url)
         .basic_auth(&cfg.user, Some(&cfg.password))
         .query(&params)
         .send()
         .await
-        .with_context(|| format!("failed to reach ClickHouse at {}", cfg.url))?;
+        .map_err(reqwest::Error::without_url)
+        .with_context(|| format!("failed to reach ClickHouse at {}", redact_url(&cfg.url)))?;
 
     let status = resp.status();
     let text = resp.text().await.unwrap_or_default();
@@ -637,7 +654,7 @@ pub async fn run_diagnostics(client: &Client, cfg: &ChConfig) -> Result<Report> 
     let score = score_report(&findings);
 
     Ok(Report {
-        host: cfg.url.clone(),
+        host: redact_url(&cfg.url),
         version,
         uptime_seconds,
         checks_run,
@@ -963,6 +980,36 @@ mod tests {
         let text = render_text(&report);
         assert!(!text.contains("looks healthy"), "{text}");
         assert!(text.contains("Skipped checks"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn report_host_never_prints_userinfo() {
+        let url = spawn_ch_stub(version_and_uptime);
+        let with_userinfo = url.replacen("http://", "http://u:secretpw@", 1);
+        let cfg = stub_cfg(with_userinfo);
+        let report = run_diagnostics(&Client::new(), &cfg).await.unwrap();
+        assert!(!report.host.contains("secretpw"), "{}", report.host);
+        // The parser normalises an empty path to "/".
+        assert_eq!(report.host, format!("{url}/"));
+    }
+
+    #[tokio::test]
+    async fn connect_error_never_prints_userinfo() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        let cfg = stub_cfg(format!("http://u:secretpw@127.0.0.1:{port}/"));
+        let err = run_diagnostics(&Client::new(), &cfg).await.unwrap_err();
+        let msg = format!("{err:#}");
+        assert!(!msg.contains("secretpw"), "{msg}");
+        assert!(msg.contains("failed to reach ClickHouse"), "{msg}");
+    }
+
+    #[test]
+    fn redact_url_strips_userinfo() {
+        assert_eq!(redact_url("http://u:p@h:8123/"), "http://h:8123/");
+        assert_eq!(redact_url("http://h:8123/"), "http://h:8123/");
+        assert_eq!(redact_url("not a url"), "(invalid URL)");
     }
 
     #[test]

@@ -27,16 +27,17 @@ pub async fn run(
         .map(str::trim)
         .filter(|h| !h.is_empty())
         .unwrap_or(&raw_host);
-    if raw_host.contains(',') {
-        eprintln!(
-            "note: host list has multiple hosts — diagnosing only the first ({first_host}). Use the dashboard for multi-host clusters."
-        );
-    }
     let url = if first_host.starts_with("http://") || first_host.starts_with("https://") {
         first_host.to_string()
     } else {
         format!("http://{first_host}")
     };
+    if raw_host.contains(',') {
+        eprintln!(
+            "note: host list has multiple hosts — diagnosing only the first ({}). Use the dashboard for multi-host clusters.",
+            diagnose::redact_url(&url)
+        );
+    }
 
     let ch_cfg = diagnose::ChConfig {
         url,
