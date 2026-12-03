@@ -147,7 +147,8 @@ export async function getSubscription(
  * has no event_timestamp yet or the incoming one is `>=` it, so an
  * out-of-order/replayed older webhook delivery can never stomp state written by
  * a newer one. When `input.eventTimestamp` is omitted, the guard is bypassed —
- * that path is always authoritative.
+ * that path is always authoritative for state, but it keeps the stored
+ * event_timestamp and Polar ids so a later stale delivery is still rejected.
  */
 export async function upsertSubscription(
   db: D1Like,
@@ -168,11 +169,11 @@ export async function upsertSubscription(
          plan_id = excluded.plan_id,
          billing_period = excluded.billing_period,
          status = excluded.status,
-         polar_subscription_id = excluded.polar_subscription_id,
-         polar_customer_id = excluded.polar_customer_id,
+         polar_subscription_id = COALESCE(excluded.polar_subscription_id, user_subscriptions.polar_subscription_id),
+         polar_customer_id = COALESCE(excluded.polar_customer_id, user_subscriptions.polar_customer_id),
          current_period_end = excluded.current_period_end,
          cancel_at_period_end = excluded.cancel_at_period_end,
-         event_timestamp = excluded.event_timestamp,
+         event_timestamp = COALESCE(excluded.event_timestamp, user_subscriptions.event_timestamp),
          updated_at = excluded.updated_at
        WHERE excluded.event_timestamp IS NULL
           OR user_subscriptions.event_timestamp IS NULL
