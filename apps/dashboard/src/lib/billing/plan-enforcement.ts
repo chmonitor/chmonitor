@@ -50,7 +50,7 @@ export const CAPABILITY_ENFORCEMENT: Record<PlanCapability, Enforcement> = {
   webhook_integrations: { status: 'deferred', reason: BETA },
   api_mcp_access: {
     status: 'enforced',
-    gate: 'lib/billing/plan-capability.ts requirePlanCapability — routes/api/mcp.ts POST+GET',
+    gate: 'requirePlanCapabilityForSubject — routes/api/mcp.ts all verbs (bearer subject); apps/mcp planCheck fails closed in cloud',
   },
   sso_rbac_audit: { status: 'deferred', reason: BETA },
 }

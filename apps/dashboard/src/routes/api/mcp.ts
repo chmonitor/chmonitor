@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import {
   corsPreflight,
   handleMcp,
+  type McpPlanCheck,
   setFindingsProvider,
   withCors,
 } from '@chm/mcp-server/http'
@@ -13,7 +14,7 @@ import {
   RATE_LIMIT_BINDING_MCP,
   rateLimitResponse,
 } from '@/lib/api/rate-limiter'
-import { requirePlanCapability } from '@/lib/billing/plan-capability'
+import { requirePlanCapabilityForSubject } from '@/lib/billing/plan-capability'
 import { getCurrentFindings } from '@/lib/health/current-findings'
 
 // `get_current_findings` reads the same snapshot as GET /api/v1/health/findings.
@@ -28,9 +29,11 @@ setFindingsProvider(getCurrentFindings)
  * `handleMcp`; OPTIONS answers CORS preflight so cross-origin MCP clients work
  * against the in-process route too (parity with the Worker).
  *
- * Plan gate: POST and GET require the `api_mcp_access` capability (Max / Enterprise).
- * Self-hosted deployments are never gated — the capability check short-circuits to
- * null (allow) whenever billing context is unavailable. See lib/billing/plan-capability.ts.
+ * Plan gate: every verb requires the `api_mcp_access` capability (Max / Enterprise).
+ * The owner is the verified bearer identity (API-key `sub` / OAuth subject), not
+ * a browser session. In cloud mode it fails closed when the owner cannot be
+ * resolved; self-hosted deployments are never gated. See
+ * lib/billing/plan-capability.ts.
  *
  * Rate limiting (#2704): reuses the same `checkRateLimitDurable` pattern already
  * guarding the agent's SQL-executing route (routes/api/v1/agent.ts) — /api/mcp
@@ -54,27 +57,26 @@ async function checkMcpRateLimit(request: Request): Promise<Response | null> {
   return rl.allowed ? null : withCors(rateLimitResponse(rl.retryAfterSec))
 }
 
+const planCheck: McpPlanCheck = (_request, identity) =>
+  requirePlanCapabilityForSubject('api_mcp_access', identity?.subject ?? null)
+
 export const Route = createFileRoute('/api/mcp')({
   server: {
     handlers: {
       POST: async ({ request }) => {
         const limited = await checkMcpRateLimit(request)
         if (limited) return limited
-        const denied = await requirePlanCapability('api_mcp_access', request)
-        if (denied) return denied
-        return handleMcp(request)
+        return handleMcp(request, { planCheck })
       },
       GET: async ({ request }) => {
         const limited = await checkMcpRateLimit(request)
         if (limited) return limited
-        const denied = await requirePlanCapability('api_mcp_access', request)
-        if (denied) return denied
-        return handleMcp(request)
+        return handleMcp(request, { planCheck })
       },
       DELETE: async ({ request }) => {
         const limited = await checkMcpRateLimit(request)
         if (limited) return limited
-        return handleMcp(request)
+        return handleMcp(request, { planCheck })
       },
       OPTIONS: () => corsPreflight(),
     },
