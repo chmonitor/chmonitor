@@ -40,7 +40,7 @@ describe('getClickHouseHosts', () => {
   const originalEnv = { ...process.env }
 
   bunBeforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     _resetEnvCache() // Reset cached environment between tests
     mockCreateClient.mockReset()
     mockCreateClientWeb.mockReset()
@@ -48,7 +48,7 @@ describe('getClickHouseHosts', () => {
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   it('should return an empty array if CLICKHOUSE_HOST is not set', () => {
@@ -92,7 +92,7 @@ describe('getClient', () => {
   const originalEnv = { ...process.env }
 
   bunBeforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     _resetEnvCache() // Reset cached environment between tests
     clientPool.clear()
     mockCreateClient.mockReset()
@@ -101,7 +101,7 @@ describe('getClient', () => {
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   it('should create a ClickHouse client using the standard library', async () => {
@@ -186,3 +186,13 @@ describe('getClient', () => {
     expect(client).toBe(mockClient)
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}

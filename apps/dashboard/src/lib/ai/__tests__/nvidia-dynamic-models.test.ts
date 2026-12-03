@@ -53,7 +53,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  process.env = { ...savedEnv }
+  restoreEnv(savedEnv)
   __resetNvidiaDynamicCachesForTests()
 })
 
@@ -292,3 +292,13 @@ describe('loadNvidiaDynamicModelEntries', () => {
     ])
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}

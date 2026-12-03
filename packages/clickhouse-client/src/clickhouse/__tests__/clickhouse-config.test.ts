@@ -28,12 +28,12 @@ describe('getClickHouseHosts', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     _resetEnvCache()
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
     mock.restore()
   })
 
@@ -72,12 +72,12 @@ describe('getClickHouseConfigs', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     _resetEnvCache()
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   it('returns empty array when no hosts configured', () => {
@@ -294,12 +294,12 @@ describe('getAndValidateClientConfig', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     _resetEnvCache()
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   it('throws when no hosts configured', () => {
@@ -382,3 +382,13 @@ describe('redactHostCredentials', () => {
     )
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}

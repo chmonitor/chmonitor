@@ -24,11 +24,11 @@ describe('isCloudflareWorkers', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   it('returns false by default in Node/Bun', () => {
@@ -52,3 +52,13 @@ describe('isCloudflareWorkers', () => {
     expect(isCloudflareWorkers()).toBe(false)
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}

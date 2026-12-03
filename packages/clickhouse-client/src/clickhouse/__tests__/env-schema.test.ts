@@ -118,12 +118,12 @@ describe('validateClickHouseEnv', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     _resetEnvCache()
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
     mock.restore()
   })
 
@@ -171,3 +171,13 @@ describe('validateClickHouseEnv', () => {
     expect(result.CLICKHOUSE_HOST).toBe('http://host2')
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}

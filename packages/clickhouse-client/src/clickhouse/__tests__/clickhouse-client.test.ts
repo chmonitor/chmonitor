@@ -37,7 +37,7 @@ describe('getClient', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     process.env.CLICKHOUSE_HOST = 'http://localhost:8123'
     process.env.CLICKHOUSE_USER = 'default'
     process.env.CLICKHOUSE_PASSWORD = ''
@@ -50,7 +50,7 @@ describe('getClient', () => {
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
     mock.restore()
   })
 
@@ -286,7 +286,7 @@ describe('releaseClient', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     process.env.CLICKHOUSE_HOST = 'http://localhost:8123,host2'
     process.env.CLICKHOUSE_USER = 'default,u2'
     process.env.CLICKHOUSE_PASSWORD = ',p2'
@@ -299,7 +299,7 @@ describe('releaseClient', () => {
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
     mock.restore()
   })
 
@@ -363,3 +363,13 @@ describe('releaseClient', () => {
     expect(clientPool.has(key)).toBe(false)
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}

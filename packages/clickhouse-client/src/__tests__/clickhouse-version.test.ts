@@ -471,7 +471,7 @@ describe('checkTableHasData', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     process.env.CLICKHOUSE_HOST = 'http://localhost:8123'
     process.env.CLICKHOUSE_USER = 'default'
     process.env.CLICKHOUSE_PASSWORD = ''
@@ -486,7 +486,7 @@ describe('checkTableHasData', () => {
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   it('returns true when the query reports rows present', async () => {
@@ -515,7 +515,7 @@ describe('checkTableAvailability', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     process.env.CLICKHOUSE_HOST = 'http://localhost:8123'
     process.env.CLICKHOUSE_USER = 'default'
     process.env.CLICKHOUSE_PASSWORD = ''
@@ -528,7 +528,7 @@ describe('checkTableAvailability', () => {
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   it('reports checkFailed (not a confirmed "does not exist") when the existence probe errors', async () => {
@@ -632,7 +632,7 @@ describe('getClickHouseVersion — L2 (KV) cache wiring (issue #2183)', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     process.env.CLICKHOUSE_HOST = 'http://localhost:8123'
     process.env.CLICKHOUSE_USER = 'default'
     process.env.CLICKHOUSE_PASSWORD = ''
@@ -649,7 +649,7 @@ describe('getClickHouseVersion — L2 (KV) cache wiring (issue #2183)', () => {
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
     setVersionCacheL2Provider(null)
   })
 
@@ -729,7 +729,7 @@ describe('probe lifecycle (issues #2946, #2953)', () => {
   }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     process.env.CLICKHOUSE_HOST = 'http://localhost:8123'
     process.env.CLICKHOUSE_USER = 'default'
     process.env.CLICKHOUSE_PASSWORD = ''
@@ -747,7 +747,7 @@ describe('probe lifecycle (issues #2946, #2953)', () => {
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   // getClient() leases the pooled client (inUse++); without a matching
@@ -803,3 +803,13 @@ describe('probe lifecycle (issues #2946, #2953)', () => {
     expect(mockClientQuery).toHaveBeenCalledTimes(2)
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}
