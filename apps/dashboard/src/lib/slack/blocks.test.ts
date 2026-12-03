@@ -97,7 +97,7 @@ describe('buildStatusBlocks', () => {
 })
 
 describe('buildQueryResultBlocks', () => {
-  test('renders a table for rows', () => {
+  test('renders rows as Slack-native section fields', () => {
     const blocks = buildQueryResultBlocks(
       'SELECT name, total FROM t',
       [
@@ -109,7 +109,66 @@ describe('buildQueryResultBlocks', () => {
     assertWellFormed(blocks)
     const json = JSON.stringify(blocks)
     expect(json).toContain('name')
-    expect(json).toContain('2 row(s)')
+    expect(json).toContain('Showing 2 of 2 rows')
+    expect(blocks.filter((b) => b.type === 'section')).toHaveLength(2)
+  })
+
+  test('never emits pipe rows, code fences or table blocks', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({
+      a: i,
+      b: 'x',
+      c: null,
+    }))
+    for (const n of [1, 3, 30]) {
+      const blocks = buildQueryResultBlocks(
+        'SELECT a FROM t',
+        rows.slice(0, n),
+        {
+          rowCap: 20,
+        }
+      )
+      const json = JSON.stringify(blocks)
+      expect(json).not.toContain('```')
+      expect(json).not.toContain(' | ')
+      expect(blocks.some((b) => b.type === 'table')).toBe(false)
+      expect(blocks.length).toBeLessThanOrEqual(50)
+    }
+  })
+
+  test('caps rows at 10 and uses dividers only for 5 rows or fewer', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ a: i }))
+    const many = buildQueryResultBlocks('SELECT a', rows, { rowCap: 20 })
+    expect(many.filter((b) => b.type === 'section')).toHaveLength(10)
+    expect(many.some((b) => b.type === 'divider')).toBe(false)
+    expect(JSON.stringify(many)).toContain('Showing 10 of 30 rows')
+    const few = buildQueryResultBlocks('SELECT a', rows.slice(0, 3), {
+      rowCap: 20,
+    })
+    expect(few.filter((b) => b.type === 'divider')).toHaveLength(2)
+  })
+
+  test('shows 9 columns plus a "+N columns" field', () => {
+    const row: Record<string, unknown> = {}
+    for (let i = 0; i < 13; i++) row[`c${i}`] = i
+    const blocks = buildQueryResultBlocks('SELECT *', [row], { rowCap: 20 })
+    const fields = blocks.find((b) => b.type === 'section')?.fields ?? []
+    expect(fields).toHaveLength(10)
+    expect(fields[9].text).toContain('+4 columns')
+    expect(fields[0].text).toBe('*c0*\n0')
+  })
+
+  test('SQL stays inline code with backticks neutralised', () => {
+    const blocks = buildQueryResultBlocks('SELECT `x` FROM t', [{ a: 1 }], {
+      rowCap: 20,
+    })
+    expect(JSON.stringify(blocks)).toContain("`SELECT 'x' FROM t`")
+  })
+
+  test('escapes cell values', () => {
+    const blocks = buildQueryResultBlocks('SELECT 1', [{ a: '<!channel>' }], {
+      rowCap: 20,
+    })
+    expect(JSON.stringify(blocks)).not.toContain('<!channel>')
   })
 
   test('handles an empty result set', () => {
