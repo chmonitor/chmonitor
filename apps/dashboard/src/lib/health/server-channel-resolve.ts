@@ -71,6 +71,8 @@ export interface ResolvedServerChannels {
    * and is re-checked against the SSRF guard at send time.
    */
   webhookUrlTrusted: boolean
+  /** Whether `ntfy` comes from env/declared config, not a saved D1 row. */
+  ntfyTrusted: boolean
   /** healthchecks.io ping URL (D1 override or `HEALTH_ALERT_HEALTHCHECKS_URL`). */
   healthchecksUrl: string
   opsgenie: ServerOpsgenieConfig | null
@@ -200,6 +202,7 @@ export async function resolveServerChannels(
       ? webhookRow.target.url?.trim() || ''
       : process.env.HEALTH_ALERT_WEBHOOK_URL?.trim() || '',
     webhookUrlTrusted: webhookRow ? webhookRow.source !== 'd1' : true,
+    ntfyTrusted: ntfyRow ? ntfyRow.source !== 'd1' : true,
     healthchecksUrl: healthchecksRow
       ? healthchecksRow.target.url?.trim() || ''
       : getServerHealthchecksUrl(),

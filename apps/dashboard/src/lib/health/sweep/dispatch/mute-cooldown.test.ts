@@ -102,6 +102,7 @@ function makeCtx(overrides: Partial<SweepContext> = {}): SweepContext {
     channels: {
       webhookUrl: WEBHOOK_URL,
       webhookUrlTrusted: true,
+      ntfyTrusted: true,
       healthchecksUrl: '',
       opsgenie: null,
       email: null,

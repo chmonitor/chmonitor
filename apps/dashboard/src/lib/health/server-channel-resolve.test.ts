@@ -10,6 +10,9 @@
 
 import { installHealthPlatformMock } from './__tests__/platform-mock'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 interface FakeConfigRow {
   owner_id: string
@@ -43,6 +46,7 @@ const fakeDb = {
 installHealthPlatformMock(() => fakeDb)
 
 const { resolveServerChannels } = await import('./server-channel-resolve')
+const { _resetHealthConfigCache } = await import('./declarative/loader')
 
 const ENV_KEYS = [
   'HEALTH_ALERT_WEBHOOK_URL',
@@ -53,6 +57,9 @@ const ENV_KEYS = [
   'HEALTH_ALERT_TELEGRAM_CHAT_ID',
   'HEALTH_ALERT_WEBHOOK_ENABLED',
   'HEALTH_ALERT_WEBHOOK_MIN_SEVERITY',
+  'HEALTH_ALERT_NTFY_URL',
+  'SSR',
+  'CHM_HEALTH_CONFIG_DIRECTORY',
 ] as const
 const saved: Record<string, string | undefined> = {}
 
@@ -75,6 +82,7 @@ beforeEach(() => {
     delete process.env[k]
   }
   channelRows = []
+  _resetHealthConfigCache()
 })
 
 afterEach(() => {
@@ -82,6 +90,7 @@ afterEach(() => {
     if (saved[k] === undefined) delete process.env[k]
     else process.env[k] = saved[k]
   }
+  _resetHealthConfigCache()
 })
 
 describe('resolveServerChannels — env fallback (no D1 rows)', () => {
@@ -197,5 +206,81 @@ describe('resolveServerChannels — D1 row wins over env', () => {
     expect(
       (resolved.channelSettings as Record<string, unknown>).twilio
     ).toBeUndefined()
+  })
+})
+
+describe('resolveServerChannels — URL trust derivation (ntfyTrusted / webhookUrlTrusted)', () => {
+  let dir = ''
+  // Not named `declare`: bun 1.3.14 parses `declare(x)` + newline + `const y` as a
+  // TS ambient declaration and erases the const.
+  const writeChannelsFile = (yaml: string) => {
+    dir = mkdtempSync(join(tmpdir(), 'chm-resolve-trust-'))
+    writeFileSync(join(dir, 'channels.yaml'), yaml)
+    process.env.SSR = 'true'
+    process.env.CHM_HEALTH_CONFIG_DIRECTORY = dir
+    _resetHealthConfigCache()
+  }
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true })
+    dir = ''
+  })
+
+  const FILE_CHANNELS = `channels:
+  - channel: ntfy
+    target: { url: 'https://1.1.1.1/file-topic' }
+  - channel: webhook
+    target: { url: 'https://1.1.1.1/file-hook' }
+`
+
+  test('a D1 ntfy row is untrusted', async () => {
+    channelRows = [
+      row({
+        channel: 'ntfy',
+        target_json: JSON.stringify({ url: 'https://ntfy.example/d1' }),
+      }),
+    ]
+    const resolved = await resolveServerChannels('')
+    expect(resolved.ntfy?.url).toBe('https://ntfy.example/d1')
+    expect(resolved.ntfyTrusted).toBe(false)
+  })
+
+  test('a file-declared ntfy row with no D1 row is trusted', async () => {
+    writeChannelsFile(FILE_CHANNELS)
+    const resolved = await resolveServerChannels('')
+    expect(resolved.ntfy?.url).toBe('https://1.1.1.1/file-topic')
+    expect(resolved.ntfyTrusted).toBe(true)
+  })
+
+  test('no row at all (env reader) is trusted', async () => {
+    process.env.HEALTH_ALERT_NTFY_URL = 'https://ntfy.example/env'
+    const resolved = await resolveServerChannels('')
+    expect(resolved.ntfy?.url).toBe('https://ntfy.example/env')
+    expect(resolved.ntfyTrusted).toBe(true)
+  })
+
+  test('a D1 row merged over a file row is untrusted', async () => {
+    writeChannelsFile(FILE_CHANNELS)
+    channelRows = [
+      row({
+        channel: 'ntfy',
+        target_json: JSON.stringify({ url: 'https://ntfy.example/d1' }),
+      }),
+    ]
+    const resolved = await resolveServerChannels('')
+    expect(resolved.ntfy?.url).toBe('https://ntfy.example/d1')
+    expect(resolved.ntfyTrusted).toBe(false)
+  })
+
+  test('webhookUrlTrusted follows the same derivation', async () => {
+    expect((await resolveServerChannels('')).webhookUrlTrusted).toBe(true)
+    writeChannelsFile(FILE_CHANNELS)
+    expect((await resolveServerChannels('')).webhookUrlTrusted).toBe(true)
+    channelRows = [
+      row({
+        channel: 'webhook',
+        target_json: JSON.stringify({ url: 'https://hooks.example/d1' }),
+      }),
+    ]
+    expect((await resolveServerChannels('')).webhookUrlTrusted).toBe(false)
   })
 })

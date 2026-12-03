@@ -86,6 +86,7 @@ function makeCtx(overrides: Partial<SweepContext> = {}): SweepContext {
     channels: {
       webhookUrl: '',
       webhookUrlTrusted: false,
+      ntfyTrusted: true,
       healthchecksUrl: '',
       opsgenie: null,
       email: null,
@@ -188,6 +189,7 @@ describe('operator-configured webhook targets are not re-checked', () => {
           ...makeCtx().channels,
           webhookUrl: LOOPBACK,
           webhookUrlTrusted: true,
+          ntfyTrusted: true,
         },
       })
     )
@@ -201,6 +203,7 @@ describe('operator-configured webhook targets are not re-checked', () => {
           ...makeCtx().channels,
           webhookUrl: LOOPBACK,
           webhookUrlTrusted: false,
+          ntfyTrusted: true,
         },
       })
     )
