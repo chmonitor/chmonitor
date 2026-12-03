@@ -16,7 +16,6 @@ export type MemoryUsageData = {
 }
 
 export type TotalMemData = {
-  metric: string
   total: number
   readable_total: string
 }

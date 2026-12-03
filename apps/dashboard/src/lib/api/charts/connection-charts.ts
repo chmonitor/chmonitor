@@ -11,7 +11,7 @@ export const connectionCharts: Record<string, ChartQueryBuilder> = {
 
     SELECT
       ${applyInterval(interval, 'event_time')},
-      SUM(CurrentMetric_HTTPConnection) AS CurrentMetric_HTTPConnection,
+      avg(CurrentMetric_HTTPConnection) AS CurrentMetric_HTTPConnection,
       formatReadableQuantity(CurrentMetric_HTTPConnection) AS readable_CurrentMetric_HTTPConnection,
       ${httpConnectionsTotal} AS CurrentMetric_HTTPConnectionsTotal,
       formatReadableQuantity(CurrentMetric_HTTPConnectionsTotal) AS readable_CurrentMetric_HTTPConnectionsTotal
@@ -29,7 +29,7 @@ export const connectionCharts: Record<string, ChartQueryBuilder> = {
         { since: '1.0', sql: legacySql },
         {
           since: '24.3',
-          sql: httpSql('SUM(CurrentMetric_HTTPConnectionsTotal)'),
+          sql: httpSql('avg(CurrentMetric_HTTPConnectionsTotal)'),
         },
       ],
     }
@@ -44,7 +44,7 @@ export const connectionCharts: Record<string, ChartQueryBuilder> = {
       query: `
     SELECT
       ${applyInterval(interval, 'event_time')},
-      SUM(CurrentMetric_InterserverConnection) AS CurrentMetric_InterserverConnection,
+      avg(CurrentMetric_InterserverConnection) AS CurrentMetric_InterserverConnection,
       formatReadableQuantity(CurrentMetric_InterserverConnection) AS readable_CurrentMetric_InterserverConnection
     FROM system.metric_log
     ${timeFilter ? `WHERE ${timeFilter}` : ''}
@@ -63,9 +63,9 @@ export const connectionCharts: Record<string, ChartQueryBuilder> = {
       query: `
       SELECT
         ${applyInterval(interval, 'event_time')},
-        SUM(CurrentMetric_TCPConnection) AS TCPConnection,
-        SUM(CurrentMetric_HTTPConnection) AS HTTPConnection,
-        SUM(CurrentMetric_InterserverConnection) AS InterserverConnection
+        avg(CurrentMetric_TCPConnection) AS TCPConnection,
+        avg(CurrentMetric_HTTPConnection) AS HTTPConnection,
+        avg(CurrentMetric_InterserverConnection) AS InterserverConnection
       FROM system.metric_log
       ${timeFilter ? `WHERE ${timeFilter}` : ''}
       GROUP BY event_time

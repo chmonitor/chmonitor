@@ -21,7 +21,7 @@ export const ChartSummaryUsedByMerges = function ChartSummaryUsedByMerges({
 }: ChartProps) {
   const { data, error, isLoading, sql } = useChartData<{
     used: { memory_usage: number; readable_memory_usage: string }[]
-    totalMem: { metric: string; total: number; readable_total: string }[]
+    totalMem: { total: number; readable_total: string }[]
     rowsReadWritten: {
       rows_read: number
       rows_written: number
@@ -48,7 +48,6 @@ export const ChartSummaryUsedByMerges = function ChartSummaryUsedByMerges({
         readable_memory_usage: string
       }>(data, 'used'),
       totalMem: extractNestedData<{
-        metric: string
         total: number
         readable_total: string
       }>(data, 'totalMem'),
