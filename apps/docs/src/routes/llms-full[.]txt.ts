@@ -3,8 +3,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { getLLMText, source } from '@/lib/source'
 
 // /llms-full.txt — full content of all documentation pages concatenated for
-// AI ingestion.  Each page is wrapped with its title and URL so models can
-// distinguish page boundaries.
+// AI ingestion. Each page starts with its title, absolute source URL and
+// description so models can distinguish page boundaries.
 export const Route = createFileRoute('/llms-full.txt')({
   server: {
     handlers: {

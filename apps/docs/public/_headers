@@ -1,10 +1,10 @@
 # Cloudflare Workers static-asset response headers.
 # https://developers.cloudflare.com/workers/static-assets/headers/
 #
-# docs.chmonitor.dev is a static-assets-only Worker (no main script). Every page
-# is pre-rendered HTML in dist/ at build time; the edge ASSETS binding serves
-# them directly. These headers apply to that asset store — HTML and hashed build
-# output alike — so keep long-lived caching scoped to fingerprinted files only.
+# These apply to the ASSETS binding only: prerendered HTML and files under
+# public/ and dist/client. Worker-handled responses (/api, /og/docs, .md,
+# llms.txt, sitemap.xml) get their cache headers from src/start.ts.
+# Keep long-lived immutable caching scoped to fingerprinted files only.
 
 /*
   X-Content-Type-Options: nosniff
@@ -12,18 +12,32 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
-# Astro content-hashed CSS, JS, and fonts under /_astro. The hash is the cache
-# key — any change produces a new filename — so these are safe to cache forever.
-# Without this, Workers Assets defaults to max-age=0,must-revalidate and every
-# repeat visit pays a revalidation round-trip on CSS/fonts.
-#
+# Vite build output. File names carry a content hash (app-C-EHBtIP.css), so any
+# change produces a new URL and these are safe to cache forever.
 # HTML shells intentionally keep the default (revalidate on deploy).
-/_astro/*
+/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Pagefind fragment/index blobs are content-addressed (*.pf_fragment, etc.).
-/pagefind/fragment/*
-  Cache-Control: public, max-age=31536000, immutable
+# Self-hosted fonts keep a stable file name (no hash): cache for 30 days.
+/fonts/*
+  Cache-Control: public, max-age=2592000
 
-/pagefind/index/*
-  Cache-Control: public, max-age=31536000, immutable
+# Logos, favicons and the static OG image also keep stable names: cache for a
+# day and serve stale for a week while the edge revalidates.
+/brand/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/og/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-16.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-32.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
