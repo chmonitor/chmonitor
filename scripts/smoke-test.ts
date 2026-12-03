@@ -10,12 +10,21 @@
  */
 
 const args = process.argv.slice(2)
-const BASE_URL =
-  args.find((a) => a.startsWith('--base-url='))?.split('=')[1] ||
+const BASE_URL_FLAG =
+  args.find((a) => a.startsWith('--base-url='))?.split('=')[1] ??
   (args.indexOf('--base-url') !== -1
     ? args[args.indexOf('--base-url') + 1]
-    : undefined) ||
-  'https://clickhouse.duyet.net'
+    : undefined)
+// An explicit but empty --base-url (e.g. an unset $BASE in CI) must fail loud,
+// not silently fall back to a different host.
+if (
+  BASE_URL_FLAG === '' ||
+  (BASE_URL_FLAG === undefined && args.some((a) => a === '--base-url'))
+) {
+  console.error('error: --base-url was given but is empty')
+  process.exit(2)
+}
+const BASE_URL = BASE_URL_FLAG || 'https://clickhouse.duyet.net'
 const JSON_OUTPUT = args.includes('--json')
 const _VERBOSE = args.includes('--verbose')
 const API_KEY_SECRET =

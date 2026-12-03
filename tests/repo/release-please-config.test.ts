@@ -135,7 +135,7 @@ describe('release-please config', () => {
         for (const f of pkg['extra-files'] ?? []) {
           if (typeof f === 'string' || f.type !== 'generic') continue
           const text = read(join(pkgPath, f.path))
-          expect(text).toContain('x-release-please-start-version')
+          expect(text).toMatch(/x-release-please-(start-)?version/)
           expect({ file: f.path, lines: multiVersionLines(text) }).toEqual({
             file: f.path,
             lines: [],

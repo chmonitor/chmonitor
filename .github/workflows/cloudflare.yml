@@ -124,14 +124,16 @@ jobs:
               - 'packages/**'
               - 'scripts/**'
               - 'assets/**'
-              - 'bun.lock'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
               - 'package.json'
               - '.github/workflows/cloudflare.yml'
             mcp:
               - 'apps/mcp/**'
               - 'packages/**'
               - 'scripts/**'
-              - 'bun.lock'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
               - 'package.json'
               - '.github/workflows/cloudflare.yml'
             telemetry:
@@ -359,6 +361,7 @@ jobs:
           else
             BASE="https://dash.chmonitor.dev"
           fi
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
           echo "Verifying $BASE ..."
           # Give the worker a few seconds to propagate after deploy
           sleep 5
@@ -640,7 +643,8 @@ jobs:
               - 'docs/whats-new/**'
               - 'scripts/**'
               - 'assets/**'
-              - 'bun.lock'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
               - 'package.json'
               - '.github/workflows/cloudflare.yml'
 
