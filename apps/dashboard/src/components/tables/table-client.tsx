@@ -5,6 +5,7 @@ import type { QueryConfig } from '@/types/query-config'
 
 import { lazy, Suspense, useMemo } from 'react'
 import { CardToolbar } from '@/components/cards/card-toolbar'
+import { ChartStaleIndicator } from '@/components/charts/chart-stale-indicator'
 import { DataTable } from '@/components/data-table/data-table'
 import { SuggestionCard } from '@/components/feedback'
 import { FilterBar } from '@/components/filters/filter-bar'
@@ -223,6 +224,7 @@ export const TableClient = function TableClient({
     data,
     metadata,
     error: fetchError,
+    staleError,
     isPending,
     isValidating,
     refresh,
@@ -246,9 +248,13 @@ export const TableClient = function TableClient({
     return <TableSkeleton />
   }
 
-  const error =
-    fetchError ??
-    (!data || data.length === 0 ? unavailableTableError(metadata) : undefined)
+  // A failed refetch with rows already loaded keeps the table and surfaces the
+  // amber stale indicator (see `staleError`); the error card is only for a
+  // table that has nothing to show.
+  const hasRows = Boolean(data && data.length > 0)
+  const error = hasRows
+    ? undefined
+    : (fetchError ?? unavailableTableError(metadata))
 
   const sql = queryConfig.sql ? getSqlForDisplay(queryConfig.sql) : undefined
 
@@ -571,7 +577,20 @@ export const TableClient = function TableClient({
         metadata ? <TableResultFootnote metadata={metadata} /> : undefined
       }
       className={className}
-      topRightToolbarExtras={topRightToolbarExtras}
+      topRightToolbarExtras={
+        staleError ? (
+          <>
+            <ChartStaleIndicator
+              error={staleError}
+              onRetry={refresh}
+              alwaysVisible
+            />
+            {topRightToolbarExtras}
+          </>
+        ) : (
+          topRightToolbarExtras
+        )
+      }
       enableColumnFilters={enableColumnFilters}
       filterableColumns={filterableColumns}
       isRefreshing={isValidating}
