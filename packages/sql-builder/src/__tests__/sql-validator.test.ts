@@ -1152,6 +1152,33 @@ describe.skipIf(actuallyMocked)('validateSqlQuery', () => {
       expect(elapsed).toBeLessThan(100)
     })
 
+    test('quoted call-name unquoting is linear', () => {
+      const sql = `SELECT 1 ${'"a" '.repeat(10000)}`
+      const start = performance.now()
+      try {
+        validateSqlQuery(sql)
+      } catch {
+        /* rejection is fine */
+      }
+      expect(performance.now() - start).toBeLessThan(500)
+    })
+
+    test('blocks file() hidden behind dollar-quoted strings and nested comments', () => {
+      for (const sql of [
+        "SELECT $$'$$ AS a, * FROM file('/etc/hostname', LineAsString)",
+        "SELECT $t$'$t$ AS a, * FROM file('/etc/hostname', LineAsString)",
+        "SELECT 1 /* /* */ ' */ , * FROM file('/etc/hostname', LineAsString)",
+      ]) {
+        expect(() => validateSqlQuery(sql)).toThrow()
+      }
+    })
+
+    test('does not flag dangerous text inside dollar-quoted strings', () => {
+      expect(() =>
+        validateSqlQuery("SELECT $$ file( $$ AS a, 'x' AS b")
+      ).not.toThrow()
+    })
+
     test('validates a realistic query corpus quickly', () => {
       const corpus = [
         "SELECT replace(query, 'a', 'b') FROM system.query_log WHERE type = 'A' OR type = 'B'",

@@ -164,7 +164,10 @@ const SQL_INJECTION_PATTERNS = [
  * literal like `'a -- b'` or `'/* not a comment *\/'` is never mistaken for a
  * comment.
  *
- * With `blankLiterals`, the CONTENTS of single-quoted string literals are
+ * Dollar-quoted strings (`$$...$$`, `$tag$...$tag$`) are literals too, and block
+ * comments nest, as in ClickHouse.
+ *
+ * With `blankLiterals`, the CONTENTS of single-quoted (and dollar-quoted) string literals are
  * additionally replaced by spaces (newlines preserved) while their delimiting
  * quotes stay in place, so the result is still structurally valid SQL. This is
  * what the keyword/function blocklists scan: a literal is *data*, and
@@ -190,9 +193,24 @@ export function stripSqlComments(
   const n = sql.length
   // Active string/identifier quote char, or null when in normal SQL context.
   let quote: "'" | '"' | '`' | null = null
+  // Active dollar-quote delimiter (`$$` or `$tag$`), or null.
+  let dollarTag: string | null = null
 
   while (i < n) {
     const ch = sql[i]
+
+    if (dollarTag !== null) {
+      // Inside a $tag$...$tag$ string: no escapes, ends only at the same tag.
+      if (ch === '$' && sql.startsWith(dollarTag, i)) {
+        out += dollarTag
+        i += dollarTag.length
+        dollarTag = null
+        continue
+      }
+      out += blankLiterals ? mask(ch) : ch
+      i += 1
+      continue
+    }
 
     if (quote !== null) {
       // Inside a string literal or quoted identifier: copy verbatim (or blank
@@ -225,10 +243,21 @@ export function stripSqlComments(
 
     // Normal SQL context: detect comment openers before anything else.
     if (ch === '/' && sql[i + 1] === '*') {
-      // Block comment: skip until the matching */ (or end of input).
+      // Block comment: ClickHouse nests them, so track depth until the
+      // matching */ (or end of input).
+      let depth = 1
       i += 2
-      while (i < n && !(sql[i] === '*' && sql[i + 1] === '/')) i += 1
-      i += 2 // consume the closing */ (harmless if we hit EOF first)
+      while (i < n && depth > 0) {
+        if (sql[i] === '/' && sql[i + 1] === '*') {
+          depth += 1
+          i += 2
+        } else if (sql[i] === '*' && sql[i + 1] === '/') {
+          depth -= 1
+          i += 2
+        } else {
+          i += 1
+        }
+      }
       out += ' '
       continue
     }
@@ -238,6 +267,17 @@ export function stripSqlComments(
       while (i < n && sql[i] !== '\n') i += 1
       out += ' '
       continue
+    }
+
+    if (ch === '$' && !/[\w$]/.test(sql[i - 1] ?? '')) {
+      // Dollar-quoted string start: $$ or $tag$ (not mid-identifier).
+      const m = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sql.slice(i, i + 258))
+      if (m) {
+        dollarTag = m[0]
+        out += dollarTag
+        i += dollarTag.length
+        continue
+      }
     }
 
     if (ch === "'" || ch === '"' || ch === '`') {
@@ -271,7 +311,7 @@ function unquoteCallNames(sql: string): string {
     '0': '\0',
   }
   return sql.replace(
-    /(["`])((?:[^\\]|\\[\s\S])*?)\1(?=\s*\()/g,
+    /(["`])((?:\\[\s\S]|\1\1|(?!\1)[^\\])*?)\1(?=\s*\()/g,
     (_m, quote: string, body: string) =>
       body
         .replace(/\\x([0-9a-fA-F]{2})/g, (_x, h: string) =>
