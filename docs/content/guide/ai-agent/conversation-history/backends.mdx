@@ -5,10 +5,10 @@ description: Set up the store for agent conversation history: AgentState, Cloudf
 icon: Database
 ---
 
-Choose AgentState, Cloudflare D1, Postgres, or memory for agent conversation history. Each backend uses the same build-time flag, `CHM_FEATURE_CONVERSATION_DB`, and a runtime selector, `CONVERSATION_STORE_BACKEND`.
+Choose AgentState, Cloudflare D1, Postgres, or memory for agent conversation history. Each backend uses the same flag, `CHM_FEATURE_CONVERSATION_DB`, and a runtime selector, `CONVERSATION_STORE_BACKEND`.
 
-<Callout type="info" title="Build-time flag required">
-All server-side backends require `CHM_FEATURE_CONVERSATION_DB=true` set **before** `pnpm run build`. Its client `VITE_FEATURE_CONVERSATION_DB` is derived from it at build time and baked into the bundle, so it cannot be changed without a rebuild. `CONVERSATION_STORE_BACKEND` is a runtime variable and can be set or changed without rebuilding.
+<Callout type="info" title="Flag required">
+All server-side backends require `CHM_FEATURE_CONVERSATION_DB=true`. The server reads it at runtime. The client `VITE_FEATURE_CONVERSATION_DB` is derived from it at build time and baked into the bundle, so set it before `pnpm run build` too. `CONVERSATION_STORE_BACKEND` is a runtime variable and can be set or changed without rebuilding.
 </Callout>
 
 ## Platform recommendation

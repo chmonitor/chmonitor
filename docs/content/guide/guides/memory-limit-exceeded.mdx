@@ -21,7 +21,7 @@ Every distinct key gets a row in an in-memory hash table.
 </Accordion>
 <Accordion title="Large JOINs">
 
-The default hash-join algorithm loads the right-hand table fully into memory.
+The default join algorithm (`direct,parallel_hash,hash` on ClickHouse 26.5+) keeps the right-hand table in memory.
 
 </Accordion>
 <Accordion title="ORDER BY without LIMIT">
@@ -90,7 +90,7 @@ This trades speed for reliability — the query gets slower, not killed.
 </Tab>
 <Tab value="Change the JOIN algorithm">
 
-For a large right-hand table, switch off the default in-memory hash join:
+For a large right-hand table, switch to a join algorithm that does not hold it all in memory:
 
 ```sql
 SET join_algorithm = 'partial_merge'; -- or 'grace_hash' on newer versions
@@ -124,7 +124,7 @@ Not first. Raise it only if the server has spare RAM, and check that the combine
 Yes, but slower. Setting `max_bytes_before_external_group_by` and `max_bytes_before_external_sort` lets ClickHouse write intermediate state to disk instead of exceeding the limit. See [External GROUP BY](/guide/guides/external-group-by).
 
 ### Which JOIN setting reduces memory?
-The default hash join keeps the right-hand table in memory. Set `join_algorithm` to `partial_merge` or `grace_hash` for a large right-hand table.
+The default join algorithm keeps the right-hand table in memory. Set `join_algorithm` to `partial_merge` or `grace_hash` for a large right-hand table.
 
 ## Related
 
