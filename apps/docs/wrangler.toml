@@ -29,7 +29,10 @@ enabled = true
 [assets]
 html_handling = "drop-trailing-slash"
 # Worker first only for API/OG and /robots.txt (src/start.ts answers
-# Disallow: / on preview hosts). Static files (`!/assets/*`, brand, favicons)
+# Disallow: / on preview hosts). Prerendered pages stay static on purpose, so
+# `Accept: text/markdown` is only negotiated for requests that reach the
+# Worker (such as unknown pages); pages advertise the .md twin with
+# <link rel="alternate">. Static files (`!/assets/*`, brand, favicons)
 # go to the assets binding — `run_worker_first = true` sent /assets/*.css
 # through the `$` docs route (HTML 404, unstyled site). Wrangler requires
 # at least one non-negative rule in this list.

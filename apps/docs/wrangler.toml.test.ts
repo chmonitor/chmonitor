@@ -21,6 +21,11 @@ describe('docs wrangler assets', () => {
     expect(rules).toMatch(/^\s*"\/robots\.txt",?\s*$/m)
     expect(rules).not.toContain('!/robots.txt')
   })
+
+  test('keeps prerendered pages on Workers Assets (no catch-all Worker rule)', () => {
+    const rules = /run_worker_first\s*=\s*\[([\s\S]*?)\]/.exec(toml)?.[1] ?? ''
+    expect(rules).not.toMatch(/"\/\*"/)
+  })
 })
 
 const publicFile = (name: string) =>
@@ -58,6 +63,14 @@ describe('docs robots.txt', () => {
     expect(robots).toMatch(/User-agent: \*\nAllow: \/\nDisallow: \/api\/\n/)
     expect(robots).not.toMatch(/Disallow: \/og/)
     expect(robots).toContain('Sitemap: https://docs.chmonitor.dev/sitemap.xml')
+  })
+
+  test('every named AI crawler group also blocks /api/', () => {
+    const group = robots
+      .split(/\n\n/)
+      .find((block) => block.includes('User-agent: GPTBot'))
+    expect(group).toContain('Allow: /\n')
+    expect(group).toContain('Disallow: /api/')
   })
 
   test('names the AI search and training crawlers explicitly', () => {

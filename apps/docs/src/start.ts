@@ -8,27 +8,29 @@ import {
 import robotsTxt from '../public/robots.txt?raw'
 import { docsCanonicalRedirect, isPreviewHost } from './lib/canonical-path'
 import { negotiatesOnAccept } from './lib/crawler-index'
+import { markdownRedirectTarget } from './lib/markdown-negotiation'
 import { robotsResponse } from './lib/robots-response'
-import { slugsToMarkdownPath } from './lib/source'
-import { isMarkdownPreferred } from 'fumadocs-core/negotiation'
+import { source } from './lib/source'
 
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === 'serverFn',
 })
 
-// LLM negotiation middleware: if a request to a doc page includes
-// `Accept: text/markdown`, redirect to the raw .md endpoint.
+// LLM negotiation middleware: if a request for an existing doc page includes
+// `Accept: text/markdown`, redirect to the raw .md endpoint. Unknown pages fall
+// through to the normal response. Only requests that reach the Worker are
+// negotiated: prerendered pages are served by Workers Assets first and keep
+// static HTML (discovery is the rel="alternate" markdown link).
 const llmMiddleware = createMiddleware().server(({ next, request }) => {
-  const url = new URL(request.url)
-  const path = url.pathname
-
-  // Skip API, OG, and asset routes.
-  if (!negotiatesOnAccept(path)) return next()
-
-  if (isMarkdownPreferred(request)) {
-    const slugs = path.split('/').filter(Boolean)
-    const { url: mdUrl } = slugsToMarkdownPath(slugs)
-    throw redirect(new URL(mdUrl, request.url))
+  const target = markdownRedirectTarget(
+    request,
+    (slugs) => source.getPage(slugs) !== undefined
+  )
+  if (target) {
+    throw redirect({
+      href: new URL(target, request.url).href,
+      statusCode: 302,
+    })
   }
 
   return next()
@@ -85,8 +87,9 @@ const cacheHeadersMiddleware = createMiddleware().server(
       response.headers.set('Cache-Control', PUBLIC_CACHE_CONTROL)
     }
 
-    // Pages answer differently to `Accept: text/markdown` (llmMiddleware), so
-    // shared caches must key on Accept.
+    // Pages that reach the Worker answer differently to
+    // `Accept: text/markdown` (llmMiddleware), so shared caches must key on
+    // Accept. Prerendered pages come from Workers Assets and never get here.
     if (response && negotiatesOnAccept(url.pathname)) {
       response.headers.append('Vary', 'Accept')
     }

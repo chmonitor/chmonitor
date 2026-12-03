@@ -4,7 +4,7 @@
 # Preview hosts get Disallow: / from src/start.ts, not from this file.
 #
 # A crawler that matches a named group ignores the "*" group, so each AI crawler
-# below carries its own Allow. Training and answer-engine crawlers are welcome.
+# below carries its own Allow and its own Disallow: /api/. Training and answer-engine crawlers are welcome.
 User-agent: *
 Allow: /
 Disallow: /api/
@@ -20,5 +20,6 @@ User-agent: Perplexity-User
 User-agent: Google-Extended
 User-agent: Applebot-Extended
 Allow: /
+Disallow: /api/
 
 Sitemap: https://docs.chmonitor.dev/sitemap.xml
