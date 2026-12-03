@@ -4,7 +4,15 @@ import {
   type SubjectPlanDeps,
 } from './plan-capability'
 import { getPlan, type PlanId } from './plans'
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from 'bun:test'
 
 /**
  * Pure unit tests for planAllowsCapability.
@@ -71,6 +79,10 @@ describe('planAllowsCapability — api_mcp_access (gate applied at routes/api/mc
   })
 })
 
+// Mirrors SUBJECT_DENY_CACHE_TTL_MS / SUBJECT_CACHE_TTL_MS in plan-capability.ts.
+const DENY_TTL_MS = 10_000
+const ALLOW_TTL_MS = 60_000
+
 describe('requirePlanCapabilityForSubject', () => {
   const saved = process.env.CHM_CLOUD_MODE
   beforeEach(() => {
@@ -129,20 +141,116 @@ describe('requirePlanCapabilityForSubject', () => {
     expect(d.getOwnerPlan.mock.calls.length).toBe(calls)
   })
 
-  it('does not cache a denial: an upgrade is allowed on the next call', async () => {
-    const plans: Record<string, PlanId> = {}
-    const d = deps(plans)
-    const first = await requirePlanCapabilityForSubject(
-      'api_mcp_access',
-      'user_upgrade',
-      d
-    )
-    expect(first?.status).toBe(402)
-    // The plan store now returns a paid plan. No clock advance.
-    plans.user_upgrade = 'max'
-    expect(
-      await requirePlanCapabilityForSubject('api_mcp_access', 'user_upgrade', d)
-    ).toBeNull()
+  it('caches a denial only for the short TTL: an upgrade takes effect once it ends', async () => {
+    const clock = spyOn(Date, 'now')
+    const start = 1_000_000
+    clock.mockReturnValue(start)
+    try {
+      const plans: Record<string, PlanId> = {}
+      const d = deps(plans)
+      const first = await requirePlanCapabilityForSubject(
+        'api_mcp_access',
+        'user_upgrade',
+        d
+      )
+      expect(first?.status).toBe(402)
+      // The plan store now returns a paid plan. Still inside the denial TTL.
+      plans.user_upgrade = 'max'
+      clock.mockReturnValue(start + DENY_TTL_MS - 1)
+      expect(
+        (
+          await requirePlanCapabilityForSubject(
+            'api_mcp_access',
+            'user_upgrade',
+            d
+          )
+        )?.status
+      ).toBe(402)
+      // Past the denial TTL: the new plan is read and allowed.
+      clock.mockReturnValue(start + DENY_TTL_MS)
+      expect(
+        await requirePlanCapabilityForSubject(
+          'api_mcp_access',
+          'user_upgrade',
+          d
+        )
+      ).toBeNull()
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  describe('denial TTL (fake clock)', () => {
+    let clock: ReturnType<typeof spyOn<typeof Date, 'now'>>
+    let start: number
+    beforeEach(() => {
+      start = Date.now()
+      clock = spyOn(Date, 'now')
+      clock.mockReturnValue(start)
+    })
+    afterEach(() => {
+      clock.mockRestore()
+    })
+
+    it('two denied checks within the TTL make one plan lookup', async () => {
+      const d = deps({})
+      const first = await requirePlanCapabilityForSubject(
+        'api_mcp_access',
+        'user_deny_burst',
+        d
+      )
+      clock.mockReturnValue(start + DENY_TTL_MS - 1)
+      const second = await requirePlanCapabilityForSubject(
+        'api_mcp_access',
+        'user_deny_burst',
+        d
+      )
+      expect(first?.status).toBe(402)
+      expect(second?.status).toBe(402)
+      expect(d.getOwnerPlan.mock.calls.length).toBe(1)
+    })
+
+    it('a denied check after the TTL makes a new lookup', async () => {
+      const d = deps({})
+      await requirePlanCapabilityForSubject(
+        'api_mcp_access',
+        'user_deny_ttl',
+        d
+      )
+      clock.mockReturnValue(start + DENY_TTL_MS)
+      await requirePlanCapabilityForSubject(
+        'api_mcp_access',
+        'user_deny_ttl',
+        d
+      )
+      expect(d.getOwnerPlan.mock.calls.length).toBe(2)
+    })
+
+    it('an allowed decision keeps the longer TTL: still cached past the denial TTL', async () => {
+      const d = deps({ user_allow: 'max' })
+      await requirePlanCapabilityForSubject('api_mcp_access', 'user_allow', d)
+      clock.mockReturnValue(start + DENY_TTL_MS + 1)
+      expect(
+        await requirePlanCapabilityForSubject('api_mcp_access', 'user_allow', d)
+      ).toBeNull()
+      expect(d.getOwnerPlan.mock.calls.length).toBe(1)
+    })
+
+    it('an allowed decision is re-read after the allowed TTL', async () => {
+      const d = deps({ user_allow_ttl: 'max' })
+      await requirePlanCapabilityForSubject(
+        'api_mcp_access',
+        'user_allow_ttl',
+        d
+      )
+      clock.mockReturnValue(start + ALLOW_TTL_MS)
+      await requirePlanCapabilityForSubject(
+        'api_mcp_access',
+        'user_allow_ttl',
+        d
+      )
+      expect(d.getOwnerPlan.mock.calls.length).toBe(2)
+    })
   })
 
   it('fails closed with 402 when the subject is missing', async () => {

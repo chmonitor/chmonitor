@@ -108,6 +108,9 @@ const defaultSubjectPlanDeps: SubjectPlanDeps = {
 }
 
 const SUBJECT_CACHE_TTL_MS = 60_000
+// Denials expire much sooner, so a user who just upgraded is not stuck on 402
+// for a minute. Bursts of denied requests still cost one lookup per window.
+const SUBJECT_DENY_CACHE_TTL_MS = 10_000
 const SUBJECT_CACHE_MAX = 500
 
 interface SubjectDecision {
@@ -134,7 +137,9 @@ function cacheSubjectDecision(key: string, decision: SubjectDecision): void {
   }
   subjectDecisionCache.set(key, {
     ...decision,
-    expires: Date.now() + SUBJECT_CACHE_TTL_MS,
+    expires:
+      Date.now() +
+      (decision.allowed ? SUBJECT_CACHE_TTL_MS : SUBJECT_DENY_CACHE_TTL_MS),
   })
 }
 
@@ -167,11 +172,10 @@ async function resolveSubjectDecision(
     const granting = orgPlans.find((p) => planAllowsCapability(p, cap))
     if (granting) decision = { allowed: true, planId: granting.id }
   }
-  // Cache allowed decisions only. A denial is re-checked on the next call, so
-  // a user who just upgraded is not stuck on 402 until the TTL ends. Lookup
-  // errors throw before this line, so they are never cached either (the
-  // caller fails closed with 503).
-  if (decision.allowed) cacheSubjectDecision(key, decision)
+  // Cache both outcomes, with different TTLs (allowed 60s, denied 10s). Lookup
+  // errors throw before this line, so they are never cached (the caller fails
+  // closed with 503).
+  cacheSubjectDecision(key, decision)
   return decision
 }
 
@@ -194,7 +198,8 @@ function planLookupFailedError(): Response {
  *
  * Cloud: fails closed. A missing subject or a plan without `cap` returns 402;
  * a failed plan lookup returns 503 `plan_lookup_failed`. Decisions are cached
- * per subject in-isolate for ~60s, but only when allowed; denials are not cached. Self-hosted: always allowed.
+ * per subject in-isolate: allowed for ~60s, denied for ~10s (so an upgrade
+ * takes effect quickly). Self-hosted: always allowed.
  *
  * `deps` is injectable for tests.
  */
