@@ -16,7 +16,6 @@ import {
   digestDeltaLine,
   groupDigest,
   incidentLine,
-  MAX_DIGEST_LINES,
   sharesOneHost,
   spanText,
   summarizeDigest,
@@ -290,12 +289,20 @@ function slackDigestFooter(payloads: readonly AlertPayload[]): string {
 }
 
 /**
+ * Most digest bullets the webhook body shows. An incoming webhook cannot post
+ * a thread reply, so the body stays short: a summary, a few bullets, "+N more"
+ * and a link to the dashboard for the rest.
+ */
+export const SLACK_WEBHOOK_DIGEST_BULLETS = 5
+
+/**
  * Build ONE Slack Incoming-Webhook body for a group of findings bound for the
- * same channel (feat #2663), as compact text: a bold summary line, one
- * mrkdwn line per (rule, severity) group (capped, with a final "…and N
- * more"), and a small gray footer with links and metadata. Lines are split
- * across `section` blocks so each stays inside Slack's text limit. The
- * top-level `text` is the notification fallback. Pure — no transport.
+ * same channel (feat #2663). It stays short and Slack-native: one `section`
+ * with a bold summary line and up to {@link SLACK_WEBHOOK_DIGEST_BULLETS}
+ * bullets (one per rule and severity), a final "+N more" bullet when groups
+ * were left out, and a small gray `context` footer with the dashboard link,
+ * runbooks and metadata. The top-level `text` is the notification fallback.
+ * Pure — no transport.
  */
 export function buildSlackDigestBody(
   payloads: readonly AlertPayload[]
@@ -305,29 +312,28 @@ export function buildSlackDigestBody(
   const summary = `Health digest: ${escapeSlackMrkdwn(digest.summaryLine)} (${digest.total} alerts)`
 
   const groups = groupDigest(payloads)
-  const shown = groups.slice(0, MAX_DIGEST_LINES)
+  const shown = groups.slice(0, SLACK_WEBHOOK_DIGEST_BULLETS)
   const withHost = !sharesOneHost(payloads)
   const lines = [
     `${style.emoji} *${escapeSlackMrkdwn(clip(digest.summaryLine, 200))}*`,
-    ...shown.map((g) => slackDigestLine(slackDigestRow(g, { withHost }))),
+    ...shown.map(
+      (g) => `• ${slackDigestLine(slackDigestRow(g, { withHost }))}`
+    ),
   ]
   const hidden = groups
-    .slice(MAX_DIGEST_LINES)
+    .slice(SLACK_WEBHOOK_DIGEST_BULLETS)
     .reduce((n, g) => n + g.payloads.length, 0)
-  if (hidden > 0) lines.push(`_…and ${hidden} more_`)
+  if (hidden > 0) lines.push(`• _+${hidden} more_`)
 
-  const blocks: SlackBlock[] = []
-  let chunk = ''
-  for (const line of lines) {
-    if (chunk && chunk.length + 1 + line.length > SLACK_SECTION_TEXT_MAX) {
-      blocks.push({ type: 'section', text: { type: 'mrkdwn', text: chunk } })
-      chunk = ''
-    }
-    chunk = chunk ? `${chunk}\n${line}` : line
-  }
-  if (chunk) {
-    blocks.push({ type: 'section', text: { type: 'mrkdwn', text: chunk } })
-  }
+  const blocks: SlackBlock[] = [
+    {
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: clip(lines.join('\n'), SLACK_SECTION_TEXT_MAX),
+      },
+    },
+  ]
 
   const footer = slackDigestFooter(payloads)
   if (footer) {
@@ -500,6 +506,142 @@ export function buildSlackBotDetails(
   })
   return {
     text: `Details: ${payload.title} on ${payload.hostLabel}`,
+    blocks,
+  }
+}
+
+/** Most rule groups one thread reply shows: 3 blocks each, under Slack's 50. */
+export const SLACK_BOT_DETAIL_GROUPS = 12
+/** Most affected objects listed per rule group before "+N more". */
+export const SLACK_BOT_DETAIL_OBJECTS = 8
+
+/** `value (warn 1, crit 3)`, or just the value when no threshold is set. */
+function valueVsThreshold(payload: AlertPayload): string {
+  const thresholds = thresholdParts(payload)
+  return thresholds.length
+    ? `${valueText(payload)} (${thresholds.join(', ')})`
+    : valueText(payload)
+}
+
+/** Runbook links of one group's findings, distinct by URL. */
+function groupRunbooks(group: DigestGroup): string[] {
+  const links = new Map<string, string>()
+  for (const p of group.payloads) {
+    for (const url of p.runbookUrls ?? []) {
+      if (!links.has(url)) links.set(url, 'Runbook')
+    }
+    for (const a of p.actions ?? []) {
+      if (a.kind === 'runbook' && a.url && !links.has(a.url)) {
+        links.set(a.url, a.label)
+      }
+    }
+  }
+  return [...links].map(
+    ([url, label]) => `<${slackLinkUrl(url)}|${escapeSlackMrkdwn(label)}>`
+  )
+}
+
+/**
+ * The thread reply for a sweep that changed several findings: the detail the
+ * short standing message leaves out. Per rule and severity it posts a
+ * `section` with a bold title and fields (host, value against threshold,
+ * since), a `section` with the affected objects as bullets, and a `context`
+ * line with the metric id and runbooks. No tables or aligned columns. Ends
+ * with the same footer as the webhook digest.
+ */
+export function buildSlackBotDigestDetails(
+  payloads: readonly AlertPayload[]
+): SlackBotMessage {
+  const digest = summarizeDigest(payloads)
+  const style = SEVERITY_STYLE[digest.topSeverity]
+  const field = (label: string, value: string) => ({
+    type: 'mrkdwn' as const,
+    text: clip(`*${label}:*\n${escapeSlackMrkdwn(value)}`, 2000),
+  })
+
+  const groups = groupDigest(payloads)
+  const blocks: unknown[] = [
+    {
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: `${style.emoji} *${escapeSlackMrkdwn(clip(digest.summaryLine, 200))}*`,
+      },
+    },
+  ]
+  for (const group of groups.slice(0, SLACK_BOT_DETAIL_GROUPS)) {
+    const [first] = group.payloads
+    const count = group.payloads.length
+    const emoji = SEVERITY_STYLE[group.severity].emoji
+    const title = count > 1 ? `${group.title} (${count})` : group.title
+    const thresholds = thresholdParts(first)
+    const fields = [
+      field('Host', namesText(group.payloads.map((p) => p.hostLabel))),
+      count === 1
+        ? field('Value', valueVsThreshold(first))
+        : field(
+            'Threshold',
+            thresholds.length ? thresholds.join(', ') : 'none'
+          ),
+      field('Since', sinceText(group)),
+    ]
+    blocks.push({
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: `${emoji} *${escapeSlackMrkdwn(clip(title, 200))}*  _${heading(group.severity).toLowerCase()}_`,
+      },
+      fields,
+    })
+
+    const objects = group.payloads
+      .slice(0, SLACK_BOT_DETAIL_OBJECTS)
+      .map((p) => {
+        const value =
+          count > 1 ? ` · ${valueVsThreshold(p).split(' (')[0]}` : ''
+        return `• ${escapeSlackMrkdwn(clip(p.label, 200))}${escapeSlackMrkdwn(value)}`
+      })
+    if (count > SLACK_BOT_DETAIL_OBJECTS) {
+      objects.push(`• _+${count - SLACK_BOT_DETAIL_OBJECTS} more_`)
+    }
+    blocks.push({
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: clip(objects.join('\n'), SLACK_SECTION_TEXT_MAX),
+      },
+    })
+
+    const context = [
+      `\`${group.metric.replace(/[^\w.:-]/g, '_')}\``,
+      ...groupRunbooks(group),
+    ].join(' · ')
+    blocks.push({
+      type: 'context',
+      elements: [{ type: 'mrkdwn', text: context }],
+    })
+  }
+  const hiddenGroups = groups.length - SLACK_BOT_DETAIL_GROUPS
+  if (hiddenGroups > 0) {
+    blocks.push({
+      type: 'context',
+      elements: [
+        {
+          type: 'mrkdwn',
+          text: `_+${hiddenGroups} more rules, see the dashboard_`,
+        },
+      ],
+    })
+  }
+  const footer = slackDigestFooter(payloads)
+  if (footer) {
+    blocks.push({
+      type: 'context',
+      elements: [{ type: 'mrkdwn', text: footer }],
+    })
+  }
+  return {
+    text: `Details: ${escapeSlackMrkdwn(digest.summaryLine)}`,
     blocks,
   }
 }

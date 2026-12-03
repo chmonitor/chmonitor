@@ -104,18 +104,18 @@ describe('buildSlackDigestBody', () => {
     expect(body.blocks?.some((b) => b.type === 'header')).toBe(false)
     expect(lines(body)).toEqual([
       '🔴 *1 critical, 1 warning on 1 host (prod-ch)*',
-      '🔴 *CRITICAL*  A · a · new',
-      '🟠 *WARNING*  B · b · new',
+      '• 🔴 *CRITICAL*  A · a · new',
+      '• 🟠 *WARNING*  B · b · new',
     ])
   })
 
-  test('renders a final "…and N more" line past the cap', () => {
+  test('a webhook cannot thread, so it shows 5 bullets and "+N more"', () => {
     const many = Array.from({ length: MAX_DIGEST_LINES + 3 }, (_, i) =>
       payload({ hostId: i, metric: `rule-${i}` })
     )
     const out = lines(buildSlackDigestBody(many))
-    expect(out).toHaveLength(MAX_DIGEST_LINES + 2) // summary + rows + overflow
-    expect(out.at(-1)).toBe('_…and 3 more_')
+    expect(out).toHaveLength(1 + 5 + 1) // summary + bullets + overflow
+    expect(out.at(-1)).toBe(`• _+${MAX_DIGEST_LINES + 3 - 5} more_`)
   })
 
   test('footer is one small context line with links, identity and time', () => {
