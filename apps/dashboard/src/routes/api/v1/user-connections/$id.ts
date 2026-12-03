@@ -28,9 +28,45 @@ const ROUTE_DELETE = {
   method: 'DELETE',
 }
 
-// Same form the store keeps: trimmed, without trailing slashes.
+// Trimmed, without trailing slashes. Used for the plain string compare.
 function normalizeStoredHost(host: string | undefined): string {
   return (host ?? '').trim().replace(/\/+$/, '')
+}
+
+const DEFAULT_PORTS: Record<string, string> = { 'http:': '80', 'https:': '443' }
+
+function parseHost(host: string): URL | null {
+  try {
+    return new URL(host)
+  } catch {
+    return null
+  }
+}
+
+// True when both values point at the same endpoint. Case in the scheme or
+// host, an explicit default port and a trailing slash do not matter. Anything
+// else (user info, query, hash, another port or path) is a difference, and a
+// value that does not parse falls back to the plain string compare.
+function isSameHost(a: string | undefined, b: string | undefined): boolean {
+  const left = normalizeStoredHost(a)
+  const right = normalizeStoredHost(b)
+  if (left === right) return true
+  const urlA = parseHost(left)
+  const urlB = parseHost(right)
+  if (!urlA || !urlB) return false
+  if (urlA.username || urlA.password || urlB.username || urlB.password) {
+    return false
+  }
+  const port = (url: URL) => url.port || DEFAULT_PORTS[url.protocol] || ''
+  const path = (url: URL) => url.pathname.replace(/\/+$/, '')
+  return (
+    urlA.protocol === urlB.protocol &&
+    urlA.hostname === urlB.hostname &&
+    port(urlA) === port(urlB) &&
+    path(urlA) === path(urlB) &&
+    urlA.search === urlB.search &&
+    urlA.hash === urlB.hash
+  )
 }
 
 async function handlePatch(
@@ -80,7 +116,9 @@ async function handlePatch(
     const store = await resolveConnectionStore()
     const existing = await store.get(userId, connectionId)
     const isPostgres = existing?.engine === 'postgres'
-    const bodyHost = body.host?.trim()
+    // Empty after trim means "not provided", so it never blanks a stored value.
+    const bodyHost = body.host?.trim() || undefined
+    const bodyName = body.name?.trim() || undefined
     const hasPassword =
       typeof body.password === 'string' && body.password.length > 0
 
@@ -117,10 +155,9 @@ async function handlePatch(
       // A stored password belongs to the stored host. Moving the connection
       // to another host needs the password to be entered again.
       const stored = await store.getCredentials(userId, connectionId)
-      const next = normalizeStoredHost(bodyHost)
       const hostChanged =
-        next !== normalizeStoredHost(existing?.hostUrl) ||
-        next !== normalizeStoredHost(stored?.host)
+        !isSameHost(bodyHost, existing?.hostUrl) ||
+        !isSameHost(bodyHost, stored?.host)
       if (hostChanged && !hasPassword) {
         return createApiErrorResponse(
           {
@@ -132,7 +169,7 @@ async function handlePatch(
         )
       }
     }
-    const chUser = body.user?.trim()
+    const chUser = body.user?.trim() || undefined
 
     // The store merges onto the stored envelope, so a Postgres password edit
     // keeps kind/port/database/sslmode and the bare host.
@@ -145,7 +182,7 @@ async function handlePatch(
     }
 
     const updated = await store.update(userId, connectionId, {
-      name: body.name?.trim(),
+      name: bodyName,
       hostUrl: isPostgres ? undefined : bodyHost,
       chUser,
       credentials,

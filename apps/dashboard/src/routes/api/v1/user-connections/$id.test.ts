@@ -312,3 +312,77 @@ describe('PATCH /api/v1/user-connections/$id — ClickHouse connections', () => 
     })
   })
 })
+
+describe('PATCH /api/v1/user-connections/$id — connection edit host compare', () => {
+  beforeEach(() => {
+    storeGet = mock(async () => ({
+      engine: 'clickhouse',
+      hostUrl: 'https://ch.example.com',
+      chUser: 'u',
+    }))
+    storeGetCredentials = mock(async () => ({
+      host: 'https://ch.example.com',
+      user: 'u',
+      password: 'old',
+    }))
+  })
+
+  test.each([
+    'HTTPS://CH.Example.com',
+    'https://ch.example.com:443',
+    'https://ch.example.com:443/',
+    ' https://CH.EXAMPLE.COM/ ',
+  ])('equivalent form %p needs no password', async (host) => {
+    const res = await patch({ host, name: 'x' })
+
+    expect(res.status).toBe(200)
+    const input = storeUpdate.mock.calls[0]?.[2] as { credentials?: unknown }
+    expect(input.credentials).toBeUndefined()
+  })
+
+  test.each([
+    'https://other.example.com',
+    'https://ch.example.com:8443',
+    'http://ch.example.com',
+    'https://user:pw@ch.example.com',
+    'https://user@ch.example.com',
+    'https://ch.example.com/path',
+    'https://ch.example.com/?a=1',
+  ])('different host %p still needs the password', async (host) => {
+    const res = await patch({ host })
+
+    expect(res.status).toBe(400)
+    expect(JSON.stringify(await res.json())).toContain(
+      'Re-enter the password when changing the host'
+    )
+    expect(storeUpdate).not.toHaveBeenCalled()
+  })
+
+  test('a whitespace-only host leaves the stored host unchanged', async () => {
+    const res = await patch({ host: '   ', name: 'x' })
+
+    expect(res.status).toBe(200)
+    const input = storeUpdate.mock.calls[0]?.[2] as {
+      hostUrl?: string
+      credentials?: unknown
+    }
+    expect(input.hostUrl).toBeUndefined()
+    expect(input.credentials).toBeUndefined()
+  })
+
+  test('a whitespace-only user leaves the stored user unchanged', async () => {
+    const res = await patch({ user: '  ', name: 'x' })
+
+    expect(res.status).toBe(200)
+    const input = storeUpdate.mock.calls[0]?.[2] as { chUser?: string }
+    expect(input.chUser).toBeUndefined()
+  })
+
+  test('a whitespace-only name leaves the stored name unchanged', async () => {
+    const res = await patch({ name: '  ' })
+
+    expect(res.status).toBe(200)
+    const input = storeUpdate.mock.calls[0]?.[2] as { name?: string }
+    expect(input.name).toBeUndefined()
+  })
+})
