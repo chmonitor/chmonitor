@@ -168,41 +168,66 @@ export function buildStatusBlocks(
   ]
 }
 
+/** Most rows shown in one message; keeps the block count well under Slack's 50. */
+const MAX_VISIBLE_ROWS = 10
+/** Slack allows 10 fields per section; one is reserved for "+N columns". */
+const MAX_FIELDS = 10
+/** Dividers between rows only read well for short result sets. */
+const MAX_ROWS_WITH_DIVIDERS = 5
+const MAX_SQL_PREVIEW = 150
+
 /**
- * Render a capped result set as a fenced code block (a real Block Kit table
- * type does not exist; a monospace preview is the idiomatic representation).
- * The caller enforces the row/time caps at query time; `rowCap` here only
- * controls how many are shown and whether a "+N more" note is appended.
+ * Render a capped result set with Slack-native blocks: one section per row,
+ * each column a `*name*\nvalue` field. No pipe rows, code fences or table
+ * blocks. The caller enforces the row/time caps at query time; `rowCap` here
+ * only limits how many rows are shown (never more than 10).
  */
 export function buildQueryResultBlocks(
   sql: string,
   rows: Array<Record<string, unknown>>,
-  opts: { rowCap: number; durationMs?: number; truncated?: boolean } = {
+  opts: {
+    rowCap: number
+    durationMs?: number
+    truncated?: boolean
+  } = {
     rowCap: 20,
   }
 ): SlackBlock[] {
-  const shown = rows.slice(0, opts.rowCap)
-  const sqlPreview = sql.length > 150 ? `${sql.slice(0, 150)}…` : sql
+  const shown = rows.slice(0, Math.min(opts.rowCap, MAX_VISIBLE_ROWS))
+  const sqlPreview =
+    sql.length > MAX_SQL_PREVIEW ? `${sql.slice(0, MAX_SQL_PREVIEW)}…` : sql
+  // A backtick inside the SQL would end the inline code span early.
+  const sqlInline = escapeSlackMrkdwn(sqlPreview.replace(/`/g, "'"))
   const blocks: SlackBlock[] = [
     header('🔎 Query result'),
-    context(`\`${sqlPreview}\``),
+    context(`\`${sqlInline}\``),
   ]
 
   if (shown.length === 0) {
     blocks.push(section('_No rows returned._'))
   } else {
     const columns = Object.keys(shown[0])
-    const lines = shown.map((row) =>
-      columns.map((c) => formatCell(row[c])).join(' | ')
-    )
-    const table = [columns.join(' | '), ...lines].join('\n')
-    // Guard against Slack's 3000-char section text limit.
-    const body = table.length > 2800 ? `${table.slice(0, 2800)}\n…` : table
-    const fence = '```'
-    blocks.push(section(`${fence}${body}${fence}`))
+    const extra =
+      columns.length > MAX_FIELDS ? columns.length - (MAX_FIELDS - 1) : 0
+    const visible = extra > 0 ? columns.slice(0, MAX_FIELDS - 1) : columns
+    const dividers = shown.length <= MAX_ROWS_WITH_DIVIDERS
+    shown.forEach((row, i) => {
+      const fields: SlackTextObject[] = visible.map((c) => ({
+        type: 'mrkdwn',
+        text: `*${escapeSlackMrkdwn(c)}*\n${formatCell(row[c])}`,
+      }))
+      if (extra > 0) {
+        fields.push({ type: 'mrkdwn', text: `_+${extra} columns_` })
+      }
+      blocks.push({ type: 'section', fields })
+      if (dividers && i < shown.length - 1) blocks.push(divider)
+    })
   }
 
-  const noteParts: string[] = [`${shown.length} row(s)`]
+  const total = rows.length
+  const noteParts: string[] = [
+    `Showing ${shown.length} of ${total}${opts.truncated ? '+' : ''} rows`,
+  ]
   if (opts.truncated) noteParts.push('result capped')
   if (opts.durationMs !== undefined) noteParts.push(`${opts.durationMs}ms`)
   blocks.push(context(noteParts.join(' · ')))
@@ -212,7 +237,8 @@ export function buildQueryResultBlocks(
 function formatCell(value: unknown): string {
   if (value === null || value === undefined) return '∅'
   const s = typeof value === 'object' ? JSON.stringify(value) : String(value)
-  return s.length > 60 ? `${s.slice(0, 57)}…` : s
+  if (s === '') return '_empty_'
+  return escapeSlackMrkdwn(s.length > 60 ? `${s.slice(0, 57)}…` : s)
 }
 
 /**
