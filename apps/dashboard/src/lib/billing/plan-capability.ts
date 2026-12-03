@@ -83,10 +83,104 @@ export async function requirePlanCapability(
   return planCapabilityError(cap, plan.id)
 }
 
-/** Resolves the effective plan for a verified bearer subject (user id). */
-async function resolvePlanForSubject(subject: string): Promise<Plan> {
-  const { resolveRetentionPlanForUser } = await import('./retention-owner')
-  return resolveRetentionPlanForUser(subject)
+/** Lookups behind the subject gate; injectable for tests. */
+export interface SubjectPlanDeps {
+  /** Plan of a billing owner (a user id or a Clerk org id). */
+  getOwnerPlan: (ownerId: string) => Promise<Plan>
+  /** Clerk org ids the user belongs to. */
+  listOrgIds: (userId: string) => Promise<string[]>
+}
+
+const defaultSubjectPlanDeps: SubjectPlanDeps = {
+  getOwnerPlan: async (ownerId) => {
+    const { getPlanForOwner } = await import('./user-subscription')
+    return getPlanForOwner(ownerId)
+  },
+  listOrgIds: async (userId) => {
+    const { clerkClient } = await import('@clerk/tanstack-react-start/server')
+    const memberships = await clerkClient().users.getOrganizationMembershipList(
+      { userId, limit: 100 }
+    )
+    return memberships.data
+      .map((m) => m.organization?.id)
+      .filter((id): id is string => Boolean(id))
+  },
+}
+
+const SUBJECT_CACHE_TTL_MS = 60_000
+const SUBJECT_CACHE_MAX = 500
+
+interface SubjectDecision {
+  allowed: boolean
+  planId: string
+}
+
+const subjectDecisionCache = new Map<
+  string,
+  SubjectDecision & { expires: number }
+>()
+
+function cacheSubjectDecision(key: string, decision: SubjectDecision): void {
+  if (subjectDecisionCache.size >= SUBJECT_CACHE_MAX) {
+    const now = Date.now()
+    for (const [k, v] of subjectDecisionCache) {
+      if (v.expires <= now) subjectDecisionCache.delete(k)
+    }
+    // Still full: drop the oldest entry (Map keeps insertion order).
+    if (subjectDecisionCache.size >= SUBJECT_CACHE_MAX) {
+      const oldest = subjectDecisionCache.keys().next().value
+      if (oldest !== undefined) subjectDecisionCache.delete(oldest)
+    }
+  }
+  subjectDecisionCache.set(key, {
+    ...decision,
+    expires: Date.now() + SUBJECT_CACHE_TTL_MS,
+  })
+}
+
+/**
+ * Does the bearer subject have `cap`? Checks the subject's own plan first;
+ * only when that lacks it, any Clerk org the user belongs to may grant it.
+ * Throws when a lookup fails (callers fail closed).
+ */
+async function resolveSubjectDecision(
+  cap: PlanCapability,
+  subject: string,
+  deps: SubjectPlanDeps
+): Promise<SubjectDecision> {
+  const key = `${cap}:${subject}`
+  const hit = subjectDecisionCache.get(key)
+  if (hit && hit.expires > Date.now()) {
+    return { allowed: hit.allowed, planId: hit.planId }
+  }
+
+  const own = await deps.getOwnerPlan(subject)
+  let decision: SubjectDecision = {
+    allowed: planAllowsCapability(own, cap),
+    planId: own.id,
+  }
+  if (!decision.allowed) {
+    const orgIds = await deps.listOrgIds(subject)
+    const orgPlans = await Promise.all(
+      orgIds.map((id) => deps.getOwnerPlan(id))
+    )
+    const granting = orgPlans.find((p) => planAllowsCapability(p, cap))
+    if (granting) decision = { allowed: true, planId: granting.id }
+  }
+  cacheSubjectDecision(key, decision)
+  return decision
+}
+
+function planLookupFailedError(): Response {
+  return new Response(
+    JSON.stringify({
+      error: {
+        code: 'plan_lookup_failed',
+        message: 'Plan verification is temporarily unavailable. Retry shortly.',
+      },
+    }),
+    { status: 503, headers: { 'content-type': 'application/json' } }
+  )
 }
 
 /**
@@ -94,26 +188,25 @@ async function resolvePlanForSubject(subject: string): Promise<Plan> {
  * API key or OAuth token) rather than a browser session. The owner is the
  * verified credential subject, not the Clerk session.
  *
- * Cloud: fails closed. A missing subject, a failed plan lookup, or a plan
- * without `cap` all return 402. Self-hosted: always allowed.
+ * Cloud: fails closed. A missing subject or a plan without `cap` returns 402;
+ * a failed plan lookup returns 503 `plan_lookup_failed`. Decisions are cached
+ * per subject in-isolate for ~60s. Self-hosted: always allowed.
  *
- * `resolvePlan` is injectable for tests.
+ * `deps` is injectable for tests.
  */
 export async function requirePlanCapabilityForSubject(
   cap: PlanCapability,
   subject: string | null,
-  resolvePlan: (subject: string) => Promise<Plan> = resolvePlanForSubject
+  deps: SubjectPlanDeps = defaultSubjectPlanDeps
 ): Promise<Response | null> {
   if (!isCloudModeServer()) return null
   if (!subject) return planCapabilityError(cap, 'unresolved')
 
-  let plan: Plan
+  let decision: SubjectDecision
   try {
-    plan = await resolvePlan(subject)
+    decision = await resolveSubjectDecision(cap, subject, deps)
   } catch {
-    return planCapabilityError(cap, 'unresolved')
+    return planLookupFailedError()
   }
-  return planAllowsCapability(plan, cap)
-    ? null
-    : planCapabilityError(cap, plan.id)
+  return decision.allowed ? null : planCapabilityError(cap, decision.planId)
 }

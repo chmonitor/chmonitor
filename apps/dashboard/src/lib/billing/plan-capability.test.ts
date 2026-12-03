@@ -1,9 +1,10 @@
 import {
   planAllowsCapability,
   requirePlanCapabilityForSubject,
+  type SubjectPlanDeps,
 } from './plan-capability'
-import { getPlan } from './plans'
-import { afterEach, describe, expect, it } from 'bun:test'
+import { getPlan, type PlanId } from './plans'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 
 /**
  * Pure unit tests for planAllowsCapability.
@@ -72,52 +73,99 @@ describe('planAllowsCapability — api_mcp_access (gate applied at routes/api/mc
 
 describe('requirePlanCapabilityForSubject', () => {
   const saved = process.env.CHM_CLOUD_MODE
+  beforeEach(() => {
+    process.env.CHM_CLOUD_MODE = 'true'
+  })
   afterEach(() => {
     if (saved === undefined) delete process.env.CHM_CLOUD_MODE
     else process.env.CHM_CLOUD_MODE = saved
   })
 
-  const free = async () => getPlan('free')
-  const max = async () => getPlan('max')
+  // Each test uses its own subject: decisions are cached per subject for 60s.
+  function deps(
+    plans: Record<string, PlanId>,
+    orgs: string[] = []
+  ): SubjectPlanDeps & { getOwnerPlan: ReturnType<typeof mock> } {
+    return {
+      getOwnerPlan: mock(async (id: string) => getPlan(plans[id] ?? 'free')),
+      listOrgIds: mock(async () => orgs),
+    }
+  }
 
-  it('blocks a free-plan owner in cloud mode with 402', async () => {
-    process.env.CHM_CLOUD_MODE = 'true'
+  it('blocks a free-plan owner with no orgs with 402', async () => {
     const res = await requirePlanCapabilityForSubject(
       'api_mcp_access',
-      'user_1',
-      free
+      'user_free',
+      deps({})
     )
     expect(res?.status).toBe(402)
     const body = (await res?.json()) as { error: { code: string } }
     expect(body.error.code).toBe('plan_capability_required')
   })
 
-  it('allows a max-plan owner in cloud mode', async () => {
-    process.env.CHM_CLOUD_MODE = 'true'
+  it('allows when the subject own plan has the capability, without listing orgs', async () => {
+    const d = deps({ user_direct: 'max' })
     expect(
-      await requirePlanCapabilityForSubject('api_mcp_access', 'user_1', max)
+      await requirePlanCapabilityForSubject('api_mcp_access', 'user_direct', d)
+    ).toBeNull()
+    expect(d.listOrgIds).not.toHaveBeenCalled()
+  })
+
+  it('allows when an org plan has the capability', async () => {
+    const d = deps({ org_a: 'free', org_b: 'max' }, ['org_a', 'org_b'])
+    expect(
+      await requirePlanCapabilityForSubject('api_mcp_access', 'user_org', d)
     ).toBeNull()
   })
 
-  it('fails closed in cloud mode when the owner is missing or the lookup throws', async () => {
-    process.env.CHM_CLOUD_MODE = 'true'
+  it('caches the decision per subject and skips a second lookup', async () => {
+    const d = deps({ org_a: 'max' }, ['org_a'])
+    await requirePlanCapabilityForSubject('api_mcp_access', 'user_cached', d)
+    const calls = d.getOwnerPlan.mock.calls.length
+    expect(calls).toBeGreaterThan(0)
     expect(
-      (await requirePlanCapabilityForSubject('api_mcp_access', null, max))
-        ?.status
-    ).toBe(402)
-    const boom = async () => {
-      throw new Error('lookup failed')
+      await requirePlanCapabilityForSubject('api_mcp_access', 'user_cached', d)
+    ).toBeNull()
+    expect(d.getOwnerPlan.mock.calls.length).toBe(calls)
+  })
+
+  it('fails closed with 402 when the subject is missing', async () => {
+    const res = await requirePlanCapabilityForSubject(
+      'api_mcp_access',
+      null,
+      deps({})
+    )
+    expect(res?.status).toBe(402)
+  })
+
+  it('returns 503 plan_lookup_failed when the lookup throws, and does not cache it', async () => {
+    const boom: SubjectPlanDeps = {
+      getOwnerPlan: async () => {
+        throw new Error('lookup failed')
+      },
+      listOrgIds: async () => [],
     }
+    const res = await requirePlanCapabilityForSubject(
+      'api_mcp_access',
+      'user_boom',
+      boom
+    )
+    expect(res?.status).toBe(503)
+    const body = (await res?.json()) as { error: { code: string } }
+    expect(body.error.code).toBe('plan_lookup_failed')
     expect(
-      (await requirePlanCapabilityForSubject('api_mcp_access', 'user_1', boom))
-        ?.status
-    ).toBe(402)
+      await requirePlanCapabilityForSubject(
+        'api_mcp_access',
+        'user_boom',
+        deps({ user_boom: 'max' })
+      )
+    ).toBeNull()
   })
 
   it('never gates self-hosted', async () => {
     process.env.CHM_CLOUD_MODE = 'false'
     expect(
-      await requirePlanCapabilityForSubject('api_mcp_access', null, free)
+      await requirePlanCapabilityForSubject('api_mcp_access', null, deps({}))
     ).toBeNull()
   })
 })

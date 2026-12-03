@@ -51,7 +51,7 @@ const planCheck: McpPlanCheck = async () => {
         error: {
           code: 'plan_capability_required',
           message:
-            'MCP access could not be verified for this plan. Use the dashboard endpoint.',
+            'MCP access could not be verified for this plan. MCP plan verification is unavailable on this deployment.',
         },
       },
       { status: 402 }
