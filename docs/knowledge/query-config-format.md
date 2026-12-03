@@ -56,7 +56,9 @@ existence cache); put a fallback entry with the same `since` right before it,
 because on equal `since` the later entry wins. Entries without `requires`
 are unaffected. If no entry qualifies, the pick is by version only. Callers
 that cannot probe tables (`selectVersionedSql` without a table set) skip
-`requires` entries; fetch paths use `selectVersionedSqlForHost`.
+`requires` entries; fetch paths use `selectVersionedSqlForHost`. Without `tableCheck`, the table
+validator ignores `requires` entries (their tables are optional, not demanded)
+unless an entry without `requires` also uses the table.
 
 ### BackgroundBar Columns
 
