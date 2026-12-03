@@ -20,6 +20,7 @@
 //  - meta.json files are generated at root and per-section to control the
 //    Fumadocs sidebar order and display names.
 
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, posix, relative, resolve, sep } from 'node:path'
@@ -101,33 +102,43 @@ const FOLDER_META = {
   'guide/guides': {
     title: 'Guides',
     icon: 'Compass',
+    // Every page in this folder must be listed: pages missing from `pages`
+    // are hidden from the sidebar.
     pages: [
-      'proxy-auth-setup',
-      'slack-app',
-      'alerting-slack-discord',
-      'health-alerts-kubernetes',
-      'connect-firewalled-clickhouse',
-      'connection-errors',
+      '---Troubleshooting---',
       'troubleshooting',
+      'connection-errors',
       'too-many-parts',
       'merges-slower-than-inserts',
       'memory-limit-exceeded',
       'memory-limit-total-exceeded',
+      '---Operations---',
+      'connect-firewalled-clickhouse',
       'upgrade-clickhouse',
       'diagnostics-cli',
       'dba-workflows',
       'clickhouse-grant-syntax',
-      '---Query optimization---',
+      '---Alerting---',
+      'slack-app',
+      'alerting-slack-discord',
+      'health-alerts-kubernetes',
+      '---Auth proxies---',
+      'proxy-auth-setup',
+      'proxy-auth-cloudflare-access',
+      'proxy-auth-nginx-oauth2-proxy',
+      'proxy-auth-traefik-oidc',
+      '---Query performance---',
       'clickhouse-query-optimization',
       'clickhouse-cost-optimization',
-      'partition-key-best-practices',
-      'partition-granularity',
       'prewhere-vs-where',
-      'view-vs-materialized-view',
-      'projections-vs-materialized-views',
       'skip-indices-guide',
       'external-group-by',
-      '---Compare---',
+      '---Schema design---',
+      'partition-key-best-practices',
+      'partition-granularity',
+      'view-vs-materialized-view',
+      'projections-vs-materialized-views',
+      '---Comparisons---',
       'clickhouse-monitoring-grafana-vs-datadog',
       'ch-ui-vs-chmonitor',
       'clickhouse-vs-druid-vs-pinot',
@@ -238,11 +249,20 @@ function parseFrontmatter(src) {
     const kv = line.match(/^(\w[\w-]*):\s*(.*)$/)
     if (!kv) continue
     let value = kv[2].trim()
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      // YAML double-quoted: backslash escapes (\" \\ \n) match JSON's.
+      try {
+        value = JSON.parse(value)
+      } catch {
+        value = value.slice(1, -1)
+      }
+    } else if (
+      value.length >= 2 &&
+      value.startsWith("'") &&
+      value.endsWith("'")
     ) {
-      value = value.slice(1, -1)
+      // YAML single-quoted: the only escape is '' for a literal quote.
+      value = value.slice(1, -1).replaceAll("''", "'")
     }
     data[kv[1]] = value
   }
@@ -330,6 +350,43 @@ async function syncData() {
   return names.length
 }
 
+// Last commit date (ISO 8601) per file under docs/content, from ONE git pass.
+// Returns an empty map when git is missing, this is not a git checkout, or the
+// checkout is shallow (dates would all be the shallow tip): lastModified is
+// then omitted rather than wrong.
+function gitLastModifiedMap() {
+  const git = (args) =>
+    execFileSync('git', args, {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+  const dates = new Map()
+  try {
+    if (git(['rev-parse', '--is-shallow-repository']).trim() !== 'false') {
+      console.log('[sync-docs] shallow or non-git checkout: lastModified omitted')
+      return dates
+    }
+    // Newest commit first; the first time a path shows up is its last change.
+    const out = git([
+      'log',
+      '--format=%x00%cI',
+      '--name-only',
+      '--',
+      'docs/content',
+    ])
+    for (const block of out.split('\0')) {
+      const [date, ...paths] = block.split('\n').filter(Boolean)
+      for (const p of paths) if (!dates.has(p)) dates.set(p, date)
+    }
+  } catch {
+    console.log('[sync-docs] git unavailable: lastModified omitted')
+    return new Map()
+  }
+  return dates
+}
+
 async function main() {
   if (!existsSync(SRC_DIR)) {
     throw new Error(`Source docs not found at ${SRC_DIR}`)
@@ -343,6 +400,7 @@ async function main() {
   await rm(DEST_DIR, { recursive: true, force: true })
   await mkdir(DEST_DIR, { recursive: true })
 
+  const lastModified = gitLastModifiedMap()
   const files = await walk(SRC_DIR)
   let total = 0
   for (const fileAbs of files) {
@@ -364,6 +422,9 @@ async function main() {
     // Fumadocs frontmatter: title, optional description, optional Lucide icon.
     let frontmatter = `---\ntitle: ${JSON.stringify(title)}\n`
     if (fm.description) frontmatter += `description: ${JSON.stringify(fm.description)}\n`
+    if (fm.seoTitle) frontmatter += `seoTitle: ${JSON.stringify(fm.seoTitle)}\n`
+    const modified = lastModified.get(relative(REPO_ROOT, fileAbs).split(sep).join('/'))
+    if (modified) frontmatter += `lastModified: ${JSON.stringify(modified)}\n`
     if (fm.icon) frontmatter += `icon: ${JSON.stringify(fm.icon)}\n`
     frontmatter += `---\n\n`
 

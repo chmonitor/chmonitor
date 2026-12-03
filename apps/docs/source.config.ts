@@ -2,6 +2,7 @@ import {
   rehypeCodeDefaultOptions,
   remarkMdxMermaid,
 } from 'fumadocs-core/mdx-plugins'
+import { pageSchema } from 'fumadocs-core/source/schema'
 import { defineConfig, defineDocs } from 'fumadocs-mdx/config'
 import { transformerTwoslash } from 'fumadocs-twoslash'
 
@@ -10,6 +11,14 @@ import { transformerTwoslash } from 'fumadocs-twoslash'
 export const docs = defineDocs({
   dir: 'content/docs',
   docs: {
+    // Frontmatter keys are stripped unless declared. `seoTitle` (search-result
+    // title, no site suffix) and `lastModified` (ISO 8601, stamped from git by
+    // sync-docs.mjs; absent when unknown) are both optional strings, so reuse the
+    // optional-string type of the base schema (`zod` is not a direct dependency).
+    schema: pageSchema.extend({
+      seoTitle: pageSchema.shape.description,
+      lastModified: pageSchema.shape.description,
+    }),
     postprocess: {
       includeProcessedMarkdown: true,
     },
