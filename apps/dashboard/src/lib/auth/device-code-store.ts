@@ -285,7 +285,7 @@ export async function approveUserCode(
     const db = getDb()
     if (db) {
       if (!(await ensureTable(db))) return { ok: false, error: 'unavailable' }
-      await db
+      const result = await db
         .prepare(
           `UPDATE ${TABLE}
            SET approved_at = ?1, user_id = ?2
@@ -293,6 +293,9 @@ export async function approveUserCode(
         )
         .bind(now, userId, record.userCode)
         .run()
+      // A racing approval already won the conditional UPDATE.
+      if (result.meta?.changes !== 1)
+        return { ok: false, error: 'already_approved' }
       return { ok: true }
     }
 
@@ -350,16 +353,22 @@ export async function enforceDeviceCodePollInterval(
   }
 }
 
+export type MarkConsumedResult = 'consumed' | 'raced' | 'error'
+
 /**
- * Atomically mark a device_code as consumed. Returns true only for the caller
- * that performed the transition; callers must issue the token only then.
+ * Atomically mark a device_code as consumed. 'consumed' only for the caller
+ * that performed the transition (issue the token only then); 'raced' when
+ * another caller already consumed it; 'error' when the store failed, so the
+ * code is still unused and the client may retry.
  */
-export async function markConsumed(deviceCode: string): Promise<boolean> {
+export async function markConsumed(
+  deviceCode: string
+): Promise<MarkConsumedResult> {
   try {
     const now = Date.now()
     const db = getDb()
     if (db) {
-      if (!(await ensureTable(db))) return false
+      if (!(await ensureTable(db))) return 'error'
       const result = await db
         .prepare(
           `UPDATE ${TABLE}
@@ -368,15 +377,15 @@ export async function markConsumed(deviceCode: string): Promise<boolean> {
         )
         .bind(now, deviceCode)
         .run()
-      return result.meta?.changes === 1
+      return result.meta?.changes === 1 ? 'consumed' : 'raced'
     }
 
     const current = memoryByDevice.get(deviceCode)
-    if (!current || current.consumedAt != null) return false
+    if (!current || current.consumedAt != null) return 'raced'
     memoryByDevice.set(deviceCode, { ...current, consumedAt: now })
-    return true
+    return 'consumed'
   } catch (err) {
     warn(`failed to mark consumed: ${err}`)
-    return false
+    return 'error'
   }
 }

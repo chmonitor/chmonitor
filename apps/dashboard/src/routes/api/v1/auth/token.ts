@@ -105,7 +105,12 @@ async function handlePost(request: Request): Promise<Response> {
 
   try {
     // Consume first so concurrent exchanges of one device_code issue one key.
-    if (!(await markConsumed(deviceCode))) {
+    const consumed = await markConsumed(deviceCode)
+    if (consumed === 'error') {
+      // Store failure, not a used code: the client must keep polling.
+      return Response.json({ error: 'server_error' }, { status: 500 })
+    }
+    if (consumed === 'raced') {
       return oauthError('invalid_grant', 'device_code already used')
     }
     const accessToken = await issueApiKey(record.userId, TOKEN_DAYS, [

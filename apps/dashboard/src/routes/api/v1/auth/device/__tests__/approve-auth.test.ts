@@ -85,4 +85,11 @@ describe('device approve auth', () => {
     const body = (await res.json()) as { data: { deviceOnly: boolean } }
     expect(body.data.deviceOnly).toBe(true)
   })
+
+  test('a second approval of the same code gets 409, not 200', async () => {
+    process.env.CHM_AUTH_PROVIDER = 'none'
+    const userCode = await pendingCode()
+    expect((await post(userCode)).status).toBe(200)
+    expect((await post(userCode)).status).toBe(409)
+  })
 })
