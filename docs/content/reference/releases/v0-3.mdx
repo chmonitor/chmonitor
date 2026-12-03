@@ -1,14 +1,19 @@
 ---
 updated: 2026-10-11
 title: v0.3 — What's New
-description: What's new in chmonitor v0.3 — TanStack Start framework, Cloud (SaaS) mode, Postgres monitoring beta, pluggable auth, alerting rules, AI insights, MCP server, and dozens of new monitoring views.
+seoTitle: "chmonitor v0.3: Cloud, Postgres, alerting, MCP"
+description: "chmonitor v0.3 release notes: TanStack Start rewrite, Cloud mode, Postgres beta, pluggable auth, alerting rules, AI Insights, and an MCP server."
 icon: Tag
 ---
 
-v0.3 rebuilds the dashboard on TanStack Start and rolls up everything shipped during the v0.2 cycle: chmonitor Cloud, Postgres monitoring (beta), PeerDB views, a pluggable authentication system, a full alerting rule engine, the AI Insights engine, and dozens of new monitoring views.
+chmonitor v0.3 rebuilds the dashboard on TanStack Start and rolls up everything shipped during the v0.2 cycle.
+
+- **New framework:** TanStack Start with Vite replaces Next.js. Every page is prerendered, and Cloudflare Workers and Docker/Node builds come from the same source.
+- **New products and sources:** chmonitor Cloud (SaaS), Postgres monitoring (beta), and PeerDB views, plus a pluggable auth layer (`none`, `clerk`, `proxy`, `trusted`).
+- **New tools:** an alerting rule engine, the AI Insights engine, an MCP server at `/api/mcp`, and dozens of new monitoring views.
 
 <Callout type="warn" title="Upgrading from v0.2?">
-For most self-hosters, the only required action is a redeploy. The `NEXT_PUBLIC_*` → `VITE_*` rename is optional — old names still work. See [Migrate to v0.3](/reference/migrating/v0-3) for the full walkthrough.
+Redeploy, and rename every `NEXT_PUBLIC_*` variable to its `VITE_*` name (or set the canonical `CHM_*` name). v0.3 does not read `NEXT_PUBLIC_*`. See [Migrate to v0.3](/reference/migrating/v0-3) for the full walkthrough.
 </Callout>
 
 ## TanStack Start (new framework)
@@ -18,7 +23,7 @@ The dashboard is rewritten on [TanStack Start](https://tanstack.com/start) with 
 - Static prerender for all 75+ dashboard pages ([#1392](https://github.com/chmonitor/chmonitor/issues/1392)).
 - TanStack Query replaces SWR for client-side data fetching ([#1562](https://github.com/chmonitor/chmonitor/issues/1562)).
 - Cloudflare Workers and Docker/Node builds from the same source — no OpenNext layer.
-- `NEXT_PUBLIC_*` env vars renamed to `VITE_*`; old names still work as a fallback.
+- `NEXT_PUBLIC_*` env vars renamed to `VITE_*`; the old names are no longer read.
 - Static loading skeletons for faster first paint ([#1506](https://github.com/chmonitor/chmonitor/issues/1506)).
 - Query cache persisted to localStorage for instant warm loads ([#1505](https://github.com/chmonitor/chmonitor/issues/1505), [#1508](https://github.com/chmonitor/chmonitor/issues/1508)).
 - Immutable `/assets/*` cache headers for lower TTFB ([#1507](https://github.com/chmonitor/chmonitor/issues/1507)).
@@ -244,8 +249,8 @@ See [Connection errors](/guide/guides/connection-errors).
 
 ## Breaking changes
 
-<Callout type="warn" title="NEXT_PUBLIC_* → VITE_* rename (optional)">
-The `NEXT_PUBLIC_*` → `VITE_*` rename is optional — old names still work as a fallback. The only required action for most self-hosters is a redeploy.
+<Callout type="warn" title="NEXT_PUBLIC_* → VITE_* rename (required)">
+The `NEXT_PUBLIC_*` names are no longer read. Rename each one to its `VITE_*` name, or set the canonical `CHM_*` name and let the build derive it, then redeploy.
 </Callout>
 
 See [Migrate to v0.3](/reference/migrating/v0-3) for upgrade steps.

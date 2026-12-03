@@ -1,10 +1,11 @@
 ---
-description: The chmonitor MCP server at /api/mcp — endpoint, available tools, resources, authentication, and security model.
+description: "The chmonitor MCP server at /api/mcp lets Claude and Cursor query ClickHouse read-only: endpoint, 12 tools, resources, auth and security."
+seoTitle: ClickHouse MCP server for Claude and Cursor
 icon: Plug
 title: MCP server
 ---
 
-chmonitor exposes a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server at `/api/mcp`. It lets external AI tools — Claude, Cursor, and any MCP-compatible client — query your ClickHouse clusters through the same read-only access the dashboard uses.
+The chmonitor [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server at `/api/mcp` lets Claude, Cursor, and any MCP-compatible client query your ClickHouse clusters with the same read-only access the dashboard uses. To connect a client, follow [MCP client setup](/reference/mcp-clients).
 
 ## Endpoint
 
@@ -130,9 +131,9 @@ See [Authentication](/operate/authentication) for provider setup.
 </Tab>
 </Tabs>
 
-## Available tools
+## Which tools does the MCP server expose?
 
-The MCP server exposes 11 read-only tools — a focused subset of the dashboard agent's capabilities. See [AI Agent — Capabilities](/guide/ai-agent/capabilities) for how these map to the broader agent toolset.
+The MCP server exposes 12 read-only tools — a focused subset of the dashboard agent's capabilities. See [AI Agent — Capabilities](/guide/ai-agent/capabilities) for how these map to the broader agent toolset.
 
 | Tool | Description |
 |---|---|
@@ -181,7 +182,7 @@ Pre-built prompts for common workflows: `health-check`, `slow-query-analysis`, `
 Do not expose the MCP endpoint publicly without setting `CHM_API_KEY_SECRET`. Anyone with access can read all data the ClickHouse user can see.
 </Callout>
 
-See [Environment Variables](/reference/environment-variables) for `CHM_API_KEY_SECRET` and auth variables. See [Features — MCP](/guide/features/mcp) for more on the MCP feature and how to gate it.
+Requests are rate limited per IP (default 30 per minute, set with `RATE_LIMIT_MCP_PER_MIN`); see [Rate limiting](/reference/environment-variables#rate-limiting). See [Environment Variables](/reference/environment-variables) for `CHM_API_KEY_SECRET` and auth variables. See [Features — MCP](/guide/features/mcp) for more on the MCP feature and how to gate it.
 
 ## Related
 

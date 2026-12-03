@@ -1,10 +1,13 @@
 ---
-title: Migrate to v0.3
-description: Upgrade chmonitor from v0.2 (Next.js) to v0.3 (TanStack Start) — platform steps and the VITE_* variable rename.
+title: Migrate chmonitor from v0.2 to v0.3
+seoTitle: "Upgrade chmonitor v0.2 to v0.3: env var rename"
+description: "Upgrade chmonitor from v0.2 to v0.3: redeploy on Docker, Kubernetes, Cloudflare, Vercel or Node, and rename NEXT_PUBLIC_* variables to CHM_* or VITE_*."
 icon: ArrowRightLeft
 ---
 
-v0.3 rebuilds the dashboard on TanStack Start. Features, routes, and ClickHouse setup are unchanged. Browser-exposed environment variables now standardize on the `VITE_*` prefix. The old `NEXT_PUBLIC_*` names are no longer read, so the upgrade is a redeploy plus a rename.
+To upgrade chmonitor from v0.2 to v0.3, redeploy the new image or build and rename every `NEXT_PUBLIC_*` variable to its `VITE_*` name. v0.3 does not read `NEXT_PUBLIC_*` any more, so old names are silently ignored.
+
+v0.3 rebuilds the dashboard on TanStack Start. Features, routes, and ClickHouse setup are unchanged. Browser-exposed environment variables now standardize on the `VITE_*` prefix. Server-side variables and ClickHouse hosts, credentials, and feature permissions carry over as they are.
 
 ## What changed
 
@@ -49,7 +52,7 @@ docker stop chmonitor && docker rm chmonitor
 ```
 </Step>
 <Step>
-### Rename browser env vars (optional but recommended)
+### Rename browser env vars
 
 ```bash
 # Before
@@ -97,7 +100,7 @@ image:
 ```
 </Step>
 <Step>
-### Rename browser env vars (optional)
+### Rename browser env vars
 
 ```yaml
 env:
@@ -176,7 +179,7 @@ Verify the deployed URL loads correctly.
 In Vercel project → **Settings** → **Environment Variables**:
 - Add `VITE_AUTH_PROVIDER` (replaces `NEXT_PUBLIC_AUTH_PROVIDER`)
 - Add `VITE_CLERK_PUBLISHABLE_KEY` (replaces `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`)
-- Keep old `NEXT_PUBLIC_*` names if you want backward compatibility (both work)
+- Remove the old `NEXT_PUBLIC_*` variables; v0.3 does not read them
 </Step>
 <Step>
 ### Trigger a redeploy
@@ -261,8 +264,8 @@ plus a short list of what you changed:
    NEXT_PUBLIC_FEATURE_CONVERSATION_DB-> VITE_FEATURE_CONVERSATION_DB
    NEXT_PUBLIC_AUTOCOMPLETE_LIMIT     -> VITE_AUTOCOMPLETE_LIMIT
    NEXT_PUBLIC_RUNNING_QUERIES_REFRESH_MS -> VITE_RUNNING_QUERIES_REFRESH_MS
-   (any other NEXT_PUBLIC_X -> VITE_X). The old names still work as a fallback,
-   so keep them if backward compatibility matters; otherwise prefer the new names.
+   (any other NEXT_PUBLIC_X -> VITE_X). The old names are no longer read, so
+   do not keep them.
 2. Add server-side auth var CHM_AUTH_PROVIDER (none|clerk|proxy) mirroring the
    client provider. It is authoritative on the server; keep VITE_AUTH_PROVIDER too
    so the browser bundle agrees.

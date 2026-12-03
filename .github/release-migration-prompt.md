@@ -18,8 +18,8 @@
 | ClickHouse vars | `CLICKHOUSE_HOST/USER/PASSWORD/NAME` | **unchanged** |
 | Secrets | `CLERK_SECRET_KEY`, etc. | **unchanged** (still server secrets) |
 
-The old `NEXT_PUBLIC_*` names still work as a **compatibility fallback** — the
-rename is recommended but not required, nothing breaks if you skip it. Client
+The old `NEXT_PUBLIC_*` names are **no longer read** — rename every one to its
+`CHM_*` (server) or `VITE_*` (client) name, or the setting is silently ignored. Client
 `VITE_*` vars are **build-time inlined** — set them when building the image /
 Worker, not only at runtime. Server vars (`CLICKHOUSE_*`, `CHM_*`, `*_API_KEY`)
 are read at runtime as before and are unchanged.
