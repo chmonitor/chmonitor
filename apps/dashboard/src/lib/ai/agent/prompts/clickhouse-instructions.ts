@@ -1,6 +1,6 @@
 // Keep this text short and stable so providers can cache the prefix.
 
-import { MAX_QUERY_RESULT_ROWS, MAX_VISUALIZATION_ROWS } from '../tools/helpers'
+import { MAX_QUERY_RESULT_ROWS, MAX_VISUALIZATION_ROWS } from '../tools/limits'
 
 /**
  * Tool-loop step cap. Defined here (not in clickhouse-agent.ts, which imports
