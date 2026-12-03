@@ -20,6 +20,7 @@ import {
   fetchChartForHost,
   isCustomHost,
 } from '@/lib/host-fetch/resolve-host-fetch'
+import { keepPreviousDataForHost } from '@/lib/query/query-keys'
 import { apiFetch } from '@/lib/swr/api-fetch'
 import { throwIfNotOk } from '@/lib/swr/fetch-error'
 import { useMergedHosts } from '@/lib/swr/use-merged-hosts'
@@ -138,8 +139,8 @@ export function useHealthChecks(
     refetchOnMount: true,
     refetchOnReconnect: true,
     // Keep prior data visible while refetching so revisits don't blank to a
-    // loading state.
-    placeholderData: (prev) => prev,
+    // loading state, but never across a host switch (host is key index 1).
+    placeholderData: keepPreviousDataForHost(hostId, 1),
   })
 
   // Pending only when there is no cached data at all — once cache exists we show

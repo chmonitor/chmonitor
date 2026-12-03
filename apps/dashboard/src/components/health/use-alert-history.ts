@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import type { AlertEventRecord } from '@/lib/health/alert-history-store'
 
+import { keepPreviousDataForHost } from '@/lib/query/query-keys'
 import { apiFetch } from '@/lib/swr/api-fetch'
 import { throwIfNotOk } from '@/lib/swr/fetch-error'
 
@@ -56,7 +57,7 @@ export function useAlertHistory({
       typeof document !== 'undefined' && document.hidden
         ? false
         : REFRESH_INTERVAL_MS,
-    placeholderData: (prev) => prev,
+    placeholderData: keepPreviousDataForHost(hostId, 1),
   })
 
   return {

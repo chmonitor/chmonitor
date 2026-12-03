@@ -4,7 +4,11 @@
  * placeholder must stay scoped to the same host. happy-dom + react-dom/client.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 
 import type { ReactElement } from 'react'
 
@@ -23,10 +27,21 @@ const pending = new Set<() => void>()
 
 mock.module('@/lib/swr/api-fetch', () => ({
   apiFetch: async (url: string) => {
-    const hostId = new URL(url, 'http://x').searchParams.get('hostId')
+    const params = new URL(url, 'http://x').searchParams
+    const hostId = params.get('hostId') ?? params.get('host')
     if (hostId === '0') {
+      // One payload carrying every hook's wire shape (all rows are host A).
       return new Response(
-        JSON.stringify({ data: [{ host: 'A', value: 42 }], metadata: {} }),
+        JSON.stringify({
+          data: [{ host: 'A', value: 42 }],
+          metadata: {},
+          success: true,
+          checks: { chk: { data: [{ host: 'A' }] } },
+          states: [{ host: 'A' }],
+          events: [{ host: 'A' }],
+          insights: [{ key: 'A', severity: 'info' }],
+          count: 1,
+        }),
         { status: 200, headers: { 'content-type': 'application/json' } }
       )
     }
@@ -67,7 +82,10 @@ async function mount(render: (hostId: number) => ReactElement) {
   const { act } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    // Mirror query-client.ts: the app-wide default keeps previous data.
+    defaultOptions: {
+      queries: { retry: false, placeholderData: keepPreviousData },
+    },
   })
   const container = document.createElement('div')
   document.body.appendChild(container)
@@ -178,4 +196,82 @@ describe('host switch keeps placeholder data scoped to the host', () => {
       await m.cleanup()
     }
   })
+
+  const hostSwitchCases: Array<[string, string]> = [
+    ['useHealthChecks', 'health'],
+    ['useAlertState', 'state'],
+    ['useAlertHistory', 'history'],
+    ['useTopology', 'topology'],
+    ['useInsights', 'insights'],
+  ]
+
+  for (const [name, kind] of hostSwitchCases) {
+    test(`${name} drops host A data once hostId becomes B`, async () => {
+      async function load(): Promise<(hostId: number) => [boolean, string]> {
+        switch (kind) {
+          case 'health': {
+            const { useHealthChecks } = await import(
+              '@/components/health/use-health-checks'
+            )
+            return (hostId) => {
+              const r = useHealthChecks(['chk'], hostId)
+              return [r.isLoading, r.results.chk?.data.length ? 'A' : '']
+            }
+          }
+          case 'state': {
+            const { useAlertState } = await import(
+              '@/components/health/use-alert-state'
+            )
+            return (hostId) => {
+              const r = useAlertState(hostId)
+              return [r.isLoading, r.states.length > 0 ? 'A' : '']
+            }
+          }
+          case 'history': {
+            const { useAlertHistory } = await import(
+              '@/components/health/use-alert-history'
+            )
+            return (hostId) => {
+              const r = useAlertHistory({ hostId })
+              return [r.isLoading, r.events.length > 0 ? 'A' : '']
+            }
+          }
+          case 'topology': {
+            const { useTopology } = await import(
+              '@/components/cluster-topology/use-topology'
+            )
+            return (hostId) => {
+              const r = useTopology(hostId)
+              return [r.isLoading, r.topology ? 'A' : '']
+            }
+          }
+          default: {
+            const { useInsights } = await import('./use-insights')
+            return (hostId) => {
+              const r = useInsights(hostId)
+              return [r.isLoading, r.insights.map((i) => i.key).join(',')]
+            }
+          }
+        }
+      }
+      const useProbe = await load()
+      function Probe({ hostId }: { hostId: number }) {
+        const [isLoading, text] = useProbe(hostId)
+        return (
+          <output>
+            {isLoading ? 'loading' : 'idle'} [{text}]
+          </output>
+        )
+      }
+      const m = await mount((hostId) => <Probe hostId={hostId} />)
+      try {
+        expect(await m.show(0)).toContain('[A')
+        const b = await m.show(1)
+        expect(b).toContain('loading')
+        expect(b).not.toContain('A')
+      } finally {
+        await m.cleanup()
+      }
+    })
+  }
 })

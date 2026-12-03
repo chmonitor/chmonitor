@@ -14,6 +14,7 @@ import {
   filterActiveInsights,
 } from '@/lib/insights/dismissed-insights'
 import { generateParamsFromSettings } from '@/lib/insights/settings'
+import { keepPreviousDataForHost } from '@/lib/query/query-keys'
 import { useInsightsSettings } from '@/lib/query/use-insights-settings'
 import { apiFetch } from '@/lib/swr/api-fetch'
 import { REFRESH_INTERVAL, visibilityAwareInterval } from '@/lib/swr/config'
@@ -70,7 +71,7 @@ export function useInsights(hostId: number): UseInsightsResult {
   const { window: readWindow } = settings
 
   const queryKey = useMemo(
-    () => [`/api/v1/insights?host=${hostId}`, readWindow],
+    () => ['/api/v1/insights', hostId, readWindow],
     [hostId, readWindow]
   )
 
@@ -88,6 +89,7 @@ export function useInsights(hostId: number): UseInsightsResult {
     refetchInterval: visibilityAwareInterval(REFRESH_INTERVAL.SLOW_2M),
     staleTime: 60_000,
     retry: 1,
+    placeholderData: keepPreviousDataForHost(hostId, 1),
   })
 
   const invalidate = useCallback(
@@ -117,6 +119,7 @@ export function useInsights(hostId: number): UseInsightsResult {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     enabled: typeof window !== 'undefined',
+    placeholderData: keepPreviousDataForHost(hostId, 1),
   })
 
   const setSessionInsights = useCallback(
