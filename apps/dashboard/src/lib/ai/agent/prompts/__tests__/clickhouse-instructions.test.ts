@@ -20,8 +20,11 @@ afterAll(() => {
   }
 })
 
-const { CLICKHOUSE_AGENT_INSTRUCTIONS } = await import(
+const { CLICKHOUSE_AGENT_INSTRUCTIONS, DEFAULT_MAX_STEPS } = await import(
   '../clickhouse-instructions'
+)
+const { MAX_QUERY_RESULT_ROWS, MAX_VISUALIZATION_ROWS } = await import(
+  '../../tools/helpers'
 )
 
 const PROMPT_FLAT = CLICKHOUSE_AGENT_INSTRUCTIONS.replace(/\s+/g, ' ')
@@ -55,7 +58,19 @@ describe('ClickHouse agent system prompt — behavior', () => {
   test('error recovery retries once then stops', () => {
     expect(PROMPT_FLAT).toContain('retry **once**')
     expect(PROMPT_FLAT).toContain('Do not loop blindly')
-    expect(PROMPT_FLAT).toContain('The loop stops after 16 steps')
+    expect(PROMPT_FLAT).toContain(
+      `The loop stops after ${DEFAULT_MAX_STEPS} steps`
+    )
+  })
+
+  test('states the real row caps and the control-tool default', () => {
+    expect(PROMPT_FLAT).toContain(
+      `\`query\` caps at ${MAX_QUERY_RESULT_ROWS} rows`
+    )
+    expect(PROMPT_FLAT).toContain(`at ${MAX_VISUALIZATION_ROWS}`)
+    expect(PROMPT_FLAT).not.toContain('off by default')
+    expect(PROMPT_FLAT).toContain('on for self-hosted')
+    expect(PROMPT_FLAT).toContain('`optimization-plan`')
   })
 
   test('verdict first and no process-narration examples', () => {

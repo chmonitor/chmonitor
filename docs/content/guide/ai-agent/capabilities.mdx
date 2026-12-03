@@ -4,7 +4,7 @@ description: Full reference for the agent's 32+ tools, 18 expert skills, plan-an
 icon: Sparkles
 ---
 
-The agent exposes a small set of **powerful primitives** (33 tools, plus 3 env-gated control tools, 4 env-gated cross-source Postgres tools, and 2 env-gated PeerDB tools). Anything without a dedicated tool is done by writing SQL with the `query` tool, guided by a **skill** recipe — or by asking `search_tools` which tool fits. You never call tools directly — the agent picks and chains them automatically.
+The agent exposes a small set of **powerful primitives** (36 tools, plus 3 env-gated control tools, 4 env-gated cross-source Postgres tools, and 2 env-gated PeerDB tools). Anything without a dedicated tool is done by writing SQL with the `query` tool, guided by a **skill** recipe — or by asking `search_tools` which tool fits. You never call tools directly — the agent picks and chains them automatically.
 
 ## Tools
 
@@ -36,7 +36,7 @@ The agent exposes a small set of **powerful primitives** (33 tools, plus 3 env-g
 
 Everything else (expensive-query rankings, query patterns, anomalies, table-design advice, settings, logs, replication queue, ZooKeeper, users…) is done with `query` plus the relevant skill recipe — so the agent keeps full reach with a much smaller, more reliable tool surface. Not sure which primitive covers a request? Ask `search_tools`; it returns the matching tool names with when to use each, and only tools that are actually available in the conversation.
 
-<Callout type="warn" title="Control tools are off by default">
+<Callout type="warn" title="Control tools: on for self-hosted, off in cloud">
 Control tools (`kill_query`, `kill_mutation`, `optimize_table`) are on by default in self-hosted and off in cloud; `AGENT_ENABLE_CONTROL_TOOLS` overrides that (anonymous cloud visitors never get them). The agent always confirms before using them.
 </Callout>
 
@@ -52,13 +52,13 @@ The Postgres tools (`run_postgres_select_query`, `get_postgres_metrics`, `list_p
 
 | Tool | Description | Notes |
 |---|---|---|
-| `query` | Execute a read-only SQL query on ClickHouse. | SELECT / WITH / DESCRIBE / EXPLAIN only. Write statements are rejected. Results are capped at 1000 rows (`truncated: true` + a note when hit) — add your own `LIMIT` or aggregation for larger result sets. |
+| `query` | Execute a read-only SQL query on ClickHouse. | SELECT / WITH / DESCRIBE / EXPLAIN only. Write statements are rejected. Results are capped at 200 rows and 16 KB (`truncated: true` + a note when hit) — add your own `LIMIT` or aggregation for larger result sets. |
 | `list_databases` | List all databases with engine and comment metadata. | |
 | `list_tables` | List tables in a database with row counts and size. | |
 | `get_table_schema` | Get column definitions for a specific table. | |
 | `explore_table_schema` | Three-mode exploration: no args → databases; database only → tables; database + table → full schema with indexes and keys. | |
 | `get_running_queries` | Currently running queries ordered by elapsed time. Query text is truncated to 2000 characters. | Reads `system.processes`. |
-| `get_slow_queries` | Slowest completed queries from the last 1 hour by default (`lastHours` override). Query text is truncated to 2000 characters so it can be passed to `explain_query`. | Reads `system.query_log` (`QueryFinish`, `is_initial_query = 1`, `event_time` window). |
+| `get_slow_queries` | Slowest completed queries from the last 1 hour by default (`lastHours` override). Query text is truncated to 2000 characters so it can be passed to `explain_query`. | Reads `system.query_log` (`QueryFinish`, `is_initial_query = 1`, `event_date` / `event_time` window). |
 | `list_slow_query_patterns` | Normalized slow query patterns — `system.query_log` grouped by `normalized_query_hash`, with calls, total/avg/p50/p95/p99/max duration, CPU time, peak memory, read/write bytes, errors, and cache-hit ratio per pattern. | Read-only. Use for "which query shape is expensive overall" — unlike `get_slow_queries`, which ranks individual executions. First step of the `query-optimization` diagnose loop. |
 | `get_failed_queries` | Recent failed queries from the last 24 hours by default (`lastHours` override). Query text is truncated to 2000 characters. | Reads `system.query_log`. |
 | `explain_query` | EXPLAIN PLAN / PIPELINE / PLAN with indexes for a query. | |
@@ -91,7 +91,7 @@ The Postgres tools (`run_postgres_select_query`, `get_postgres_metrics`, `list_p
 | `kill_query` | Kill a running query by `query_id`. | **DESTRUCTIVE.** Gated by `AGENT_ENABLE_CONTROL_TOOLS` (default on self-hosted, off in cloud). Agent always confirms first. |
 | `kill_mutation` | Cancel a running mutation on a table. | **DESTRUCTIVE.** Gated by `AGENT_ENABLE_CONTROL_TOOLS` (default on self-hosted, off in cloud). Agent always confirms first. |
 | `optimize_table` | Trigger an OPTIMIZE on a table to force merges. | **DESTRUCTIVE.** Gated by `AGENT_ENABLE_CONTROL_TOOLS` (default on self-hosted, off in cloud). Agent always confirms first. |
-| `run_postgres_select_query` | Execute a read-only SQL query against a Postgres source (`pgHostId`). | Integration-gated: on when a Postgres source is reachable or `CHM_FEATURE_POSTGRES_SOURCE=true`. SELECT / WITH / SHOW / EXPLAIN / TABLE / VALUES only — writes and multi-statement strings are rejected and the session is pinned read-only. Results capped (default 1000 rows) with a `truncated` flag + note. |
+| `run_postgres_select_query` | Execute a read-only SQL query against a Postgres source (`pgHostId`). | Integration-gated: on when a Postgres source is reachable or `CHM_FEATURE_POSTGRES_SOURCE=true`. SELECT / WITH / SHOW / EXPLAIN / TABLE / VALUES only — writes and multi-statement strings are rejected and the session is pinned read-only. Results capped (default 200 rows, 16 KB) with a `truncated` flag + note. |
 | `get_postgres_metrics` | Postgres health for a source (`pgHostId`): version, uptime, connection counts by state with `max_connections` + saturation %, buffer-cache hit ratio, transaction commit/rollback + deadlocks, database size, and replication status. | Integration-gated: on when a Postgres source is reachable or `CHM_FEATURE_POSTGRES_SOURCE=true`. Reads `pg_stat_activity`, `pg_settings`, `pg_stat_database`, `pg_stat_replication`. The Postgres analog of `get_metrics`. |
 | `list_postgres_slow_query_patterns` | Top normalized slow-query patterns from `pg_stat_statements` (`pgHostId`): calls, total/mean exec time, rows, shared-buffer cache-hit ratio, WAL bytes. | Integration-gated: on when a Postgres source is reachable or `CHM_FEATURE_POSTGRES_SOURCE=true`. Returns an informative message (not an error) when the `pg_stat_statements` extension is not installed. The Postgres analog of `list_slow_query_patterns`. |
 | `get_postgres_table_stats` | Per-table health for a source (`pgHostId`): worst dead-tuple bloat (dead vs live, dead %, last vacuum/autovacuum/analyze) and unused indexes (`idx_scan = 0`, excluding PK/unique, with on-disk size). | Integration-gated: on when a Postgres source is reachable or `CHM_FEATURE_POSTGRES_SOURCE=true`. Reads `pg_stat_user_tables`, `pg_stat_user_indexes`, `pg_index`. The per-table companion to `get_postgres_metrics`. |

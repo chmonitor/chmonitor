@@ -81,7 +81,7 @@ export function createQueryTools(hostId: number) {
             FROM system.query_log
             WHERE type = 'QueryFinish'
               AND is_initial_query = 1
-              AND event_date >= today() - toUInt32({lastHours:UInt32} / 24)
+              AND event_date >= toDate(now() - INTERVAL {lastHours:UInt32} HOUR)
               AND event_time > now() - INTERVAL {lastHours:UInt32} HOUR
             ORDER BY query_duration_ms DESC
             LIMIT {limit:UInt32}
@@ -141,7 +141,7 @@ export function createQueryTools(hostId: number) {
               substring(query, 1, 2000) AS query
             FROM system.query_log
             WHERE type = 'ExceptionWhileProcessing'
-              AND event_date >= today() - toUInt32({lastHours:UInt32} / 24)
+              AND event_date >= toDate(now() - INTERVAL {lastHours:UInt32} HOUR)
               AND event_time > now() - INTERVAL {lastHours:UInt32} HOUR
             ORDER BY event_time DESC
             LIMIT {limit:UInt32}

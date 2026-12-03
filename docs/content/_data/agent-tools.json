@@ -36,7 +36,7 @@
       "title": "Get Running Queries"
     },
     {
-      "description": "Get the slowest completed queries from the query log, ordered by duration.",
+      "description": "Get the slowest completed queries from the query log within a recent time window (default last 24 hours), ordered by duration.",
       "name": "get_slow_queries",
       "title": "Get Slow Queries"
     },

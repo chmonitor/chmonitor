@@ -13,7 +13,12 @@
 
 import { z } from 'zod'
 
-import { capResultRows, truncationNote } from './helpers'
+import {
+  capResultRows,
+  MAX_QUERY_RESULT_ROWS,
+  MAX_RESULT_BYTES,
+  truncationNote,
+} from './helpers'
 import { pgHostIdSchema, runPostgresReadOnly } from './postgres-helpers'
 import { dynamicTool } from 'ai'
 
@@ -48,7 +53,7 @@ export function createPostgresQueryTools() {
           .max(1000)
           .optional()
           .describe(
-            'Optional cap on rows returned to the model (default 1000).'
+            `Optional cap on rows returned to the model (default ${MAX_QUERY_RESULT_ROWS}, max 1000). The result is also capped at ${MAX_RESULT_BYTES / 1024} KB.`
           ),
       }),
       execute: async (input: unknown) => {
