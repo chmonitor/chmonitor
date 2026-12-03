@@ -8,7 +8,6 @@
  *
  * Writes to:
  *   docs/content/reference/support-matrix.mdx
- *   docs/versions/v0.3/reference/support-matrix.mdx
  */
 
 import { LTS_VERSIONS, SUPPORTED_MAJOR_VERSIONS } from './ch-schema/constants'
@@ -158,6 +157,8 @@ Long-term support (LTS) releases — currently ${LTS_VERSIONS.join(', ')} — ar
 `
 }
 
+export const OUTPUT_PATH = 'docs/content/reference/support-matrix.mdx'
+
 function writeFile(path: string, content: string) {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, content, 'utf8')
@@ -173,16 +174,10 @@ function main() {
 
   const content = render(versions)
 
-  const outputs = [
-    'docs/content/reference/support-matrix.mdx',
-    'docs/versions/v0.3/reference/support-matrix.mdx',
-  ]
-
-  for (const output of outputs) {
-    writeFile(output, content)
-  }
+  writeFile(OUTPUT_PATH, content)
 
   console.log('\n✓ Support matrix generated successfully!')
 }
 
-main()
+// Only run when executed directly, so tests can import OUTPUT_PATH.
+if (import.meta.main) main()
