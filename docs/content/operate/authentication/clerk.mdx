@@ -1,10 +1,11 @@
 ---
 title: Clerk
-description: Authenticate chmonitor users with Clerk — browser sign-in via __session cookie, with optional public read-only mode and MCP OAuth support.
+seoTitle: Sign in to chmonitor with Clerk
+description: Add Clerk sign-in to the chmonitor ClickHouse dashboard: set the keys, rebuild, and optionally allow anonymous read-only access and MCP OAuth.
 icon: UserCheck
 ---
 
-Use Clerk when you want browser-based sign-in with user accounts. The browser authenticates via a Clerk `__session` cookie, verified networklessly on each `/api/v1/*` call. The MCP server additionally accepts Clerk OAuth bearer tokens.
+To add sign-in with user accounts, set `CHM_AUTH_PROVIDER=clerk` plus your Clerk publishable and secret keys, then rebuild. The browser authenticates via a Clerk `__session` cookie, verified networklessly on each `/api/v1/*` call. The MCP server additionally accepts Clerk OAuth bearer tokens.
 
 - Browser clients sign in through Clerk's hosted UI.
 - The `__session` cookie is sent automatically same-origin and verified on the server using the Clerk secret key — no network call per request.
@@ -143,6 +144,24 @@ The flag only applies to the `clerk` provider — `none` is already fully public
 `proxy` fronts its own auth. It is off by default, so existing locked-down Clerk
 deployments are unchanged. The client reads these flags from `GET /api/v1/config`
 (`capabilities.read` / `capabilities.write`) to decide what to surface.
+
+## FAQ
+
+### Why do I see the dashboard but no data after enabling Clerk?
+
+Clerk gates every `/api/v1/*` request by default, so an anonymous visitor gets `401` on each data call. Sign in, or set `CHM_CLERK_PUBLIC_READ=true` to let anonymous visitors read monitoring data. See [Public read-only mode](#public-read-only-mode).
+
+### Why is there no sign-in button after setting the keys?
+
+The publishable key must be present at build time. Set `CHM_AUTH_PROVIDER=clerk` and `CHM_CLERK_PUBLISHABLE_KEY` before `pnpm run build`, then redeploy. Only `CLERK_SECRET_KEY` is read at runtime.
+
+### Can MCP clients use Clerk instead of an API key?
+
+Yes. `/api/mcp` accepts Clerk OAuth bearer tokens using the same `CLERK_SECRET_KEY`, so no extra configuration is needed. See [MCP server](/reference/mcp-server).
+
+### Does public read-only mode let anonymous users run queries?
+
+No. Anonymous visitors can read predefined monitoring data only. The AI agent, control actions and arbitrary SQL still return `401` until the user signs in or presents a `chm_` key.
 
 ## Related
 

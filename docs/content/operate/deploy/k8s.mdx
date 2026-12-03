@@ -1,10 +1,11 @@
 ---
 title: Kubernetes
-description: Deploy chmonitor on Kubernetes with the vendored Helm chart or kustomize overlays, with health probes, autoscaling, and secrets management.
+seoTitle: ClickHouse monitoring on Kubernetes with Helm
+description: Install chmonitor on Kubernetes with Helm or kustomize: ClickHouse settings, ingress, health probes, autoscaling, and secrets.
 icon: Hexagon
 ---
 
-Run chmonitor on Kubernetes with the vendored Helm chart or raw kustomize manifests. Same image (`ghcr.io/chmonitor/chmonitor:X.Y.Z`), port `3000`, non-root `app` user (uid/gid `1001`), same health probes.
+To run chmonitor on Kubernetes, add the Helm repo and run `helm install my-chm chmonitor/chmonitor --set clickhouse.host=... --set clickhouse.user=... --set clickhouse.password=...`. Raw kustomize manifests are the no-Helm alternative. Same image (`ghcr.io/chmonitor/chmonitor:X.Y.Z`), port `3000`, non-root `app` user (uid/gid `1001`), same health probes.
 
 ```mermaid
 flowchart LR
@@ -128,15 +129,15 @@ kubectl apply -k deploy/kubernetes/base
 kubectl port-forward svc/chmonitor 3000:3000
 ```
 
-Keep environment differences in an overlay:
+Keep environment differences in an overlay. The repo ships only `deploy/kubernetes/base`; the overlay below is an example you create yourself (for example in your own config repo):
 
 ```yaml
-# deploy/kubernetes/overlays/prod/kustomization.yaml
+# overlays/prod/kustomization.yaml  (example, not in this repo)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: monitoring
 resources:
-  - ../../base
+  - ../../base   # path to deploy/kubernetes/base from your overlay
 images:
   - name: ghcr.io/chmonitor/chmonitor
     newTag: X.Y.Z
@@ -319,7 +320,7 @@ In `values.yaml` or the kustomize overlay.
 helm upgrade my-chm ./deploy/helm/chmonitor -f values.yaml
 
 # kustomize
-kubectl apply -k deploy/kubernetes/overlays/prod
+kubectl apply -k <path-to-your-overlay>
 ```
 </Step>
 
@@ -344,9 +345,27 @@ helm template release ./deploy/helm/chmonitor | kubeconform -strict -summary
 kubectl kustomize deploy/kubernetes/base | kubeconform -strict -summary
 ```
 
+## FAQ
+
+### Which probes does the chmonitor Helm chart use?
+Liveness uses `GET /healthz`, which always returns `200` while the process runs. Readiness uses `GET /api/healthz`, which returns `503` when no ClickHouse host answers, so a ClickHouse outage removes pods from the Service without restarting them.
+
+### Why is my pod in CrashLoopBackOff?
+The usual cause is an old image that predates the `/healthz` route, so liveness gets a `404`. Pin `image.tag` to a release version instead of `latest`, and check the pod logs for ClickHouse connection errors.
+
+### How do I pass ClickHouse credentials safely?
+Put `CLICKHOUSE_HOST`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD` in a Secret, not a ConfigMap. The chart maps `clickhouse.*` values to those names, and `extraEnv` can reference a Secret with `secretKeyRef`.
+
+### Can I run more than one replica?
+Yes. The dashboard is stateless, so set `autoscaling.enabled` or `replicaCount` above one. See [Autoscaling](#autoscaling).
+
+### How do I expose chmonitor through Traefik?
+Use an `IngressRoute` or the chart's `ingress` values with `className: traefik`. See [Traefik](/operate/deploy/traefik) for both, plus ForwardAuth SSO.
+
 ## Related
 
 <Cards>
+  <Card title="Traefik" href="/operate/deploy/traefik" description="Expose chmonitor through Traefik, with optional ForwardAuth SSO." />
   <Card title="Health alerts on Kubernetes" href="/guide/guides/health-alerts-kubernetes" description="Set up webhook alerts with the Helm chart." />
   <Card title="Production checklist" href="/operate/deploy/production-checklist" description="Harden and validate before going live." />
   <Card title="Authentication" href="/operate/authentication" description="Configure none / clerk / proxy auth providers." />

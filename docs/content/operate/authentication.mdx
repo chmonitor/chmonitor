@@ -1,10 +1,22 @@
 ---
 title: Authentication
-description: Two-layer auth system for chmonitor — choose a browser auth provider and an optional API key layer for programmatic access.
+seoTitle: ClickHouse dashboard authentication options
+description: Choose how to secure the chmonitor ClickHouse dashboard: public, Clerk, Cloudflare Access, trusted proxy headers, plus chm_ API keys for scripts.
 icon: ShieldCheck
 ---
 
-chmonitor has two independent auth layers that work together on every `/api/v1/*` route. A request is allowed when **either** layer accepts it. The only fully public setup is `CHM_AUTH_PROVIDER=none` with no `CHM_API_KEY_SECRET`.
+To secure chmonitor, set `CHM_AUTH_PROVIDER` to pick how browsers sign in, and set `CHM_API_KEY_SECRET` to let scripts, CI and MCP clients use `chm_` Bearer tokens. The two layers work together on every `/api/v1/*` route: a request is allowed when **either** accepts it. The only fully public setup is `CHM_AUTH_PROVIDER=none` with no `CHM_API_KEY_SECRET`.
+
+## Which auth method should I use?
+
+| Situation | Recommended setup |
+|---|---|
+| Local dev or internal network, no login needed | [Public](/operate/authentication/public) (`none`), the default |
+| Hosted dashboard with user accounts and sign-in | [Clerk](/operate/authentication/clerk) |
+| Behind Cloudflare Access | [Cloudflare Access](/operate/authentication/cloudflare-access) (`proxy` provider) |
+| Behind nginx or an ingress that sends one identity header | [Trusted header](/operate/authentication/trusted-header) (`proxy` provider) |
+| Behind oauth2-proxy, Dex, Authelia or Traefik ForwardAuth, with groups | [Trusted proxy](/operate/authentication/trusted-proxy) (`trusted` provider) |
+| MCP clients, scripts, CI pipelines | [API keys](/operate/authentication/api-keys): add `CHM_API_KEY_SECRET` alongside any provider |
 
 <Mermaid chart={`flowchart TD
   R["/api/v1/* request"] --> P{auth=none AND\nno API key secret?}
@@ -31,17 +43,6 @@ chmonitor has two independent auth layers that work together on every `/api/v1/*
 | Proxy → Cloudflare Access | `proxy` provider | `Cf-Access-Jwt-Assertion` JWT | — |
 | Proxy → trusted header (bare subject) | `proxy` provider | `X-Forwarded-User` + shared secret | shared secret header |
 | Proxy → trusted headers (full profile) | `trusted` provider | forwarded headers (oauth2-proxy / Dex / Authelia) | shared secret header |
-
-## Which one should I use?
-
-| Situation | Recommended setup |
-|---|---|
-| Local dev or internal network, no login needed | Public (`none`) — default |
-| Hosted dashboard with user accounts and sign-in | Clerk |
-| Behind Cloudflare Access | Proxy — `cloudflare-access` |
-| Behind nginx/SSO with a bare identity header | Proxy — `trusted-header` |
-| Behind oauth2-proxy / Dex / Authelia / Traefik ForwardAuth | Trusted (`trusted`) |
-| MCP clients, scripts, CI pipelines | API key (`CHM_API_KEY_SECRET`) — add alongside any provider |
 
 ## How enforcement decides
 
@@ -98,6 +99,24 @@ in config. `chm auth login` probes `GET /api/v1/auth/cli` and follows
     description="trusted provider — full profile from forwarded headers. Works with oauth2-proxy, Dex, Authelia."
   />
 </Cards>
+
+## FAQ
+
+### Is chmonitor authenticated by default?
+
+No. With `CHM_AUTH_PROVIDER` unset (`none`) and no `CHM_API_KEY_SECRET`, every route is open to anyone who can reach the server. Add a provider or an API key secret before exposing it beyond a trusted network.
+
+### Can I use an auth provider and API keys together?
+
+Yes. The API key layer is independent of the provider. A valid `chm_` Bearer token is allowed first; if it is missing or invalid, the active provider's check runs.
+
+### What is the difference between the proxy and trusted providers?
+
+`proxy` reads a single identity header guarded by a shared secret, or verifies a Cloudflare Access JWT. `trusted` builds a full profile (name, email, groups) from several forwarded headers and can restrict access by group. See [Trusted header](/operate/authentication/trusted-header) and [Trusted proxy](/operate/authentication/trusted-proxy).
+
+### Which requests skip authentication?
+
+Only the paths listed under "How enforcement decides" above: API key issuance, CLI auth discovery, the device login flow, and the OpenAPI document. Everything else under `/api/v1/*` fails closed with a `401`.
 
 ## Related
 

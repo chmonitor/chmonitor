@@ -1,14 +1,12 @@
 ---
 updated: 2026-10-11
-description: Read-only PeerDB Mirrors and Peers section — configure PEERDB_API_URL to surface replication status, throughput, and lag without mutating PeerDB.
+description: See PeerDB mirrors, peers, replication lag and slot health in chmonitor, read-only. Set PEERDB_API_URL to enable it and to alert on lag.
 icon: Replace
 title: PeerDB Monitoring
+seoTitle: Monitor PeerDB mirrors and replication lag
 ---
 
-CHM includes an optional, **view-only** PeerDB section (Mirrors and Peers) that
-surfaces replication status, throughput, lag, and per-mirror detail from a
-[PeerDB](https://docs.peerdb.io) deployment. CHM never mutates PeerDB — it
-proxies a read-only allowlist of the PeerDB REST API.
+chmonitor shows PeerDB mirrors and peers (replication status, throughput, lag, slot health and per-mirror detail) in a read-only `/peerdb` section. Set `PEERDB_API_URL` to turn it on. chmonitor never changes anything in [PeerDB](https://docs.peerdb.io); it proxies a read-only allowlist of the PeerDB REST API.
 
 **Further reading**: see the [blog post](https://chmonitor.dev/blog/peerdb-monitoring)
 for why CDC pipelines need this kind of monitoring — lag, replication-slot
@@ -110,8 +108,8 @@ The header shows a status pill that distinguishes:
 ## Security
 
 <Callout type="info" title="Read-only proxy">
-CHM proxies only a **read-only allowlist** of PeerDB endpoints
-(`app/api/v1/peerdb/[...slug]`). Mutating endpoints (create/drop/pause, alert
+chmonitor proxies only a **read-only allowlist** of PeerDB endpoints
+(`apps/dashboard/src/routes/api/v1/peerdb/$.ts`). Mutating endpoints (create/drop/pause, alert
 config, maintenance) are rejected with `403`. The PeerDB credential is attached
 server-side and never reaches the browser bundle, and secret-shaped peer config
 fields are masked in the UI.
@@ -342,7 +340,7 @@ The ClickHouse sweep is unaffected. See
 |---|---|
 | Every PeerDB check reports errored on a large fleet | The sweep is timing out against the PeerDB catalog. Add the `flow_errors (flow_name, error_type)` index above, and lower `PEERDB_SWEEP_CONCURRENCY`. |
 | Pill shows **Auth failed** | Wrong `PEERDB_PASSWORD`. For the PeerDB UI, use the UI login password; for a raw flow-api, match its configured password (or leave empty). |
-| Pill shows **Unreachable** | `PEERDB_API_URL` host/port wrong, or the API is not reachable from the CHM server. |
+| Pill shows **Unreachable** | `PEERDB_API_URL` host/port wrong, or the API is not reachable from the chmonitor server. |
 | Mirrors load but charts are empty | The mirror has no recent CDC graph/batch data yet, or the PeerDB version doesn't expose those endpoints. |
 | Large fleets show partial KPI totals | Per-row metrics load lazily above 24 mirrors; the Throughput/Rows-synced cards label how many mirrors are loaded. Expand a row to load its metrics. |
 | Alert sweep reports `peerdb-coverage:partial` | The tick ran out of budget (or `PEERDB_SWEEP_MAX_MIRRORS` is set) before reading every mirror. Raise `PEERDB_SWEEP_BUDGET_MS`, lower `PEERDB_SWEEP_CONCURRENCY` if reads are timing out, or unset `PEERDB_SWEEP_MAX_MIRRORS`. See [Partial coverage](#partial-coverage). |
@@ -354,6 +352,16 @@ The ClickHouse sweep is unaffected. See
     title="Feature Permissions"
     href="/operate/advanced/feature-permissions"
     description="Gate or disable the PeerDB section with CHM_FEATURE_PEERDB_ACCESS and CHM_FEATURE_PEERDB_ENABLED."
+  />
+  <Card
+    title="PeerDB features"
+    href="/guide/features/peerdb"
+    description="The PeerDB pages in the dashboard."
+  />
+  <Card
+    title="Health alerts"
+    href="/guide/features/health"
+    description="How the health sweep sends alerts, including PeerDB mirrors."
   />
   <Card
     title="Environment Variables"

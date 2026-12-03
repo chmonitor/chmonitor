@@ -1,10 +1,11 @@
 ---
-description: Deploy chmonitor to Vercel — legacy guide for the Next.js v0.2 build; v0.3+ targets Cloudflare Workers or Docker.
+description: chmonitor v0.3+ is not supported on Vercel; use Cloudflare Workers or Docker. This legacy guide covers only the Next.js v0.2 build.
 icon: Triangle
 title: Vercel
+seoTitle: Deploy chmonitor to Vercel (legacy, v0.2)
 ---
 
-Deploy chmonitor to Vercel using the **legacy Next.js** build. Vercel auto-deploys on push to `main` and inlines client env at build time.
+chmonitor v0.3 and later is not supported on Vercel (the repo has no Vercel config); deploy it to [Cloudflare Workers](/operate/deploy/cloudflare) or [Docker](/operate/deploy/docker) instead. The rest of this page is a legacy guide for the Next.js v0.2 build, which Vercel auto-deploys on push to `main`.
 
 <Callout type="warn" title="Legacy guide — Next.js v0.2 only">
 This guide targets the **legacy Next.js build (v0.2 and earlier)**. The current app (`apps/dashboard`, TanStack Start, v0.3+) is designed for Cloudflare Workers. If you run v0.3+, use [Cloudflare Workers](/operate/deploy/cloudflare) or [Docker](/operate/deploy/docker).
@@ -52,7 +53,7 @@ Click **Deploy** or push to `main`.
 Required: `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`.
 
 Set `CHM_*` once ([Environment variables](/reference/environment-variables)).
-Do not set `VITE_*` or `NEXT_PUBLIC_*` as operator config — the current app is TanStack Start.
+Never put secrets in `VITE_*`; set the canonical `CHM_*` name instead.
 
 Template: [`apps/dashboard/.env.example`](https://github.com/chmonitor/chmonitor/blob/main/apps/dashboard/.env.example).
 

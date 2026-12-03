@@ -1,10 +1,11 @@
 ---
 title: Cloudflare Workers
-description: Deploy chmonitor to Cloudflare Workers for globally distributed, serverless hosting with optional D1 and Cron Trigger support.
+seoTitle: Deploy chmonitor to Cloudflare Workers
+description: Deploy chmonitor to Cloudflare Workers with pnpm run cf:deploy:self: wrangler secrets, optional D1 and KV bindings, and cron health checks.
 icon: Cloud
 ---
 
-Deploy to Cloudflare Workers — globally cached, serverless, no servers. The dashboard (`apps/dashboard`) uses `@cloudflare/vite-plugin` for a native Workers bundle. Self-hosted deploy is `pnpm run cf:deploy:self`: a plain `vite build` (self-hosted defaults, no cloud mode) followed by `wrangler deploy` with your own `wrangler.toml`.
+To deploy chmonitor to Cloudflare Workers, set your ClickHouse secrets with `wrangler secret put` and run `pnpm run cf:deploy:self` in `apps/dashboard`. It runs a plain `vite build` (self-hosted defaults, no cloud mode) and then `wrangler deploy` with your own `wrangler.toml`. The dashboard uses `@cloudflare/vite-plugin` for a native Workers bundle.
 
 ```mermaid
 flowchart LR
@@ -119,7 +120,7 @@ Required: `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`.
 
 Template: [`apps/dashboard/.env.example`](https://github.com/chmonitor/chmonitor/blob/main/apps/dashboard/.env.example).
 Full names: [Environment variables](/reference/environment-variables).
-Auth: [Authentication](/operate/authentication). Conversations: [Conversation storage](/operate/advanced/agent-conversation-storage).
+Auth: [Authentication](/operate/authentication). Conversations: [Conversation history](/guide/ai-agent/conversation-history).
 
 ## Deploy
 

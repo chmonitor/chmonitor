@@ -1,12 +1,11 @@
 ---
-description: chmonitor writes its own usage events to a ClickHouse table — configure the target table, required grants, and how to suppress writes.
+description: chmonitor writes its own dashboard usage events to a table in your ClickHouse. Set EVENTS_TABLE_NAME, grant INSERT, or use a Null table to stop it.
 icon: LineChart
 title: Self-Tracking
+seoTitle: Dashboard usage events table in ClickHouse
 ---
 
-chmonitor writes events to a ClickHouse table as users interact with the
-dashboard. This self-tracking data lets you audit dashboard usage, debug
-unexpected behavior, and see which pages and queries are most active.
+Self-tracking is chmonitor writing its own usage events (page visits, query runs and actions) to a ClickHouse table you control, `system.monitoring_events` by default. The data stays in your ClickHouse; use it to audit dashboard usage, debug unexpected behavior and see which pages and queries are most active.
 
 <Mermaid chart={`flowchart LR
   U[User action] --> D[Dashboard]
@@ -99,6 +98,16 @@ Inserts succeed instantly and no data is retained.
     title="Environment Variables — Query Execution"
     href="/reference/environment-variables#query-execution"
     description="Reference for EVENTS_TABLE_NAME and CLICKHOUSE_DATABASE."
+  />
+  <Card
+    title="Product Telemetry"
+    href="/operate/advanced/telemetry"
+    description="Anonymous, on-by-default usage counts sent to chmonitor's own collector. A different system."
+  />
+  <Card
+    title="Product Analytics"
+    href="/operate/advanced/product-analytics"
+    description="Opt-in, off-by-default PostHog funnel analytics."
   />
   <Card
     title="Query History"

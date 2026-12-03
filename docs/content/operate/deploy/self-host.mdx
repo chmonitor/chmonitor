@@ -1,11 +1,12 @@
 ---
 title: Self-host (Node / standalone)
-description: Run chmonitor on any server using Node.js — bare VMs, dedicated servers, or any environment where you manage the process directly.
+seoTitle: Self-host chmonitor on a Node.js server
+description: Run chmonitor on a VM or dedicated server with Node.js and pnpm: set the ClickHouse env vars, build, start, and keep it up with systemd.
 icon: Server
 updated: 2026-10-11
 ---
 
-Run chmonitor on any server using Node.js — bare VMs, dedicated servers, or anywhere you manage the process.
+To self-host chmonitor on a server, set `CLICKHOUSE_HOST`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD`, then run `pnpm install && pnpm run build && pnpm run start`. The dashboard listens on port 3000. Use this path for bare VMs and dedicated servers where you manage the process yourself.
 
 ```mermaid
 flowchart LR
@@ -18,7 +19,7 @@ flowchart LR
 
 ## Prerequisites
 
-- Node.js and pnpm (`pnpm@10.18.0`, via corepack) on the server.
+- Node.js 22.22.1 or later and pnpm (`pnpm@10.18.0`, via corepack) on the server.
 - A reachable ClickHouse endpoint with a monitoring user.
 - A process supervisor (systemd) and, optionally, a reverse proxy (nginx).
 

@@ -1,10 +1,11 @@
 ---
 title: Feature Permissions
-description: Hide or protect specific dashboard sections per-feature using config files or environment variables, without changing application code.
+seoTitle: Hide or restrict ClickHouse dashboard features
+description: Hide a chmonitor feature or require login for it with CHM_FEATURE_<ID>_ACCESS and _ENABLED env vars or a TOML/YAML file, no code changes.
 icon: Lock
 ---
 
-Feature permissions let you hide or protect specific dashboard sections without changing application code. Features are enabled and public by default — except the **AI agent** (`agent`) and **control actions** (`actions`), which default to `authenticated`. Configure only what needs different behavior.
+Feature permissions hide a chmonitor dashboard section or require sign-in for it, using `CHM_FEATURE_<ID>_ACCESS`, `CHM_FEATURE_<ID>_ENABLED`, or a TOML/YAML file at `CHM_CONFIG_FILE`. No code changes are needed. Features are enabled and public by default — except the **AI agent** (`agent`) and **control actions** (`actions`), which default to `authenticated`. Configure only what needs different behavior.
 
 Permissions also carry a **read / write** classification. Reads are predefined monitoring data; writes are the AI agent, control actions, and arbitrary SQL execution. Under `auth=clerk` with [`CHM_CLERK_PUBLIC_READ`](/operate/authentication/clerk#public-read-only-mode), anonymous visitors may perform reads but never writes; with `auth=none` everyone may do both.
 
@@ -41,7 +42,9 @@ Configuration is layered. Later sources win over earlier ones:
 
 ### Config file (`CHM_CONFIG_FILE`)
 
-Point `CHM_CONFIG_FILE` at a TOML or YAML file. Feature names are lowercase in the file.
+Point `CHM_CONFIG_FILE` at a TOML or YAML file; a `.toml` extension is parsed as TOML, anything else as YAML. Feature names are lowercase in the file.
+
+The file is read by the Node server (Docker, Kubernetes, self-host). Cloudflare Workers have no local filesystem, so the file is ignored there and only environment variables apply. A malformed file or an invalid entry is skipped with a logged warning; valid entries in the same file still apply.
 
 <Tabs items={['TOML', 'YAML']}>
 <Tab value="TOML">
@@ -81,6 +84,15 @@ features:
 
 Env vars override the config file. Feature ids are uppercase in env var names.
 
+Every feature id in [Supported feature ids](#supported-feature-ids) has two override variables, built from the same pattern:
+
+| Variable | Values | Effect |
+|---|---|---|
+| `CHM_FEATURE_<ID>_ACCESS` | `public`, `guest`, `authenticated` | Who can use the feature. Invalid values are ignored. |
+| `CHM_FEATURE_<ID>_ENABLED` | `true` or `false` | Turns the feature on or off. |
+
+Replace `<ID>` with the uppercase id: `overview`, `agent`, `insights`, `health`, `queries`, `tables`, `metrics`, `dashboard`, `security`, `logs`, `settings`, `billing`, `cluster`, `operations`, `actions`, `mcp`, `peerdb`, `docs`, `about` (19 ids). For example, `CHM_FEATURE_AGENT_ACCESS` and `CHM_FEATURE_PEERDB_ENABLED`.
+
 ```bash
 # Disable many features at once
 CHM_DISABLED_FEATURES=settings,insights
@@ -114,7 +126,6 @@ Use these ids in TOML/YAML (lowercase) or env vars (uppercase):
 | `security` | `/security` |
 | `logs` | `/logs` |
 | `settings` | `/settings` |
-
 | `mcp` | MCP server feature area |
 | `docs` | `/docs` |
 | `about` | `/about` |
@@ -163,7 +174,7 @@ CLERK_SECRET_KEY=sk_live_your_key
 ```
 
 <Callout type="warn" title="Build-time vars">
-`VITE_*` vars are build-time inlined — set them before running `pnpm run build`. See [Migrate to v0.3](/reference/migrating/v0-3) if you are upgrading from the legacy Next.js app and need the old `NEXT_PUBLIC_*` names.
+Client values derived from `CHM_*` (the `VITE_*` names) are inlined at build time, so set them before running `pnpm run build`. Never put secrets in `VITE_*` variables. Upgrading from the legacy Next.js app? See [Migrate to v0.3](/reference/migrating/v0-3).
 </Callout>
 </Tab>
 <Tab value="Agent API token">
@@ -239,4 +250,5 @@ alert settings are unavailable — add `DATABASE_URL` to enable them.
   <Card title="Authentication" href="/operate/authentication" description="Auth providers and API keys." />
   <Card title="Environment Variables — Feature Permissions" href="/reference/environment-variables#feature-permissions" description="Full env var reference." />
   <Card title="Features" href="/guide/features" description="What each feature does." />
+  <Card title="Production checklist" href="/operate/deploy/production-checklist" description="Auth, secrets and access to set before exposing chmonitor." />
 </Cards>

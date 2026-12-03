@@ -1,10 +1,11 @@
 ---
-description: Put chmonitor behind Traefik as a reverse proxy on Kubernetes or Docker, with optional ForwardAuth for SSO via oauth2-proxy.
+description: Put chmonitor behind Traefik on Kubernetes or Docker: IngressRoute or labels, TLS, and optional ForwardAuth SSO with oauth2-proxy.
 icon: Network
 title: Traefik
+seoTitle: Traefik reverse proxy for chmonitor
 ---
 
-Run chmonitor behind [Traefik](https://traefik.io/) as reverse proxy / ingress. Same pattern on Kubernetes (IngressRoute or Ingress) and Docker (container labels).
+To run chmonitor behind [Traefik](https://traefik.io/), route your hostname to chmonitor's port `3000` with an `IngressRoute` or `Ingress` on Kubernetes, or with container labels on Docker. Add a ForwardAuth middleware if you want SSO.
 
 Traefik handles TLS, routing, and — with [oauth2-proxy](/operate/authentication/trusted-proxy) — authentication. chmonitor can stay on `none` and trust the forwarded identity.
 

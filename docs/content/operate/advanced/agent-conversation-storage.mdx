@@ -1,18 +1,7 @@
 ---
 title: Agent Conversation Storage
-description: Conversation history persistence has moved — find backend setup, env vars, and store selection on the dedicated AI agent pages.
+description: Where to configure chmonitor AI agent conversation storage: the Conversation History and Store Backends pages cover env vars and backends.
 icon: Database
 ---
 
-This page has moved. Conversation history persistence is now documented on the dedicated AI agent pages.
-
-<Callout type="info" title="Content relocated">
-Backend-specific env vars, auto-selection order, Cloudflare setup commands, and Postgres connection strings are now fully covered on the two pages linked below.
-</Callout>
-
-## Related
-
-<Cards>
-  <Card title="Conversation History" href="/guide/ai-agent/conversation-history" description="How history works, the persistence model, and how to enable server-side storage." />
-  <Card title="Store Backends" href="/guide/ai-agent/conversation-history/backends" description="Per-backend setup for AgentState, Cloudflare D1, Durable Object, ClickHouse, Postgres, memory, and localStorage." />
-</Cards>
+Agent conversation storage is documented on [Conversation history](/guide/ai-agent/conversation-history) (how persistence works and how to turn on server-side storage) and [Store backends](/guide/ai-agent/conversation-history/backends) (per-backend setup and env vars). To keep state in your own ClickHouse or Postgres, see [state backends](/operate/advanced/state-backends).

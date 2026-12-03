@@ -1,10 +1,11 @@
 ---
 title: Docker
-description: Run chmonitor as a Docker container or Compose service — the fastest path to a self-hosted ClickHouse dashboard.
+seoTitle: Run ClickHouse monitoring with Docker
+description: Run chmonitor with docker run or Docker Compose: the ghcr.io image, port 3000, the three ClickHouse env vars, and health checks.
 icon: Container
 ---
 
-Run chmonitor as a Docker container — the fastest path to a self-hosted dashboard. Image: GitHub Container Registry.
+To run chmonitor with Docker, start `ghcr.io/chmonitor/chmonitor:X.Y.Z` with `-p 3000:3000` and set `CLICKHOUSE_HOST`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD`. The dashboard then listens on port 3000. The image is published on the GitHub Container Registry.
 
 ```mermaid
 flowchart LR
@@ -21,8 +22,6 @@ flowchart LR
 
 <Callout type="info" title="Image and tags">
 **Image:** `ghcr.io/chmonitor/chmonitor:X.Y.Z` — replace `X.Y.Z` with a real image tag. Browse [all releases](https://github.com/chmonitor/chmonitor/pkgs/container/chmonitor).
-
-The legacy name `ghcr.io/chmonitor/chmonitor` also works and points at the same build.
 </Callout>
 
 ## Setup
@@ -65,7 +64,7 @@ services:
       CLICKHOUSE_USER: 'monitoring'
       CLICKHOUSE_PASSWORD: 'change-me'
     healthcheck:
-      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://localhost:3000/api/health']
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://localhost:3000/healthz']
       interval: 30s
       timeout: 5s
       start_period: 20s
@@ -151,9 +150,27 @@ Check `CLICKHOUSE_MAX_EXECUTION_TIME` — default is 60 s.
 </Accordion>
 </Accordions>
 
+## FAQ
+
+### Which port does the chmonitor Docker image use?
+The container listens on port `3000` (the image sets `PORT=3000` and exposes it). Map it with `-p 3000:3000`, or put a reverse proxy such as [Traefik](/operate/deploy/traefik) in front.
+
+### Which environment variables are required?
+`CLICKHOUSE_HOST`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD`. Everything else is optional; see [Environment variables](/reference/environment-variables) for the full list.
+
+### Why does the container not reach ClickHouse on localhost?
+`localhost` inside the container is the container itself. Use the Compose service name, or `host.docker.internal` with `--add-host=host.docker.internal:host-gateway` on Linux.
+
+### How do I check that the container is healthy?
+`GET /healthz` is a static liveness check, and `GET /api/healthz` returns `200` only when ClickHouse answers. The image's built-in healthcheck uses `/healthz`.
+
+### Can I put chmonitor behind a reverse proxy with SSO?
+Yes. See [Traefik with ForwardAuth](/operate/deploy/traefik) and [Trusted proxy authentication](/operate/authentication/trusted-proxy).
+
 ## Related
 
 <Cards>
+  <Card title="Traefik" href="/operate/deploy/traefik" description="Run the container behind a Traefik reverse proxy with optional SSO." />
   <Card title="Production checklist" href="/operate/deploy/production-checklist" description="Harden and validate before going live." />
   <Card title="Authentication" href="/operate/authentication" description="Configure none / clerk / proxy auth providers." />
   <Card title="Kubernetes" href="/operate/deploy/k8s" description="Move from a single container to a managed cluster." />

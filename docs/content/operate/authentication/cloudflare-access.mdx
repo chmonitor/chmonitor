@@ -1,10 +1,11 @@
 ---
 title: "Reverse proxy: Cloudflare Access"
-description: Authenticate chmonitor with Cloudflare Access — Zero Trust JWT verification, no shared secret needed.
+seoTitle: Protect chmonitor with Cloudflare Access
+description: Put the chmonitor ClickHouse dashboard behind Cloudflare Access: set the team domain and AUD tag, and chmonitor verifies the signed JWT.
 icon: Cloud
 ---
 
-Put chmonitor behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) and let Access handle authentication. Access authenticates the user and forwards a signed JWT; chmonitor verifies it cryptographically. No shared secret needed — the signature is the proof.
+To protect chmonitor with [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/), set `CHM_AUTH_PROVIDER=proxy` with your team domain and AUD tag. Access authenticates the user and forwards a signed JWT; chmonitor verifies it cryptographically, so no shared secret is needed.
 
 - Cloudflare Access sits in front of the chmonitor Worker.
 - On each request, Access adds a `Cf-Access-Jwt-Assertion` header with a signed JWT.

@@ -1,10 +1,11 @@
 ---
 title: "Reverse proxy: trusted forwarded headers"
-description: Authenticate chmonitor via forwarded headers from oauth2-proxy, Authelia, Traefik ForwardAuth, or similar — full user profile with group-based access gating.
+seoTitle: oauth2-proxy and Authelia SSO for chmonitor
+description: Use the trusted provider to read name, email and groups from oauth2-proxy, Authelia or Traefik ForwardAuth headers and gate access by group.
 icon: Network
 ---
 
-Use this when chmonitor sits behind a proxy that has already authenticated the user — oauth2-proxy with Dex, Authelia, Traefik ForwardAuth, nginx + auth-url, or similar. The proxy forwards the user's identity as HTTP headers; chmonitor trusts them and builds a full principal (name, email, avatar, groups) from those headers.
+Set `CHM_AUTH_PROVIDER=trusted` when a proxy such as oauth2-proxy, Authelia or Traefik ForwardAuth has already authenticated the user and forwards several identity headers. chmonitor builds a full profile (name, email, avatar, groups) from them and can restrict access by group. If your proxy sends only one identity header, use [Trusted header](/operate/authentication/trusted-header) (the `proxy` provider) instead.
 
 <Mermaid chart={`sequenceDiagram
   participant B as Browser

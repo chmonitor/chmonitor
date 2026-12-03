@@ -1,14 +1,11 @@
 ---
-description: Anonymous product telemetry — on by default, opt out anytime, no PII, no third-party trackers.
+description: chmonitor sends anonymous aggregate telemetry by default, with no PII or query text. Opt out with CHM_TELEMETRY=off or DO_NOT_TRACK=1.
 icon: Radio
 title: Product Telemetry
+seoTitle: chmonitor telemetry and how to opt out
 ---
 
-chmonitor includes an anonymous, privacy-first telemetry system. It is **on by
-default** and you can turn it off at any time — with a single environment
-variable. It collects lightweight, aggregate product analytics (five events,
-three dimensions, no PII) to help the project understand how the dashboard is
-used at a high level.
+chmonitor sends anonymous, aggregate telemetry by default. Turn it off with `CHM_TELEMETRY=off` or `DO_NOT_TRACK=1`; it never includes query text, hostnames or personal data. It collects five events and three dimensions so the project can see, at a high level, how the dashboard is used.
 
 This is separate from [Self-Tracking](/operate/advanced/self-tracking), which
 writes dashboard usage events to your own ClickHouse instance, and from
@@ -224,6 +221,20 @@ telemetry store, and this documentation.
 - **Anonymous** — only a hashed random install id is sent; it cannot be tied to an identity, and the service never stores request IPs. The license key (`CHM_LICENSE_KEY`) is never sent.
 - **Hard kill-switch** — setting the endpoint env to an empty string stops all network calls regardless of any other setting.
 </Callout>
+
+## FAQ
+
+### Is chmonitor telemetry on by default?
+Yes. Telemetry runs unless you turn it off with `CHM_TELEMETRY=off`, `DO_NOT_TRACK=1`, or an empty `CHM_TELEMETRY_ENDPOINT`. See [Opt out](#opt-out-on-by-default).
+
+### How do I turn telemetry off?
+Set `CHM_TELEMETRY=off` on the server. `DO_NOT_TRACK=1` is a hard override, and an empty `CHM_TELEMETRY_ENDPOINT` stops all network calls. Any one of these is enough.
+
+### Does telemetry send my SQL, hostnames or personal data?
+No. Query text, hostnames, IP addresses, user identifiers and table or database names are never sent, and a redaction layer drops anything that looks like them. See [What is NOT collected](#what-is-not-collected).
+
+### Does the CLI send telemetry too?
+Yes, as a separate anonymous stream, and the same switches turn it off. See [CLI telemetry](#cli-telemetry-a-separate-stream).
 
 ## Related
 

@@ -1,8 +1,11 @@
 ---
-description: Opt-in PostHog product analytics across every chmonitor surface — off by default, Do Not Track respected, cookieless, no session recording.
+description: Optional PostHog product analytics for chmonitor, off until you set CHM_ANALYTICS_KEY. Respects Do Not Track, cookieless, no session recording.
 icon: TrendingUp
 title: Product Analytics
+seoTitle: Opt-in PostHog analytics in chmonitor
 ---
+
+chmonitor's product analytics send pageviews and funnel events to PostHog, and stay off until you set `CHM_ANALYTICS_KEY`. They are meant for the hosted product and are never required to self-host.
 
 chmonitor can optionally send **product analytics** — automatic pageviews,
 autocaptured interactions (clicks, form submits), client- and server-side

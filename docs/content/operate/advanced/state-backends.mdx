@@ -1,14 +1,11 @@
 ---
 title: Self-Hosted State Backends
-description: Persist dashboards, per-user connections, and conversations in your own ClickHouse or Postgres instead of Cloudflare D1 — env vars and resolution order for Docker and Kubernetes deployments.
+seoTitle: Store chmonitor state in ClickHouse or Postgres
+description: Save chmonitor dashboards, per-user connections and agent conversations in your own ClickHouse or Postgres instead of Cloudflare D1.
 icon: Database
 ---
 
-Self-hosted (Docker / Kubernetes) deployments can persist UI-monitoring state —
-saved **dashboards**, per-user **connections**, and agent **conversations** —
-in a database you operate, instead of Cloudflare D1 (which only exists on the
-hosted Workers deployment). Without a backend, dashboards fall back to browser
-`localStorage` and conversations to memory.
+Self-hosted chmonitor saves dashboards, per-user connections and agent conversations in your own ClickHouse (`CHM_STATE_CLICKHOUSE_URL`) or Postgres (`DATABASE_URL`); Cloudflare D1 exists only on the hosted Workers deployment. Without a backend, dashboards fall back to browser `localStorage` and conversations to memory.
 
 <Cards>
   <Card title="ClickHouse" description="Reuse or dedicate an instance via CHM_STATE_CLICKHOUSE_*. Tables are created lazily (CREATE TABLE IF NOT EXISTS, ReplacingMergeTree) — no migrations." />
@@ -74,6 +71,8 @@ DATABASE_URL=postgres://user:pass@host:5432/chmonitor
 
 One connection string serves all three stores (`user_connections`,
 `dashboards`, and the conversation tables).
+
+Alert settings (routing, channels, custom rules) do not use the ClickHouse state backend. They need D1 or Postgres; see [Pages that need a state backend](/operate/advanced/feature-permissions#pages-that-need-a-state-backend).
 
 ## Related
 
