@@ -31,12 +31,14 @@ export const memoryCharts: Record<string, ChartQueryBuilder> = {
   // ClickHouse (system.parts is a live snapshot only), so it rides along as a
   // constant "current" value repeated across every bucket via a scalar
   // subquery wrapped in any() (required so it's valid alongside the GROUP BY).
-  // Source is system.metric_log (CurrentMetric_* columns): these gauges are
-  // not asynchronous metrics, so asynchronous_metric_log never has them.
+  // Source is system.metric_log (CurrentMetric_* columns).
   // CurrentMetric_MergesMutationsMemoryTracking is present from 23.8
-  // (merges_memory = 0 before); the cache gauges (MarkCacheBytes,
-  // UncompressedCacheBytes, QueryCacheBytes) only arrive in 25.6
-  // (caches_memory = 0 before), per src/Common/CurrentMetrics.cpp at each tag.
+  // (merges_memory = 0 before). The three cache gauges (MarkCacheBytes,
+  // UncompressedCacheBytes, QueryCacheBytes) are CurrentMetrics only from
+  // 25.6. Before that they are asynchronous metrics, so they live in
+  // system.asynchronous_metric_log (metric, value) and are joined in on the
+  // same time buckets. QueryCacheBytes may not exist on old versions; its
+  // filter then matches no rows and adds 0.
   'memory-breakdown': ({
     interval = 'toStartOfTenMinutes',
     lastHours = 24,
@@ -54,6 +56,38 @@ export const memoryCharts: Record<string, ChartQueryBuilder> = {
     ${timeFilter ? `WHERE ${timeFilter}` : ''}
     GROUP BY 1
     ORDER BY 1 ASC`
+    // Pre-25.6: same buckets as the metric_log query, caches from async metrics.
+    // ifNotFinite turns the NaN of an absent metric into 0.
+    const buildSqlWithAsyncCaches = (mergesExpr: string) => `
+    SELECT
+      event_time,
+      total_memory,
+      merges_memory,
+      c.caches_memory AS caches_memory,
+      greatest(total_memory - merges_memory - caches_memory, 0) AS queries_memory,
+      primary_key_memory
+    FROM (
+      SELECT
+        ${applyInterval(interval, 'event_time')},
+        avg(CurrentMetric_MemoryTracking) AS total_memory,
+        ${mergesExpr} AS merges_memory,
+        any((SELECT sum(primary_key_bytes_in_memory) FROM system.parts WHERE active)) AS primary_key_memory
+      FROM merge('system', '^metric_log')
+      ${timeFilter ? `WHERE ${timeFilter}` : ''}
+      GROUP BY 1
+    ) AS m
+    LEFT JOIN (
+      SELECT
+        ${applyInterval(interval, 'event_time')},
+        ifNotFinite(avgIf(value, metric = 'MarkCacheBytes'), 0)
+          + ifNotFinite(avgIf(value, metric = 'UncompressedCacheBytes'), 0)
+          + ifNotFinite(avgIf(value, metric = 'QueryCacheBytes'), 0) AS caches_memory
+      FROM merge('system', '^asynchronous_metric_log')
+      WHERE metric IN ('MarkCacheBytes', 'UncompressedCacheBytes', 'QueryCacheBytes')
+        ${timeFilter ? `AND ${timeFilter}` : ''}
+      GROUP BY 1
+    ) AS c USING (event_time)
+    ORDER BY 1 ASC`
     const cacheGauges =
       'avg(CurrentMetric_MarkCacheBytes) + avg(CurrentMetric_UncompressedCacheBytes) + avg(CurrentMetric_QueryCacheBytes)'
     const current = buildSql(
@@ -65,13 +99,12 @@ export const memoryCharts: Record<string, ChartQueryBuilder> = {
       sql: [
         {
           since: '1.0',
-          sql: buildSql('toFloat64(0)', 'toFloat64(0)'),
+          sql: buildSqlWithAsyncCaches('toFloat64(0)'),
         },
         {
           since: '23.8',
-          sql: buildSql(
-            'avg(CurrentMetric_MergesMutationsMemoryTracking)',
-            'toFloat64(0)'
+          sql: buildSqlWithAsyncCaches(
+            'avg(CurrentMetric_MergesMutationsMemoryTracking)'
           ),
         },
         { since: '25.6', sql: current },

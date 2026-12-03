@@ -36,7 +36,7 @@ describe('disks-usage (#4331)', () => {
 })
 
 describe('memory-breakdown (#4332)', () => {
-  test('reads CurrentMetric_* from metric_log, not asynchronous_metric_log', () => {
+  test('current SQL reads CurrentMetric_* from metric_log, not asynchronous_metric_log', () => {
     const sql = sqlOf('memory-breakdown')
     expect(sql).toContain("merge('system', '^metric_log')")
     expect(sql).not.toContain('asynchronous_metric_log')
@@ -51,8 +51,8 @@ describe('memory-breakdown (#4332)', () => {
   })
 
   // Column availability per src/Common/CurrentMetrics.cpp at each release tag:
-  // MergesMutationsMemoryTracking from 23.8, the three cache gauges from 25.6
-  // (absent through 25.5; the 24.8 audit failed on them).
+  // MergesMutationsMemoryTracking from 23.8, the three cache gauges from 25.6.
+  // Before 25.6 the caches are asynchronous metrics (#4396).
   const variants = () => {
     const result = systemCharts['memory-breakdown']({} as never)
     if (!('sql' in result) || !Array.isArray(result.sql)) {
@@ -61,6 +61,18 @@ describe('memory-breakdown (#4332)', () => {
     return result.sql
   }
   const CACHE = /CurrentMetric_(Mark|Uncompressed|Query)CacheBytes/
+  const expectAsyncCaches = (sql: string) => {
+    expect(sql).toContain("merge('system', '^asynchronous_metric_log')")
+    for (const metric of [
+      'MarkCacheBytes',
+      'UncompressedCacheBytes',
+      'QueryCacheBytes',
+    ]) {
+      expect(sql).toContain(`metric = '${metric}'`)
+    }
+    // Same buckets as the metric_log side: joined on the bucketed event_time.
+    expect(sql).toContain('USING (event_time)')
+  }
 
   test('before 23.8 neither merges nor cache gauges are read', () => {
     const [oldest] = variants()
@@ -69,20 +81,23 @@ describe('memory-breakdown (#4332)', () => {
       'CurrentMetric_MergesMutationsMemoryTracking'
     )
     expect(oldest.sql).not.toMatch(CACHE)
-    expect(oldest.sql).toContain('AS caches_memory')
+    expect(oldest.sql).toContain('caches_memory')
+    expectAsyncCaches(oldest.sql)
   })
 
-  test('23.8 to 25.5 read merges but not the cache gauges', () => {
+  test('23.8 to 25.5 read merges, and caches from asynchronous_metric_log', () => {
     const [, middle] = variants()
     expect(middle.since).toBe('23.8')
     expect(middle.sql).toContain('CurrentMetric_MergesMutationsMemoryTracking')
     expect(middle.sql).not.toMatch(CACHE)
+    expectAsyncCaches(middle.sql)
   })
 
   test('25.6 and later read the cache gauges', () => {
     const [, , newest] = variants()
     expect(newest.since).toBe('25.6')
     expect(newest.sql).toMatch(CACHE)
+    expect(newest.sql).not.toContain('asynchronous_metric_log')
   })
 })
 
