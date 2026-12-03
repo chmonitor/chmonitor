@@ -19,7 +19,7 @@ The AI Agent turns natural language into ClickHouse insights. Ask a question and
   P --> A
   A --> R([Streamed answer])`} />
 
-The agent connects through the **same ClickHouse host and user** as the rest of the dashboard. Its visibility is bounded by the grants on that user. By default it only runs read-only queries. Keep control tools off and use a restricted ClickHouse user for safe exposure.
+The agent connects through the **same ClickHouse host and user** as the rest of the dashboard. Its visibility is bounded by the grants on that user. It runs read-only queries; the control tools (`kill_query`, `kill_mutation`, `optimize_table`) are on for self-hosted and off in cloud. Turn them off with `AGENT_ENABLE_CONTROL_TOOLS=false` and use a restricted ClickHouse user for safe exposure.
 
 **Your own connections.** When you are signed in and the selected host is a connection saved to your account (cloud mode, or any deployment with saved connections enabled), the agent queries **that connection** with its stored credentials, read-only. It never falls back to the demo or another host: a tool call that names a different `hostId` fails. A few tools are not available on your own connections yet and return a clear error instead: `explain_anomaly_score`, `generate_cluster_report`, `forecast_disk_capacity`, `suggest_ttl_adjustment`, and the control tools (`kill_query`, `optimize_table`, `kill_mutation`). `estimate_mutation_impact` works but leaves out the projected duration. Connections stored only in your browser cannot be reached by the agent; save them to your account first. On self-hosted deployments this needs Clerk sign-in: with trusted-header or no auth, the agent cannot tell users apart, so it does not use saved connections.
 
@@ -374,7 +374,7 @@ clients — not the full agent toolset. For the complete tool list the in-app AI
 Agent uses (schema, query analysis, health, storage, replication, merges,
 capacity planning, the query advisor, aggregation/MV advisor, planning, skills,
 tool discovery, visualization, insights, reports, and dashboard suggestions —
-31 tools total, plus 3 env-gated control tools, 4 env-gated cross-source
+36 tools total, plus 3 env-gated control tools, 4 env-gated cross-source
 Postgres tools, and 2 env-gated PeerDB tools), see
 [Capabilities](/guide/ai-agent/capabilities).
 
@@ -386,7 +386,7 @@ Postgres tools, and 2 env-gated PeerDB tools), see
 | `get_table_schema` | Get column definitions for a table including types, defaults, and comments |
 | `get_metrics` | Key server metrics: version, uptime, active connections, memory usage |
 | `get_running_queries` | Currently running queries ordered by elapsed time |
-| `get_slow_queries` | Slowest completed queries from the query log |
+| `get_slow_queries` | Slowest completed queries from the query log in the last `lastHours` hours (default 24) |
 | `get_merge_status` | Currently running merge operations with progress and elapsed time |
 | `explore_table_schema` | Three-mode schema exploration: databases → tables → full schema with relationships. Each list (databases, tables, columns, dependencies) is capped at 1000 rows (`truncated: true` + a note when hit). |
 | `analyze_performance` | Structured performance snapshot — slow queries, high part counts, merge backlog, memory/disk pressure — with severity ratings |
@@ -402,7 +402,7 @@ All other MCP tools run fixed SELECT queries and pass `readonly: '1'` to the Cli
 
 ### Result size caps
 
-The freeform-SQL tools (`query` in both the in-app agent and the MCP server, plus the agent's `query_and_visualize`) cap results to 1000 rows before serializing them back to the model. The SQL itself is never rewritten (no `LIMIT` injection); a query that returns more than the cap comes back with only the first 1000 rows, `truncated: true`, and a `note` telling the model to add its own `LIMIT` or aggregation to see the full result set. Queries at or under the cap are unaffected (`truncated: false`, no `note`).
+The freeform-SQL tools cap results before serializing them back to the model: the in-app agent's `query` at 200 rows and 16 KB, the MCP server's `query` at 1000 rows, and the agent's `query_and_visualize` at 1000 rows. The SQL itself is never rewritten (no `LIMIT` injection); a query that returns more than the cap comes back with only the first rows up to it, `truncated: true`, and a `note` telling the model to add its own `LIMIT` or aggregation to see the full result set. Queries at or under the cap are unaffected (`truncated: false`, no `note`).
 
 Dedicated (fixed-query) tools cap independently rather than relying on the model to add a `LIMIT`: the in-app agent's `list_tables`/`explore_table_schema` inject a SQL `LIMIT 500`, while the standalone MCP server's `list_tables` and `explore_table_schema` reuse the same post-fetch `capResultRows`/`truncationNote` helpers as its `query` tool, capping each returned list (databases, tables, columns, upstream/downstream dependencies) at 1000 rows with the same `truncated`/`note` shape.
 

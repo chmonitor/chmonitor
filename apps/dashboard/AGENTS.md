@@ -123,8 +123,8 @@ Built on the **Vercel AI SDK** (not LangGraph). `clickhouse-agent.ts` is the
 runner; prompts in `prompts/`; the skill registry/loader in `skills/` (the
 skills themselves live at repo-root `.agents/skills/`); MCP glue in `mcp/`.
 
-Tools are assembled by **`tools/index.ts`** (`createAllTools`). It composes 24
-tool modules exposing 44 tools total (35 by default; the 3 destructive
+Tools are assembled by **`tools/index.ts`** (`createAllTools`). It composes 27
+tool modules exposing 45 tools total (36 by default; the 3 destructive
 `control-tools` are passed in by the caller, decided by
 `resolveControlToolsEnabled()` in `lib/ai/agent/control-tools-gate.ts` (on for
 self-hosted, off in cloud, `AGENT_ENABLE_CONTROL_TOOLS` overrides), the 4
@@ -142,7 +142,7 @@ definition at call time, so there is one source per fact.
 `__tests__/tool-catalog.test.ts` fails when a tool has no catalog entry or an
 entry has no tool, and asserts the core/long-tail partition. When you add a
 tool, add its catalog row in the same change and update the tool-count assertion
-in `__tests__/tool-docs-sync.test.ts`.
+in `tools/tool-docs-sync.test.ts` (it also pins the tool counts quoted in `ai-agent.mdx`, `capabilities.mdx` and this file).
 
 | Module | Tools |
 |--------|-------|
@@ -166,6 +166,8 @@ in `__tests__/tool-docs-sync.test.ts`.
 | `mv-designer-tools` | `recommend_materialized_view` |
 | `dashboard-tools` | `suggest_dashboard` |
 | `page-data-tools` | `get_page_data` |
+| `docs-lookup-tools` | `explain_clickhouse_symbol` |
+| `optimization-plan-tools` | `build_optimization_plan` |
 | `control-tools` (gated) | `kill_query`, `optimize_table`, `kill_mutation` |
 | `postgres-query-tools` (gated) | `run_postgres_select_query`, `list_postgres_slow_query_patterns` |
 | `postgres-health-tools` (gated) | `get_postgres_metrics` |

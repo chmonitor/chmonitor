@@ -1,14 +1,17 @@
 import type { ProviderOptions } from '@ai-sdk/provider-utils'
 import type { AgentConnectionBinding } from './host-query'
 
-import { CLICKHOUSE_AGENT_INSTRUCTIONS } from './prompts/clickhouse-instructions'
+import {
+  CLICKHOUSE_AGENT_INSTRUCTIONS,
+  DEFAULT_MAX_STEPS,
+} from './prompts/clickhouse-instructions'
 import { DEFAULT_MODEL, resolveAgentChatModel } from './provider-chat-model'
 import { wrapToolsWithLogging } from './tool-logging'
 import { withCachedInputSchemas } from './tool-schema-cache'
 import { createAllTools } from './tools'
 import { isStepCount, type LanguageModel, ToolLoopAgent } from 'ai'
 
-export const DEFAULT_MAX_STEPS = 10
+export { DEFAULT_MAX_STEPS }
 
 /** Per-step output cap so one runaway completion cannot drive cost. */
 export const DEFAULT_MAX_OUTPUT_TOKENS = 4096

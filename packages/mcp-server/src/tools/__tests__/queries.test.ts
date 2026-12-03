@@ -64,6 +64,29 @@ describe('get_running_queries limit param (#2705)', () => {
   })
 })
 
+describe('get_slow_queries time window', () => {
+  test('bounds the scan by event_date and event_time and forwards lastHours', async () => {
+    const calls: any[] = []
+    mockFetchData.mockImplementation(async (params: any) => {
+      calls.push(params)
+      return { data: [], error: null }
+    })
+    const server = new McpServer({ name: 'test', version: '0.0.1' })
+    registerQueryTools(server)
+    const call = getToolHandler(server, 'get_slow_queries')
+
+    await call({ limit: 10, lastHours: 48 })
+
+    expect(calls[0].query).toContain(
+      'event_date >= toDate(now() - INTERVAL {lastHours:UInt32} HOUR)'
+    )
+    expect(calls[0].query).toContain(
+      'event_time > now() - INTERVAL {lastHours:UInt32} HOUR'
+    )
+    expect(calls[0].query_params).toEqual({ limit: 10, lastHours: 48 })
+  })
+})
+
 describe('get_running_queries limit schema (#2705)', () => {
   // Mirrors the zod shape registered for `limit` in ../queries.ts
   const limitSchema = z.number().int().min(1).max(1000).default(50)

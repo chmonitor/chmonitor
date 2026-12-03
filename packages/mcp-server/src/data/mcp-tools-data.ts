@@ -201,7 +201,8 @@ export const MCP_TOOLS: McpTool[] = [
   },
   {
     name: 'get_slow_queries',
-    description: 'Get the slowest completed queries from the query log',
+    description:
+      'Get the slowest completed queries from the query log within a recent time window (default last 24 hours)',
     category: 'system',
     params: [
       {
@@ -210,6 +211,14 @@ export const MCP_TOOLS: McpTool[] = [
         required: false,
         default: 10,
         description: 'Number of slow queries to return (default: 10)',
+      },
+      {
+        name: 'lastHours',
+        type: 'number',
+        required: false,
+        default: 24,
+        description:
+          'Only consider queries from the last N hours (default: 24, max: 720)',
       },
       {
         name: 'hostId',

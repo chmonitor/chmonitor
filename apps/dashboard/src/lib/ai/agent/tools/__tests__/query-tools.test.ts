@@ -139,6 +139,10 @@ describe('createQueryTools', () => {
       expect(capturedQuery).toContain('is_initial_query = 1')
       expect(capturedQuery).toContain('substring(query, 1, 2000)')
       expect(capturedQuery).not.toContain('substring(query, 1, 200)')
+      expect(capturedQuery).toContain(
+        'event_date >= toDate(now() - INTERVAL {lastHours:UInt32} HOUR)'
+      )
+      expect(capturedQuery).not.toContain('toUInt32({lastHours:UInt32} / 24)')
       expect(capturedParams?.lastHours).toBe('1')
     })
 
@@ -187,6 +191,10 @@ describe('createQueryTools', () => {
       expect(capturedQuery).toContain(
         'event_time > now() - INTERVAL {lastHours:UInt32} HOUR'
       )
+      expect(capturedQuery).toContain(
+        'event_date >= toDate(now() - INTERVAL {lastHours:UInt32} HOUR)'
+      )
+      expect(capturedQuery).not.toContain('toUInt32({lastHours:UInt32} / 24)')
       expect(capturedParams?.lastHours).toBe('24')
     })
 

@@ -64,6 +64,9 @@ const toolNames = Object.keys(
   createAllTools(0, true, undefined, { peerdb: true, postgres: true })
 )
 
+const { DEFAULT_MAX_STEPS } = await import('../clickhouse-agent')
+const { MAX_QUERY_RESULT_ROWS } = await import('./helpers')
+
 const REPO_ROOT = join(
   (import.meta as any).dir,
   '..',
@@ -80,6 +83,11 @@ const CAPABILITIES_DOC = readFileSync(
 )
 const AI_AGENT_DOC = readFileSync(
   join(REPO_ROOT, 'docs/content/guide/ai-agent.mdx'),
+  'utf-8'
+)
+
+const DASHBOARD_AGENTS_MD = readFileSync(
+  join(REPO_ROOT, 'apps/dashboard/AGENTS.md'),
   'utf-8'
 )
 
@@ -111,6 +119,29 @@ describe('AI agent tool docs stay in sync with the code', () => {
     // honored above and the gated-tool assertions below would silently
     // never run.
     expect(toolNames.length).toBe(45)
+  })
+
+  test('tool counts quoted in the docs match the code', () => {
+    const gated = 3 + 4 + 2
+    const defaults = toolNames.length - gated
+    const total = toolNames.length
+    expect(AI_AGENT_DOC).toContain(`${defaults} tools total, plus 3 env-gated`)
+    expect(CAPABILITIES_DOC).toContain(`(${defaults} tools, plus 3 env-gated`)
+    expect(DASHBOARD_AGENTS_MD).toContain(
+      `exposing ${total} tools total (${defaults} by default`
+    )
+  })
+
+  test('row and step caps quoted in ai-agent.mdx match the constants', () => {
+    expect(AI_AGENT_DOC).toContain(
+      `The tool loop stops after ${DEFAULT_MAX_STEPS} steps`
+    )
+    expect(AI_AGENT_DOC).toContain(
+      `the in-app agent's \`query\` at ${MAX_QUERY_RESULT_ROWS} rows`
+    )
+    expect(CAPABILITIES_DOC).toContain(
+      `capped at ${MAX_QUERY_RESULT_ROWS} rows and 16 KB`
+    )
   })
 
   test('every agent tool is documented in ai-agent/capabilities.mdx', () => {

@@ -58,6 +58,24 @@ describe('run_postgres_select_query', () => {
     expect(result.note).toBeUndefined()
   })
 
+  test('with no limit caps at the real default and says so in the schema', async () => {
+    mockRun.mockImplementation(async () => ({
+      rows: Array.from({ length: 300 }, (_, i) => ({ id: i })),
+      fields: [],
+    }))
+    const tools = createPostgresQueryTools() as any
+    const result = await tools.run_postgres_select_query.execute({
+      sql: 'SELECT id FROM t',
+      pgHostId: 0,
+    })
+    expect(result.data).toHaveLength(200)
+    expect(result.truncated).toBe(true)
+    const limitDesc = tools.run_postgres_select_query.inputSchema.shape.limit
+      .description as string
+    expect(limitDesc).toContain('default 200')
+    expect(limitDesc).not.toContain('default 1000')
+  })
+
   test('truncates to the requested limit and adds a note', async () => {
     mockRun.mockImplementation(async () => ({
       rows: [{ id: 1 }, { id: 2 }, { id: 3 }],
