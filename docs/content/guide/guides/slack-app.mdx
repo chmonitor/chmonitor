@@ -23,7 +23,7 @@ and OSS deployments are unaffected.
 </Tab>
 <Tab value="query">
 
-`/chmonitor query <SQL>` — run **one read-only `SELECT`** and see the result as a table. Queries are hard-capped (read-only, row limit, and a short execution timeout) so they always answer within Slack's 3-second budget.
+`/chmonitor query <SQL>` — run **one read-only `SELECT`** and see the result as one Slack section per row, with a field for each column (up to nine columns, then `+N columns`). The reply shows at most 10 rows, then a line such as `Showing 10 of 30 rows · 42ms`. Queries are hard-capped (read-only, row limit, and a short execution timeout) so they always answer within Slack's 3-second budget.
 
 </Tab>
 <Tab value="alert">
