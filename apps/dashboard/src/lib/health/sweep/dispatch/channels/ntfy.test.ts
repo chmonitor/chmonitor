@@ -66,7 +66,7 @@ describe('dispatchNtfyChannel send-time SSRF guard', () => {
 
   test('saved targets never follow redirects', async () => {
     await dispatchNtfyChannel(finding, [GOOD], null)
-    expect(calls[0]?.init.redirect).toBe('error')
+    expect(calls[0]?.init.redirect).toBe('manual')
   })
 
   test('the env-configured target is trusted (LAN server)', async () => {

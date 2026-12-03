@@ -251,3 +251,56 @@ describe('validatePostgresHost — TCP SSRF guard', () => {
     ).not.toBeNull()
   })
 })
+
+describe('createHostValidationFetch — redirects are not followed', () => {
+  async function run(
+    response: Response,
+    options?: { followRedirects?: boolean }
+  ) {
+    const originalFetch = globalThis.fetch
+    let seen: RequestInit | undefined
+    globalThis.fetch = (async (_i: unknown, init?: RequestInit) => {
+      seen = init
+      return response
+    }) as typeof fetch
+    // IP literal under the Workers branch: validated, then passed through.
+    process.env.CLOUDFLARE_WORKERS = '1'
+    try {
+      const fetchFn = createHostValidationFetch(
+        async () => ['93.184.216.34'],
+        options
+      )
+      const res = await fetchFn('http://93.184.216.34:8123/', {
+        redirect: 'follow',
+      }).catch((e) => e as Error)
+      return { seen, res }
+    } finally {
+      delete process.env.CLOUDFLARE_WORKERS
+      globalThis.fetch = originalFetch
+    }
+  }
+
+  test('sends redirect: manual, never "error" (throws on Workers)', async () => {
+    const { seen } = await run(new Response('ok'))
+    expect(seen?.redirect).toBe('manual')
+  })
+
+  test('rejects a 302 response', async () => {
+    const { res } = await run(
+      new Response(null, {
+        status: 302,
+        headers: { Location: 'http://10.0.0.1/' },
+      })
+    )
+    expect(res).toBeInstanceOf(Error)
+    expect((res as Error).name).toBe('RedirectBlockedError')
+  })
+
+  test('followRedirects opt-in keeps the caller redirect mode', async () => {
+    const { seen, res } = await run(new Response('ok'), {
+      followRedirects: true,
+    })
+    expect(seen?.redirect).toBe('follow')
+    expect(res).toBeInstanceOf(Response)
+  })
+})

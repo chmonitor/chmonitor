@@ -273,7 +273,6 @@ async function handlePreview(request: Request): Promise<Response> {
         ...validated.headers,
         ...sanitizeSecretHeaders(saved?.secretHeaders),
       },
-      redirect: 'error',
     })
     if (!result.ok) return jsonError('Custom webhook test failed', 502)
     return Response.json(

@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 describe('postWebhook custom-target safety', () => {
-  test('forwards redirect errors and transport-owned content type', async () => {
+  test('refuses redirects and keeps the transport-owned content type', async () => {
     let requestInit: RequestInit | undefined
     globalThis.fetch = (async (
       _input: RequestInfo | URL,
@@ -29,12 +29,11 @@ describe('postWebhook custom-target safety', () => {
       { text: 'alert' },
       {
         headers: { 'X-Source': 'chmonitor' },
-        redirect: 'error',
       }
     )
 
     expect(result).toEqual({ ok: true })
-    expect(requestInit?.redirect).toBe('error')
+    expect(requestInit?.redirect).toBe('manual')
     expect(requestInit?.headers).toEqual({
       'X-Source': 'chmonitor',
       'Content-Type': 'application/json',
@@ -50,8 +49,7 @@ describe('postWebhook custom-target safety', () => {
 
     const result = await postWebhook(
       'https://hooks.example.test/private-token',
-      { text: 'alert' },
-      { redirect: 'error' }
+      { text: 'alert' }
     )
 
     expect(result).toEqual({ ok: false, error: 'Webhook POST failed' })
@@ -74,10 +72,24 @@ describe('postWebhook redirect default', () => {
     await postWebhook(
       'https://hooks.example.test/b',
       { text: 'alert' },
-      { redirect: 'follow' }
+      { followRedirects: true }
     )
 
-    expect(seen).toEqual(['error', 'follow'])
+    expect(seen).toEqual(['manual', 'follow'])
+  })
+})
+
+describe('postWebhook redirect responses', () => {
+  test('a 302 is a failed delivery, never followed', async () => {
+    globalThis.fetch = (async () =>
+      new Response(null, {
+        status: 302,
+        headers: { Location: 'http://169.254.169.254/' },
+      })) as typeof fetch
+    const result = await postWebhook('https://hooks.example.test/a', {
+      text: 'alert',
+    })
+    expect(result).toEqual({ ok: false, error: 'Webhook POST failed' })
   })
 })
 
@@ -101,6 +113,6 @@ describe('postWebhookTarget redirect policy', () => {
       { text: 'alert' }
     )
 
-    expect(seen).toEqual(['follow', 'error'])
+    expect(seen).toEqual(['follow', 'manual'])
   })
 })

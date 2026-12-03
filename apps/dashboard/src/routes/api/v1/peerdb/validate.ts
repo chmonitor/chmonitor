@@ -26,6 +26,7 @@ import {
   rateLimitResponse,
 } from '@/lib/api/rate-limiter'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 import {
   buildPeerDBAuthHeader,
   parsePeerDBAuthScheme,
@@ -111,7 +112,7 @@ async function handlePost(request: Request): Promise<Response> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
   try {
-    const response = await fetch(`${baseUrl}/v1/version`, {
+    const response = await fetchNoRedirect(`${baseUrl}/v1/version`, {
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',

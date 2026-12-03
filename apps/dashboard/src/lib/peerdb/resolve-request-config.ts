@@ -19,6 +19,7 @@ import {
   peerdbConfigFromCredentials,
   type ResolvedPeerDBConfig,
 } from './peerdb-auth'
+import { validateHostUrl } from '@/lib/browser-connections/host-url'
 import { resolveConnectionUserId } from '@/lib/connection-store/auth'
 import { resolveConnectionStore } from '@/lib/connection-store/resolve-store'
 import { getUserConnectionsServerConfig } from '@/lib/connection-store/server-feature'
@@ -43,7 +44,12 @@ export async function resolvePeerDBRequestConfig(
     const store = await resolveConnectionStore()
     const creds = await store.getCredentials(userId, connectionId)
     if (!creds) return null
-    return peerdbConfigFromCredentials(creds)
+    const config = peerdbConfigFromCredentials(creds)
+    if (!config) return null
+    // The stored URL was validated at save time only; re-validate at use time
+    // (DNS can change). The env-wide URL is operator-set and stays unchecked.
+    if (await validateHostUrl(config.baseUrl)) return null
+    return config
   } catch {
     // Unauthorized / store error / lookup miss all fail closed.
     return null

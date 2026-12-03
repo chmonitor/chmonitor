@@ -70,7 +70,7 @@ function customTargetPasses(
 /**
  * POST a built body to one custom target: send-time SSRF re-validation
  * (save-time validation lives in the API), sanitized + secret headers, and
- * `redirect: 'error'`. A blocked destination is never fetched and returns
+ * refused redirects. A blocked destination is never fetched and returns
  * `blocked: true`. Shared by the per-finding path below and the grouped flush
  * in `digest.ts`.
  */
@@ -93,7 +93,6 @@ export async function sendCustomTarget(
   }
   return postWebhook(target.url, body, {
     headers: safeHeaders,
-    redirect: 'error',
   })
 }
 

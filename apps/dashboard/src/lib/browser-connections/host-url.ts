@@ -3,6 +3,10 @@ import type { Dispatcher, Agent as UndiciAgent } from 'undici'
 import { isCloudflareWorkers } from '@chm/clickhouse-client/runtime/cloudflare-workers'
 import { Address4, Address6 } from 'ip-address'
 import { resolveConfig } from '@/lib/config/deployment-mode'
+import {
+  assertNotRedirect,
+  RedirectBlockedError,
+} from '@/lib/net/no-redirect-fetch'
 
 /**
  * Whether private / LAN / loopback / Tailscale (CGNAT) hosts may be connected.
@@ -194,13 +198,20 @@ export function workerHostPinningError(rawUrl: string): string | null {
 }
 
 export function createHostValidationFetch(
-  resolveHostAddresses: ResolveHostAddresses = resolveDnsAddresses
+  resolveHostAddresses: ResolveHostAddresses = resolveDnsAddresses,
+  options: { followRedirects?: boolean } = {}
 ): typeof fetch {
   return async (input, init) => {
     const fetchUrl = getFetchUrl(input)
 
     const pinningError = workerHostPinningError(fetchUrl)
     if (pinningError) throw new Error(pinningError)
+
+    // Only `fetchUrl` is validated below, so a redirect hop is refused unless
+    // the caller opts in (operator-set URLs only). the "error" redirect mode
+    // throws on Workers, so use 'manual' plus a 3xx check.
+    const followRedirects = options.followRedirects === true
+    if (!followRedirects) init = { ...init, redirect: 'manual' }
 
     const result = await resolveValidatedHostUrl(fetchUrl, resolveHostAddresses)
 
@@ -209,17 +220,24 @@ export function createHostValidationFetch(
     }
 
     if (isCloudflareWorkers()) {
-      return fetch(input, init)
+      const response = await fetch(input, init)
+      return followRedirects ? response : assertNotRedirect(response)
     }
 
-    return fetchPinnedToValidatedAddresses(input, init, result.addresses)
+    return fetchPinnedToValidatedAddresses(
+      input,
+      init,
+      result.addresses,
+      followRedirects
+    )
   }
 }
 
 async function fetchPinnedToValidatedAddresses(
   input: Parameters<typeof fetch>[0],
   init: Parameters<typeof fetch>[1],
-  addresses: readonly string[]
+  addresses: readonly string[],
+  followRedirects: boolean
 ) {
   let lastError: unknown
   const addressesToTry = isIdempotentFetch(input, init)
@@ -243,11 +261,14 @@ async function fetchPinnedToValidatedAddresses(
               dispatcher,
             } as FetchInitWithDispatcher)
 
+      if (!followRedirects) assertNotRedirect(response)
       return wrapResponseWithDispatcherCleanup(response, dispatcher)
     } catch (error) {
       if (dispatcher) {
         closeDispatcher(dispatcher)
       }
+      // A redirect is a policy refusal, not a connection failure: no retry.
+      if (error instanceof RedirectBlockedError) throw error
       lastError = error
     }
   }
