@@ -23,8 +23,11 @@ mock.module('@/lib/connection-store/server-feature', () => ({
   }),
 }))
 
+const validateHostUrlImpl = mock(async (host: string) =>
+  host.startsWith('postgres://') ? 'Only http(s) URLs are allowed' : null
+)
 mock.module('@/lib/browser-connections/host-url', () => ({
-  validateHostUrl: async (_host: string) => null,
+  validateHostUrl: (host: string) => validateHostUrlImpl(host),
   createHostValidationFetch: () => fetch,
 }))
 
@@ -44,11 +47,16 @@ let storeUpdate = mock(
     updatedAt: 2,
   })
 )
+type Row = { engine: string; hostUrl: string; chUser: string } | null
+let storeGet = mock(async (): Promise<Row> => null)
+let storeGetCredentials = mock(
+  async (): Promise<Record<string, unknown> | null> => null
+)
 let storeDelete = mock(async (_userId: string, _connectionId: string) => {})
 mock.module('@/lib/connection-store/resolve-store', () => ({
   resolveConnectionStore: async () => ({
     list: async () => [],
-    get: async () => null,
+    get: async () => storeGet(),
     create: async () => {
       throw new Error('not used in this test file')
     },
@@ -56,7 +64,7 @@ mock.module('@/lib/connection-store/resolve-store', () => ({
       storeUpdate(userId, connectionId, input),
     delete: (userId: string, connectionId: string) =>
       storeDelete(userId, connectionId),
-    getCredentials: async () => null,
+    getCredentials: async () => storeGetCredentials(),
   }),
 }))
 
@@ -79,6 +87,8 @@ beforeEach(() => {
     })
   )
   storeDelete = mock(async () => {})
+  storeGet = mock(async (): Promise<Row> => null)
+  storeGetCredentials = mock(async () => null)
 })
 
 describe('PATCH /api/v1/user-connections/$id — audit wiring', () => {
@@ -130,5 +140,107 @@ describe('DELETE /api/v1/user-connections/$id — audit wiring', () => {
 
     expect(res.status).toBe(500)
     expect(logSessionEventImpl).not.toHaveBeenCalled()
+  })
+})
+
+function patch(body: unknown) {
+  return handlePatch(
+    new Request('https://dash.example.com/api/v1/user-connections/conn_1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+    'conn_1'
+  )
+}
+
+const PG_URL = 'postgres://db.example.com:5432/app'
+const PG_ENVELOPE = {
+  kind: 'postgres',
+  host: 'db.example.com',
+  user: 'pg',
+  password: 'old',
+  port: 5432,
+  database: 'app',
+  sslmode: 'require',
+}
+
+describe('PATCH /api/v1/user-connections/$id — Postgres connections', () => {
+  beforeEach(() => {
+    storeGet = mock(async () => ({
+      engine: 'postgres',
+      hostUrl: PG_URL,
+      chUser: 'pg',
+    }))
+    storeGetCredentials = mock(async () => ({ ...PG_ENVELOPE }))
+  })
+
+  test('unchanged display-URL host with new name and password succeeds and keeps the envelope', async () => {
+    const res = await patch({ name: 'renamed', host: PG_URL, password: 'new' })
+
+    expect(res.status).toBe(200)
+    const input = storeUpdate.mock.calls[0]?.[2] as {
+      hostUrl?: string
+      credentials?: Record<string, unknown>
+    }
+    expect(input.hostUrl).toBeUndefined()
+    // Only the changed fields are sent; the store merges the rest of the envelope.
+    expect(input.credentials).toEqual({
+      host: PG_URL,
+      user: 'pg',
+      password: 'new',
+    })
+  })
+
+  test('unchanged envelope host is also accepted', async () => {
+    const res = await patch({ host: 'db.example.com', name: 'x' })
+    expect(res.status).toBe(200)
+    const update = storeUpdate.mock.calls[0]?.[2] as
+      | { hostUrl?: string }
+      | undefined
+    expect(update?.hostUrl).toBeUndefined()
+  })
+
+  test('a changed host is rejected with 400 and nothing is written', async () => {
+    const res = await patch({ host: 'postgres://other.example.com:5432/app' })
+
+    expect(res.status).toBe(400)
+    expect(JSON.stringify(await res.json())).toContain(
+      'host cannot be changed for Postgres connections; create a new connection'
+    )
+    expect(storeUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('PATCH /api/v1/user-connections/$id — ClickHouse connections', () => {
+  beforeEach(() => {
+    storeGet = mock(async () => ({
+      engine: 'clickhouse',
+      hostUrl: 'https://ch.example.com',
+      chUser: 'u',
+    }))
+  })
+
+  test('a host is still validated as an HTTP URL', async () => {
+    const res = await patch({ host: 'postgres://x:5432/db' })
+    expect(res.status).toBe(400)
+    expect(storeUpdate).not.toHaveBeenCalled()
+  })
+
+  test('a host change with password writes hostUrl and credentials', async () => {
+    const res = await patch({
+      host: 'https://new.example.com',
+      user: 'u',
+      password: 'p',
+    })
+    expect(res.status).toBe(200)
+    expect(storeUpdate.mock.calls[0]?.[2]).toMatchObject({
+      hostUrl: 'https://new.example.com',
+      credentials: {
+        host: 'https://new.example.com',
+        user: 'u',
+        password: 'p',
+      },
+    })
   })
 })
