@@ -1,0 +1,73 @@
+import { describe, expect, test } from 'bun:test'
+import { BUILTIN_RULES } from '@/lib/alerting/builtin-rules'
+import { systemCharts } from '@/lib/api/charts/system-charts'
+
+function sqlOf(name: string, args: Record<string, unknown> = {}): string {
+  const result = systemCharts[name](args as never)
+  if (!('query' in result)) throw new Error(`${name} has no query`)
+  return result.query
+}
+
+describe('keeper exception count (#4330)', () => {
+  // error_log.value is a per-interval count, so max-min reads 0 for a steady rate.
+  test('health card sums error_log.value', () => {
+    const sql = sqlOf('health-keeper-exceptions-recent')
+    expect(sql).toContain('sum(value)')
+    expect(sql).not.toContain('min(value)')
+  })
+
+  test('keeper-unavailable alert sums error_log.value', () => {
+    const rule = BUILTIN_RULES.find((r) => r.id === 'keeper-unavailable')
+    expect(rule?.sql).toContain('sum(value)')
+    expect(rule?.sql).not.toContain('min(value)')
+  })
+})
+
+describe('disks-usage (#4331)', () => {
+  test('averages the disk gauges without a UInt32 cast', () => {
+    const sql = sqlOf('disks-usage')
+    expect(sql).not.toContain('UInt32')
+    expect(sql).not.toContain('sumMap')
+    expect(sql).toContain("avgIf(value, metric = 'DiskUsed_default')")
+    expect(sql).toContain("avgIf(value, metric = 'DiskAvailable_default')")
+    expect(sql).toContain('as DiskUsed_default')
+    expect(sql).toContain('as DiskAvailable_default')
+  })
+})
+
+describe('memory-breakdown (#4332)', () => {
+  test('reads CurrentMetric_* from metric_log, not asynchronous_metric_log', () => {
+    const sql = sqlOf('memory-breakdown')
+    expect(sql).toContain("merge('system', '^metric_log')")
+    expect(sql).not.toContain('asynchronous_metric_log')
+    for (const col of [
+      'CurrentMetric_MemoryTracking',
+      'CurrentMetric_MarkCacheBytes',
+      'CurrentMetric_UncompressedCacheBytes',
+      'CurrentMetric_QueryCacheBytes',
+    ]) {
+      expect(sql).toContain(`avg(${col})`)
+    }
+  })
+
+  test('older servers without the merges column get a variant that omits it', () => {
+    const result = systemCharts['memory-breakdown']({} as never)
+    if (!('sql' in result) || !Array.isArray(result.sql)) {
+      throw new Error('expected versioned sql')
+    }
+    const [oldest, newest] = result.sql
+    expect(oldest.sql).not.toContain(
+      'CurrentMetric_MergesMutationsMemoryTracking'
+    )
+    expect(newest.sql).toContain('CurrentMetric_MergesMutationsMemoryTracking')
+  })
+})
+
+describe('cpu-load-average (#4333)', () => {
+  test('metric predicates are parenthesised before the time filter', () => {
+    const sql = sqlOf('cpu-load-average', { lastHours: 24 })
+    expect(sql).toMatch(
+      /WHERE \(metric IN \([^)]*\)\s+OR metric LIKE 'OSUserTimeCPU%'\)\s+AND event_time/
+    )
+  })
+})

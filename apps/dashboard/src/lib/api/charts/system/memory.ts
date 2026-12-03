@@ -23,40 +23,47 @@ export const memoryCharts: Record<string, ChartQueryBuilder> = {
     }
   },
 
+  // Memory breakdown (RSS decomposition): approximates where the root memory
+  // tracker's bytes are going by subtracting the two biggest known background
+  // consumers (mark/uncompressed/query caches, background merges/mutations)
+  // from the total tracked memory; the remainder is attributed to
+  // queries/other. Primary-key/index memory has no historical time series in
+  // ClickHouse (system.parts is a live snapshot only), so it rides along as a
+  // constant "current" value repeated across every bucket via a scalar
+  // subquery wrapped in any() (required so it's valid alongside the GROUP BY).
+  // Source is system.metric_log (CurrentMetric_* columns): these gauges are
+  // not asynchronous metrics, so asynchronous_metric_log never has them.
+  // CurrentMetric_MergesMutationsMemoryTracking arrives in 24.3; older servers
+  // get merges_memory = 0.
   'memory-breakdown': ({
     interval = 'toStartOfTenMinutes',
     lastHours = 24,
   }) => {
     const timeFilter = buildTimeFilter(lastHours)
-    return {
-      query: `
+    const buildSql = (mergesExpr: string) => `
     SELECT
       ${applyInterval(interval, 'event_time')},
-      ifNotFinite(avgIf(value, metric = 'CurrentMetric_MemoryTracking'), 0) AS total_memory,
-      ifNotFinite(avgIf(value, metric = 'CurrentMetric_MergesMutationsMemoryTracking'), 0) AS merges_memory,
-      ifNotFinite(avgIf(value, metric = 'MarkCacheBytes'), 0)
-        + ifNotFinite(avgIf(value, metric = 'UncompressedCacheBytes'), 0)
-        + ifNotFinite(avgIf(value, metric = 'QueryCacheBytes'), 0) AS caches_memory,
+      avg(CurrentMetric_MemoryTracking) AS total_memory,
+      ${mergesExpr} AS merges_memory,
+      avg(CurrentMetric_MarkCacheBytes)
+        + avg(CurrentMetric_UncompressedCacheBytes)
+        + avg(CurrentMetric_QueryCacheBytes) AS caches_memory,
       greatest(total_memory - merges_memory - caches_memory, 0) AS queries_memory,
       any((SELECT sum(primary_key_bytes_in_memory) FROM system.parts WHERE active)) AS primary_key_memory
-    FROM merge('system', '^asynchronous_metric_log')
-    WHERE metric IN (
-      'CurrentMetric_MemoryTracking',
-      'CurrentMetric_MergesMutationsMemoryTracking',
-      'MarkCacheBytes',
-      'UncompressedCacheBytes',
-      'QueryCacheBytes'
-    )
-    ${timeFilter ? `AND ${timeFilter}` : ''}
+    FROM merge('system', '^metric_log')
+    ${timeFilter ? `WHERE ${timeFilter}` : ''}
     GROUP BY 1
-    ORDER BY 1 ASC`,
+    ORDER BY 1 ASC`
+    const current = buildSql('avg(CurrentMetric_MergesMutationsMemoryTracking)')
+    return {
+      query: current,
+      sql: [
+        { since: '23.8', sql: buildSql('toFloat64(0)') },
+        { since: '24.3', sql: current },
+      ],
       optional: true,
-      tableCheck: 'system.asynchronous_metric_log',
+      tableCheck: 'system.metric_log',
       permission: METRICS_PERMISSION,
     }
   },
-
-  // Load average (1m/5m/15m) vs core count. Core count is derived (not a
-  // single dedicated async metric) by counting the distinct per-core
-  // `OSUserTimeCPU{N}` gauges ClickHouse emits — one per logical core.
 }

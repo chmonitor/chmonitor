@@ -31,11 +31,10 @@ export const diskCharts: Record<string, ChartQueryBuilder> = {
     const timeFilter = buildTimeFilterInterval(lastHours)
     return {
       query: `
-    WITH CAST(sumMap(map(metric, value)), 'Map(LowCardinality(String), UInt32)') AS map
     SELECT
         ${applyInterval(interval, 'event_time')},
-        map['DiskAvailable_default'] as DiskAvailable_default,
-        map['DiskUsed_default'] as DiskUsed_default,
+        ifNotFinite(avgIf(value, metric = 'DiskAvailable_default'), 0) as DiskAvailable_default,
+        ifNotFinite(avgIf(value, metric = 'DiskUsed_default'), 0) as DiskUsed_default,
         formatReadableSize(DiskAvailable_default) as readable_DiskAvailable_default,
         formatReadableSize(DiskUsed_default) as readable_DiskUsed_default
     FROM merge('system', '^asynchronous_metric_log')

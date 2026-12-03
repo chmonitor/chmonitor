@@ -184,7 +184,7 @@ LIMIT 20`,
     title: 'Keeper Exceptions',
     description:
       'Recent KEEPER_EXCEPTION events. Sustained exceptions indicate quorum issues.',
-    sql: `SELECT coalesce(max(value) - min(value), 0) AS exception_count
+    sql: `SELECT coalesce(sum(value), 0) AS exception_count
 FROM merge('system', '^error_log')
 WHERE error = 'KEEPER_EXCEPTION'
   AND event_time > now() - INTERVAL 1 HOUR`,
