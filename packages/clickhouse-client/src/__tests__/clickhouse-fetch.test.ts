@@ -59,7 +59,7 @@ describe('clickhouse-fetch error parsing', () => {
   }
 
   beforeEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
     process.env.CLICKHOUSE_HOST = 'http://localhost:8123'
     process.env.CLICKHOUSE_USER = 'default'
     process.env.CLICKHOUSE_PASSWORD = ''
@@ -71,7 +71,7 @@ describe('clickhouse-fetch error parsing', () => {
   })
 
   afterAll(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   describe('fetchData status code parsing', () => {
@@ -159,3 +159,13 @@ describe('clickhouse-fetch error parsing', () => {
     })
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}

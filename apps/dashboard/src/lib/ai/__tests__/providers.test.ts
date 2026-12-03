@@ -90,14 +90,14 @@ describe('parseModelId', () => {
 })
 
 describe('resolveProvider', () => {
-  const originalEnv = process.env
+  const originalEnv = { ...process.env }
 
   function setEnv(vars: Record<string, string | undefined>) {
-    process.env = { ...originalEnv, ...vars }
+    applyEnv(vars)
   }
 
   afterEach(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   test('resolves nvidia provider with NVIDIA_API_KEY', () => {
@@ -208,14 +208,14 @@ describe('resolveProvider', () => {
 })
 
 describe('providerNotConfiguredMessage', () => {
-  const originalEnv = process.env
+  const originalEnv = { ...process.env }
 
   function setEnv(vars: Record<string, string | undefined>) {
-    process.env = { ...originalEnv, ...vars }
+    applyEnv(vars)
   }
 
   afterEach(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   test('lists setup env vars when no provider is configured', () => {
@@ -246,14 +246,14 @@ describe('providerNotConfiguredMessage', () => {
 })
 
 describe('isProviderConfigured', () => {
-  const originalEnv = process.env
+  const originalEnv = { ...process.env }
 
   function setEnv(vars: Record<string, string | undefined>) {
-    process.env = { ...originalEnv, ...vars }
+    applyEnv(vars)
   }
 
   afterEach(() => {
-    process.env = originalEnv
+    restoreEnv(originalEnv)
   })
 
   test('recognizes provider-specific AnyRouter key without LLM_API_KEY', () => {
@@ -299,3 +299,20 @@ describe('isProviderConfigured', () => {
     expect(isProviderConfigured('nvidia')).toBe(false)
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}
+
+function applyEnv(vars: Record<string, string | undefined>): void {
+  for (const [key, value] of Object.entries(vars)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}

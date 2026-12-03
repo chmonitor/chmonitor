@@ -21,7 +21,7 @@ describe('bridgeClickHouseEnv', () => {
   })
 
   afterEach(() => {
-    process.env = { ...originalEnv }
+    restoreEnv(originalEnv)
   })
 
   it('should copy ClickHouse environment variables to process.env', () => {
@@ -53,3 +53,13 @@ describe('bridgeClickHouseEnv', () => {
     expect(process.env.CLICKHOUSE_HOST).toBe('http://existing:8123')
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}

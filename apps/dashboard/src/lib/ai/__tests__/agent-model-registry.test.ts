@@ -12,7 +12,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 
 /**
  * Surgically set/restore env keys WITHOUT replacing the global `process.env`
- * object. Swapping the reference (`process.env = {...}`) poisons env for EVERY
+ * object. Swapping the reference (reassigning `process.env`) poisons env for EVERY
  * test file that runs after this one in the same bun process — it broke an
  * unrelated clerk-client test in the full suite. Mutate keys in place and undo
  * exactly those keys in afterEach instead. See CLAUDE.md bun global-state notes.

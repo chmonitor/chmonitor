@@ -23,7 +23,7 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
-  process.env = { ...saved }
+  restoreEnv(saved)
   _resetHealthConfigCache()
 })
 
@@ -66,3 +66,13 @@ describe('resolveThresholdOverrides', () => {
     expect(await resolveThresholdOverrides(['disk-usage'])).toEqual({})
   })
 })
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in saved)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+}
