@@ -221,10 +221,78 @@ describe('PATCH /api/v1/user-connections/$id — ClickHouse connections', () => 
     }))
   })
 
+  test('a password-only edit keeps the stored host and user', async () => {
+    storeGetCredentials = mock(async () => ({
+      host: 'https://ch.example.com',
+      user: 'u',
+      password: 'old',
+    }))
+    const res = await patch({ password: 'new' })
+
+    expect(res.status).toBe(200)
+    expect(storeUpdate.mock.calls[0]?.[2]).toMatchObject({
+      credentials: {
+        host: 'https://ch.example.com',
+        user: 'u',
+        password: 'new',
+      },
+    })
+  })
+
   test('a host is still validated as an HTTP URL', async () => {
     const res = await patch({ host: 'postgres://x:5432/db' })
     expect(res.status).toBe(400)
     expect(storeUpdate).not.toHaveBeenCalled()
+  })
+
+  test('a host change without a password is rejected and nothing is written', async () => {
+    storeGetCredentials = mock(async () => ({
+      host: 'https://ch.example.com',
+      user: 'u',
+      password: 'old',
+    }))
+    const res = await patch({ host: 'https://new.example.com', user: 'u' })
+
+    expect(res.status).toBe(400)
+    expect(JSON.stringify(await res.json())).toContain(
+      'Re-enter the password when changing the host'
+    )
+    expect(storeUpdate).not.toHaveBeenCalled()
+  })
+
+  test('a host change with a password replaces the stored credentials', async () => {
+    storeGetCredentials = mock(async () => ({
+      host: 'https://ch.example.com',
+      user: 'u',
+      password: 'old',
+    }))
+    const res = await patch({ host: 'https://new.example.com', password: 'p' })
+
+    expect(res.status).toBe(200)
+    // The user is not in the body, so the stored user is kept.
+    expect(storeUpdate.mock.calls[0]?.[2]).toMatchObject({
+      hostUrl: 'https://new.example.com',
+      credentials: {
+        host: 'https://new.example.com',
+        user: 'u',
+        password: 'p',
+      },
+    })
+  })
+
+  test('the same host (even with a trailing slash) without a password keeps the stored credentials', async () => {
+    storeGetCredentials = mock(async () => ({
+      host: 'https://ch.example.com',
+      user: 'u',
+      password: 'old',
+    }))
+    const res = await patch({ host: 'https://ch.example.com/', name: 'x' })
+
+    expect(res.status).toBe(200)
+    const input = storeUpdate.mock.calls[0]?.[2] as {
+      credentials?: unknown
+    }
+    expect(input.credentials).toBeUndefined()
   })
 
   test('a host change with password writes hostUrl and credentials', async () => {

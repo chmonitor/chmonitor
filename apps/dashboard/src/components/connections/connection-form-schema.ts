@@ -33,10 +33,30 @@ export function isValidUrl(value: string): boolean {
   }
 }
 
-export function isFormValid(
+function sameHost(a: string, b: string): boolean {
+  const clean = (v: string) => v.trim().replace(/\/+$/, '')
+  return clean(a) === clean(b)
+}
+
+/**
+ * Editing a ClickHouse connection: a new host needs the password typed again,
+ * because the server does not hand the stored one back.
+ */
+export function hostChangeNeedsPassword(
   data: ConnectionFormData,
+  initialHost: string | undefined,
   isPostgres: boolean
 ): boolean {
+  if (isPostgres || !initialHost) return false
+  return !sameHost(data.host ?? '', initialHost) && data.password.length === 0
+}
+
+export function isFormValid(
+  data: ConnectionFormData,
+  isPostgres: boolean,
+  initialHost?: string
+): boolean {
+  if (hostChangeNeedsPassword(data, initialHost, isPostgres)) return false
   const base = data.name.trim().length > 0 && data.user.trim().length > 0
   if (isPostgres) {
     // Postgres uses a bare hostname (not a URL) plus a required database.

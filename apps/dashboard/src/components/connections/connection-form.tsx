@@ -7,6 +7,7 @@ import type { ConnectionPreset } from './connection-presets'
 
 import { ConnectionFieldsClickHouse } from './connection-fields-clickhouse'
 import { ConnectionFieldsPostgres } from './connection-fields-postgres'
+import { hostChangeNeedsPassword } from './connection-form-schema'
 import { ConnectionPeerdbFields } from './connection-peerdb-fields'
 import { POSTGRES_DEFAULT_PORT } from './connection-presets'
 import { ConnectionStoragePreference } from './connection-storage-preference'
@@ -82,7 +83,13 @@ export function ConnectionForm({
     onEngineChange,
     resetTestStatus,
     peerdb,
+    initialHost: initialValues?.host,
   })
+  const needsPassword = hostChangeNeedsPassword(
+    form,
+    initialValues?.host,
+    isPostgres
+  )
 
   // Keep the parent (AddHostDialog) in sync with the initial engine on mount so
   // its title / description / help panel match the tab the dialog opened on.
@@ -204,6 +211,14 @@ export function ConnectionForm({
             )}
           </button>
         </div>
+        {needsPassword && (
+          <p
+            className="text-xs text-destructive"
+            data-testid="host-password-hint"
+          >
+            Re-enter the password when changing the host
+          </p>
+        )}
       </div>
 
       {onStorageModeChange && (
