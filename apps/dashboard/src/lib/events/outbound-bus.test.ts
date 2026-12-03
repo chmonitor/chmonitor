@@ -164,6 +164,9 @@ describe('deliver', () => {
     expect(seen.every((r) => r === 'manual')).toBe(true)
     expect(outcome.status).toBe('dead')
     expect(outcome.lastError).toContain('Redirect not followed')
+    expect(outcome.attempts).toBe(1)
+    expect(outcome.lastStatusCode).toBe(302)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
   test('SSRF guard rejects a private/link-local subscription URL — no fetch attempted', async () => {

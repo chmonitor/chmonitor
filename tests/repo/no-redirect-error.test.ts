@@ -11,7 +11,7 @@ import { resolve } from 'node:path'
 const ROOT = resolve(import.meta.dir, '../..')
 const SELF = 'tests/repo/no-redirect-error.test.ts'
 const PATTERN = new RegExp(
-  ['redirect', '[^\\n]{0,80}', '[\'"]', 'error', '[\'"]'].join('')
+  ['redirect\\s*[:=]', '[^,;}\\n]{0,80}', '[\'"]', 'error', '[\'"]'].join('')
 )
 
 describe('outbound fetch redirect policy', () => {

@@ -44,7 +44,10 @@ import {
 } from './subscription-store'
 import { error } from '@chm/logger'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
-import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
+import {
+  fetchNoRedirect,
+  RedirectBlockedError,
+} from '@/lib/net/no-redirect-fetch'
 
 /** Bounded retry: exactly 3 attempts total, waiting this long BEFORE each. */
 const BACKOFF_DELAYS_MS = [0, 2000, 8000] as const
@@ -252,6 +255,24 @@ export async function deliver(
 
         lastError = `Response status ${res.status}`
       } catch (fetchErr) {
+        if (fetchErr instanceof RedirectBlockedError) {
+          // A redirect is the destination's answer, not a transient fault:
+          // dead-letter at once instead of burning bounded retries.
+          const outcome: DeliveryOutcome = {
+            status: 'dead',
+            attempts: attempt,
+            lastStatusCode: fetchErr.status ?? null,
+            lastError: fetchErr.message,
+          }
+          await recordDelivery({
+            subscriptionId: sub.id,
+            eventType: evt.type,
+            eventTime: occurredAt,
+            deliveredAt: null,
+            ...outcome,
+          })
+          return outcome
+        }
         lastError =
           fetchErr instanceof Error ? fetchErr.message : String(fetchErr)
       } finally {

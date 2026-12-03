@@ -185,6 +185,7 @@ function makeCtx(slackChannelId: string | null): SweepContext {
     channels: {
       webhookUrl: '',
       webhookUrlTrusted: true,
+      ntfyTrusted: true,
       healthchecksUrl: '',
       opsgenie: null,
       email: null,

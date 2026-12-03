@@ -60,15 +60,18 @@ function reportSubject(report: WeeklyReport): string {
 
 async function timedPost(
   url: string,
-  init: Omit<RequestInit, 'signal'>
+  init: Omit<RequestInit, 'signal'>,
+  followRedirects = false
 ): Promise<boolean> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
   try {
-    const res = await fetchNoRedirect(url, {
-      ...init,
-      signal: controller.signal,
-    })
+    const request = { ...init, signal: controller.signal }
+    // Only operator-configured targets may redirect; a saved URL was
+    // validated as given and a hop could reach an unvalidated address.
+    const res = followRedirects
+      ? await fetch(url, request)
+      : await fetchNoRedirect(url, request)
     return res.ok
   } catch {
     return false
@@ -77,17 +80,25 @@ async function timedPost(
   }
 }
 
-async function sendWebhook(url: string, text: string): Promise<boolean> {
+async function sendWebhook(
+  url: string,
+  text: string,
+  followRedirects: boolean
+): Promise<boolean> {
   const ssrfError = await validateHostUrl(url)
   if (ssrfError) {
     warn(`[report-delivery] blocked SSRF-unsafe webhook URL: ${ssrfError}`)
     return false
   }
-  return timedPost(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, content: text }),
-  })
+  return timedPost(
+    url,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, content: text }),
+    },
+    followRedirects
+  )
 }
 
 export interface ReportDeliveryOptions {
@@ -134,7 +145,11 @@ export async function deliverReport(
   }
 
   if (resolved.webhookUrl && enabled('webhook')) {
-    channels.webhook = await sendWebhook(resolved.webhookUrl, text)
+    channels.webhook = await sendWebhook(
+      resolved.webhookUrl,
+      text,
+      resolved.webhookUrlTrusted === true
+    )
   }
 
   if (resolved.telegram && enabled('telegram')) {
@@ -153,16 +168,29 @@ export async function deliverReport(
   }
 
   if (resolved.ntfy && enabled('ntfy')) {
-    channels.ntfy = await timedPost(resolved.ntfy.url, {
-      method: 'POST',
-      headers: {
-        Title: subject,
-        ...(resolved.ntfy.token
-          ? { Authorization: `Bearer ${resolved.ntfy.token}` }
-          : {}),
-      },
-      body: text,
-    })
+    const ntfyTrusted = resolved.ntfyTrusted === true
+    const blocked = ntfyTrusted
+      ? null
+      : await validateHostUrl(resolved.ntfy.url)
+    if (blocked) {
+      warn(`[report-delivery] blocked SSRF-unsafe ntfy URL: ${blocked}`)
+      channels.ntfy = false
+    } else {
+      channels.ntfy = await timedPost(
+        resolved.ntfy.url,
+        {
+          method: 'POST',
+          headers: {
+            Title: subject,
+            ...(resolved.ntfy.token
+              ? { Authorization: `Bearer ${resolved.ntfy.token}` }
+              : {}),
+          },
+          body: text,
+        },
+        ntfyTrusted
+      )
+    }
   }
 
   if (resolved.pushover && enabled('pushover')) {

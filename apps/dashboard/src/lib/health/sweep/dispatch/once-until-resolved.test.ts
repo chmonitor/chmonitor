@@ -80,6 +80,7 @@ function makeCtx(): SweepContext {
     channels: {
       webhookUrl: '',
       webhookUrlTrusted: true,
+      ntfyTrusted: true,
       healthchecksUrl: '',
       opsgenie: null,
       email: null,
