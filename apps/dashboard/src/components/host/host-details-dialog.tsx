@@ -99,11 +99,7 @@ export function HostDetailsDialog({
       // PATCH makes the same guard for database connections.
       const updates = {
         name: data.name,
-        // Postgres endpoints are immutable and `host` is the postgres:// display
-        // URL, which the server rejects as an HTTP host — only send a changed one.
-        ...(host.engine === 'postgres' && data.host === host.host
-          ? {}
-          : { host: data.host }),
+        host: data.host,
         user: data.user,
         ...(data.password ? { password: data.password } : {}),
       }
