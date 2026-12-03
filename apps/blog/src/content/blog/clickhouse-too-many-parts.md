@@ -24,7 +24,7 @@ Three MergeTree settings enforce this, in escalating order:
 
 | Setting | Default | What happens |
 |---|---|---|
-| `parts_to_delay_insert` | 150 | Inserts start sleeping (artificial backpressure) once a partition crosses this many active parts |
+| `parts_to_delay_insert` | 1000 (150 on older releases) | Inserts start sleeping (artificial backpressure) once a partition crosses this many active parts |
 | `parts_to_throw_insert` | 3000 | Inserts fail outright with `TOO_MANY_PARTS` |
 | `max_parts_in_total` | 100000 | Server-wide ceiling across all partitions of a table |
 
@@ -50,7 +50,7 @@ LIMIT 20
 
 A healthy MergeTree table sits well under 150 active parts per partition most
 of the time — background merges keep consolidating small parts into larger
-ones. If `avg_parts_per_partition` is climbing toward the 150/3000 thresholds
+ones. If `avg_parts_per_partition` is climbing toward the 1000/3000 thresholds
 above, that table is the one to fix.
 
 Then drill into which partition specifically is accumulating parts:
@@ -126,7 +126,7 @@ diagnostic on request ("why does `events` have so many parts?").
 ## chmonitor does this for you
 
 chmonitor runs this diagnostic continuously and flags tables trending toward
-the 150/3000 thresholds before they start rejecting inserts — no dashboards to
+the 1000/3000 thresholds before they start rejecting inserts — no dashboards to
 build by hand.
 
 ```bash
