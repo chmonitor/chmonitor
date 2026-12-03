@@ -64,5 +64,7 @@ jobs:
       - name: Install Chromium (for smoke test)
         run: pnpm exec playwright-core install --with-deps chromium
 
-      - name: Smoke test (crawl every doc page, fail on render errors)
+      - name: Smoke test (crawl every doc page, fail on render errors and SEO problems)
+        env:
+          SMOKE_STRICT_SEO: '1'
         run: pnpm run smoke
