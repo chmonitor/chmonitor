@@ -14,6 +14,7 @@
 import { z } from 'zod'
 import { createFileRoute } from '@tanstack/react-router'
 
+import { resolveAgentUserId } from '../-agent/runtime'
 import { env } from 'cloudflare:workers'
 import { generateText, type LanguageModel, Output } from 'ai'
 import { classifyError } from '@/lib/ai/agent/errors'
@@ -31,8 +32,21 @@ import {
   parseModelId,
   providerNotConfiguredMessage,
 } from '@/lib/ai/providers'
+import {
+  checkRateLimitDurable,
+  clientIpKey,
+  getAgentRateLimitPerMin,
+  RATE_LIMIT_BINDING_AGENT,
+  rateLimitResponse,
+} from '@/lib/api/rate-limiter'
 import { bridgeClickHouseEnv } from '@/lib/api/server-env'
 import { authorizeAgentApiRequest } from '@/lib/auth/agent-api-auth'
+import {
+  GUEST_DEFAULT_AGENT_MODEL,
+  getGuestAiRateLimitPerMin,
+  guestOwnerIdFromIp,
+} from '@/lib/billing/guest-ai'
+import { isCloudModeServer } from '@/lib/cloud/cloud-mode'
 
 const MAX_MESSAGES = 12
 const MAX_TEXT_CHARS = 1_200
@@ -303,8 +317,43 @@ export async function generateFollowupSuggestions({
 async function handlePost(request: Request): Promise<Response> {
   bridgeClickHouseEnv(env as Record<string, string | undefined>)
 
+  // Same budgets as POST /api/v1/agent, under separate keys so follow-ups do
+  // not consume the chat bucket. IP first, then per identity after auth.
+  const ip = clientIpKey(request, env as Record<string, string | undefined>)
+  const ipLimit = await checkRateLimitDurable(
+    `followups:ip:${ip}`,
+    getAgentRateLimitPerMin(),
+    RATE_LIMIT_BINDING_AGENT
+  )
+  if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfterSec)
+
   const authResponse = await authorizeAgentApiRequest(request)
   if (authResponse) return authResponse
+
+  const userId = await resolveAgentUserId()
+  const cloud = isCloudModeServer()
+  if (userId === 'guest') {
+    if (cloud) {
+      const guestOwnerId = await guestOwnerIdFromIp(ip)
+      const identityLimit = await checkRateLimitDurable(
+        `followups:guest:${guestOwnerId}`,
+        getGuestAiRateLimitPerMin(),
+        RATE_LIMIT_BINDING_AGENT
+      )
+      if (!identityLimit.allowed) {
+        return rateLimitResponse(identityLimit.retryAfterSec)
+      }
+    }
+  } else {
+    const identityLimit = await checkRateLimitDurable(
+      `followups:user:${userId}`,
+      getAgentRateLimitPerMin(),
+      RATE_LIMIT_BINDING_AGENT
+    )
+    if (!identityLimit.allowed) {
+      return rateLimitResponse(identityLimit.retryAfterSec)
+    }
+  }
 
   const parsedBody = await readJsonBody(request)
   if (!parsedBody.ok) {
@@ -336,11 +385,14 @@ async function handlePost(request: Request): Promise<Response> {
     )
   }
 
-  let model =
-    typeof body.model === 'string' && body.model.trim().length > 0
+  // Cloud runs on the deployment key: the caller never picks the model, only
+  // the fixed free one is used. Self-hosted keeps the operator's own choice.
+  let model = cloud
+    ? GUEST_DEFAULT_AGENT_MODEL
+    : typeof body.model === 'string' && body.model.trim().length > 0
       ? body.model.trim()
       : DEFAULT_MODEL
-  if (isAnyRouterAutoModelId(model)) {
+  if (!cloud && isAnyRouterAutoModelId(model)) {
     const top = await resolveAnyRouterAutoModelId()
     model = top ?? DEFAULT_AGENT_MODEL
   }
