@@ -202,6 +202,12 @@
     {
       "exampleDefault": null,
       "inEnvExample": true,
+      "name": "CHM_CLERK_PUBLISHABLE_KEY",
+      "prefix": "CHM"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": true,
       "name": "CHM_CLOUD_MODE",
       "prefix": "CHM"
     },
@@ -1008,12 +1014,6 @@
       "inEnvExample": true,
       "name": "LLM_MODEL",
       "prefix": "LLM"
-    },
-    {
-      "exampleDefault": null,
-      "inEnvExample": false,
-      "name": "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
-      "prefix": "NEXT"
     },
     {
       "exampleDefault": null,
