@@ -11,9 +11,21 @@ const RAW =
 const refresh = mock(() => {})
 
 mock.module('@/lib/swr/use-host', () => ({ useHostId: () => 0 }))
+mock.module('@/components/query-detail/query-detail-sections', () => ({
+  QueryDetailHeader: ({ row }: { row: { query?: string } }) => (
+    <div>{row.query}</div>
+  ),
+  QueryDetailMetrics: () => null,
+  QueryDetailInsights: () => null,
+  QueryDetailChildren: () => null,
+}))
+mock.module('@/components/query-detail/query-stages-chart', () => ({
+  QueryStagesChart: () => null,
+}))
+let rows: Record<string, unknown>[] | undefined
 mock.module('@/lib/query/use-table-data', () => ({
-  useTableData: () => ({
-    data: undefined,
+  useTableData: (name: string) => ({
+    data: name === 'query-detail' ? rows : undefined,
     isLoading: false,
     error: new Error(RAW),
     refresh,
@@ -58,5 +70,25 @@ describe('QueryDetailView error', () => {
     expect(refresh).toHaveBeenCalledTimes(1)
 
     await act(async () => root.unmount())
+  })
+})
+
+describe('QueryDetailView failed refetch', () => {
+  test('keeps the loaded row instead of the error card', async () => {
+    rows = [{ query_id: 'abc', query: 'SELECT visible_marker' }]
+    const { act } = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { QueryDetailView } = await import('./query-detail-view')
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(<QueryDetailView queryId="abc" />)
+    })
+    const text = container.textContent ?? ''
+    expect(text).toContain('visible_marker')
+    expect(text).not.toContain("Couldn't load query")
+    await act(async () => root.unmount())
+    rows = undefined
   })
 })

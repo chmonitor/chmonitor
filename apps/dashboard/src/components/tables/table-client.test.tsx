@@ -21,17 +21,38 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 let tableData: {
   data: Record<string, unknown>[]
   metadata: Record<string, unknown> | undefined
+  error?: Error
+  staleError?: Record<string, unknown>
 } = { data: [], metadata: undefined }
 
 mock.module('@/lib/query/use-table-data', () => ({
   useTableData: () => ({
     data: tableData.data,
     metadata: tableData.metadata,
-    error: undefined,
+    error: tableData.error,
+    staleError: tableData.staleError,
     isPending: false,
     isValidating: false,
     refresh: () => {},
   }),
+}))
+// The real DataTable needs a RouterProvider; the contract under test is what
+// TableClient hands it (rows + toolbar extras), so render those directly.
+mock.module('@/components/data-table/data-table', () => ({
+  DataTable: ({
+    data,
+    topRightToolbarExtras,
+  }: {
+    data: Record<string, unknown>[]
+    topRightToolbarExtras?: React.ReactNode
+  }) => (
+    <div>
+      {topRightToolbarExtras}
+      {data.map((r) => (
+        <div key={String(r.name)}>{String(r.name)}</div>
+      ))}
+    </div>
+  ),
 }))
 mock.module('@/lib/swr/use-host', () => ({ useHostId: () => 0 }))
 mock.module('@/lib/swr/use-host-status', () => ({
@@ -164,5 +185,45 @@ describe('TableClient empty states', () => {
     expect(container.querySelector('[aria-label="Backups unavailable"]')).toBe(
       null
     )
+  })
+})
+
+describe('TableClient failed refetch', () => {
+  const cfg = {
+    name: 'running-queries',
+    sql: 'SELECT 1',
+    columns: ['name'],
+  }
+
+  test('keeps loaded rows and shows the stale indicator, not the error card', async () => {
+    const err = new Error('boom')
+    tableData = {
+      data: [{ name: 'row-one-visible' }],
+      metadata: { queryId: '', duration: 0, rows: 1, host: '0' },
+      error: err,
+      staleError: { name: err.name, message: err.message, timestamp: 1 },
+    }
+    const container = await renderInto(
+      <TableClient title="Running" queryConfig={cfg as never} />
+    )
+    expect(container.textContent).toContain('row-one-visible')
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    expect(
+      container.querySelector(
+        '[aria-label="Data may be stale - click for details"]'
+      )
+    ).not.toBeNull()
+  })
+
+  test('with no rows the error card still renders', async () => {
+    tableData = {
+      data: [],
+      metadata: undefined,
+      error: new Error('boom'),
+    }
+    const container = await renderInto(
+      <TableClient title="Running" queryConfig={cfg as never} />
+    )
+    expect(container.querySelector('[role="alert"]')).not.toBeNull()
   })
 })

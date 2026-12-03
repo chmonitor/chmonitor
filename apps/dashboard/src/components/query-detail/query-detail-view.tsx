@@ -86,7 +86,9 @@ export const QueryDetailView = function QueryDetailView({
     return <TableSkeleton />
   }
 
-  if (error) {
+  // A failed background refetch keeps the loaded row; only a load with no row
+  // shows the error.
+  if (error && !row) {
     return (
       <EmptyState
         variant="error"
