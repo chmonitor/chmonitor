@@ -1444,6 +1444,7 @@ describe('runPeerDBAlertCycle — log level (#4445)', () => {
   let origUrl: string | undefined
   let origLevel: string | undefined
   let origFetch: typeof globalThis.fetch
+  let origCacheTtl: string | undefined
   const requested: string[] = []
 
   beforeEach(() => {
@@ -1451,6 +1452,11 @@ describe('runPeerDBAlertCycle — log level (#4445)', () => {
     origLevel = process.env.PEERDB_LOG_ALERT_LEVEL
     origFetch = globalThis.fetch
     process.env.PEERDB_API_URL = URL
+    // peerdbFetch caches POST responses by path and body for 10s. Every test
+    // here asks for the same mirror, so a cached ERROR read from an earlier
+    // test (or file) would hide the request being asserted on.
+    origCacheTtl = process.env.PEERDB_CACHE_TTL_MS
+    process.env.PEERDB_CACHE_TTL_MS = '0'
     delete process.env.PEERDB_LOG_ALERT_LEVEL
     requested.length = 0
     globalThis.fetch = (async (
@@ -1476,6 +1482,8 @@ describe('runPeerDBAlertCycle — log level (#4445)', () => {
   })
   afterEach(() => {
     globalThis.fetch = origFetch
+    if (origCacheTtl === undefined) delete process.env.PEERDB_CACHE_TTL_MS
+    else process.env.PEERDB_CACHE_TTL_MS = origCacheTtl
     if (origUrl === undefined) delete process.env.PEERDB_API_URL
     else process.env.PEERDB_API_URL = origUrl
     if (origLevel === undefined) delete process.env.PEERDB_LOG_ALERT_LEVEL

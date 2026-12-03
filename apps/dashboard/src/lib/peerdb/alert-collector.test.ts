@@ -1210,14 +1210,22 @@ describe('defaultReader log level (#4445)', () => {
   const URL = 'http://flow-api:8113'
   let origUrl: string | undefined
   let origFetch: typeof globalThis.fetch
+  let origCacheTtl: string | undefined
 
   beforeEach(() => {
     origUrl = process.env.PEERDB_API_URL
     origFetch = globalThis.fetch
     process.env.PEERDB_API_URL = URL
+    // peerdbFetch caches POST responses by path and body for 10s. Every test
+    // here asks for the same mirror, so a cached ERROR read from an earlier
+    // test (or file) would hide the request being asserted on.
+    origCacheTtl = process.env.PEERDB_CACHE_TTL_MS
+    process.env.PEERDB_CACHE_TTL_MS = '0'
   })
   afterEach(() => {
     globalThis.fetch = origFetch
+    if (origCacheTtl === undefined) delete process.env.PEERDB_CACHE_TTL_MS
+    else process.env.PEERDB_CACHE_TTL_MS = origCacheTtl
     if (origUrl === undefined) delete process.env.PEERDB_API_URL
     else process.env.PEERDB_API_URL = origUrl
   })
