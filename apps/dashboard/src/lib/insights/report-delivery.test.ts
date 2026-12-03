@@ -157,3 +157,94 @@ describe('deliverReport redirects', () => {
     }
   })
 })
+
+describe('deliverReport Slack webhook', () => {
+  const slackReport = {
+    summary: {
+      hostId: 0,
+      hostLabel: 'prod <eu>',
+      period: 'weekly',
+      weekStart: '2026-11-26',
+      weekEnd: '2026-12-03',
+      totalFindings: 9,
+      bySeverity: { critical: 2, warning: 3, info: 4 },
+      byCategory: {},
+      queryActivity: { totalQueries: 12345, failedQueries: 7 },
+      topFindings: Array.from({ length: 5 }, (_, i) => ({
+        severity: i === 0 ? 'critical' : 'warning',
+        category: 'storage',
+        title: `Finding ${i} & more`,
+        detail: 'x'.repeat(400),
+        metric: 'm',
+        generatedAt: '',
+      })),
+    },
+    markdown: '# Weekly **report**\n1. a',
+    html: '<p>report</p>',
+  } as unknown as WeeklyReport
+
+  async function sentBody(url: string, trusted: boolean) {
+    resolved = {
+      channelSettings: {},
+      webhookUrl: url,
+      webhookUrlTrusted: trusted,
+    }
+    let body = ''
+    const f = await withFetch((_u, init) => {
+      body = String(init?.body)
+      return new Response(null, { status: 200 })
+    })
+    try {
+      await deliverReport('owner-1', slackReport)
+    } finally {
+      f.restore()
+    }
+    return JSON.parse(body) as Record<string, unknown>
+  }
+
+  test('a Slack webhook gets Block Kit with no markdown or tables', async () => {
+    const body = await sentBody('https://hooks.slack.com/services/T/B/x', true)
+    const blocks = body.blocks as Array<Record<string, unknown>>
+    expect(blocks.map((b) => b.type)).toEqual([
+      'header',
+      'section',
+      'section',
+      'context',
+    ])
+    expect(typeof body.text).toBe('string')
+    expect(body.content).toBeUndefined()
+    const fields = blocks[1]?.fields as Array<{ text: string }>
+    expect(fields.length).toBeGreaterThanOrEqual(2)
+    expect(fields.length).toBeLessThanOrEqual(10)
+    const all = JSON.stringify(body)
+    expect(all).not.toContain('**')
+    expect(all).not.toMatch(/\\n#/)
+    expect(all).not.toContain(' | ')
+    // free text is escaped
+    expect(all).toContain('Finding 0 &amp; more')
+    for (const b of blocks) {
+      const t = (b.text as { text: string } | undefined)?.text ?? ''
+      expect(t.length).toBeLessThanOrEqual(3000)
+    }
+    expect(blocks.length).toBeLessThanOrEqual(50)
+    const bullets = (blocks[2]?.text as { text: string }).text
+    expect(bullets.split('\n').filter((l) => l.startsWith('• '))).toHaveLength(
+      5
+    )
+    expect(bullets).toContain('_+4 more_')
+  })
+
+  test('a lookalike host is not treated as Slack', async () => {
+    const body = await sentBody('https://hooks.slack.com.evil.test/x', true)
+    expect(body.blocks).toBeUndefined()
+    expect(body.content).toBe('# Weekly **report**\n1. a')
+  })
+
+  test('a non-Slack webhook still gets { text, content } markdown', async () => {
+    const body = await sentBody('https://93.184.216.34/hook', false)
+    expect(body).toEqual({
+      text: '# Weekly **report**\n1. a',
+      content: '# Weekly **report**\n1. a',
+    })
+  })
+})

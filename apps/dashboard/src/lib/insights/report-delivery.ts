@@ -6,7 +6,8 @@
  * list). Channel semantics:
  *
  * - email     → full self-contained HTML (the report is already email-safe)
- * - webhook   → `{ text, content }` markdown digest (Discord/Slack-compatible)
+ * - webhook   → `{ text, content }` markdown digest (Discord/generic); a Slack
+ *               incoming-webhook URL gets a Block Kit payload instead
  * - telegram  → plain-text digest via Bot API `sendMessage` (no parse_mode,
  *               so no MarkdownV2 escaping pitfalls)
  * - ntfy      → plain-text digest with a `Title` header
@@ -21,7 +22,7 @@
 
 import type { WeeklyReport } from './weekly-report'
 
-import { PERIOD_LABEL } from './weekly-report'
+import { PERIOD_LABEL, reportWebhookBody } from './weekly-report'
 import { warn } from '@chm/logger'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
 import { sendAlertEmail } from '@/lib/health/email-transport'
@@ -87,7 +88,7 @@ async function timedPost(
  */
 async function sendWebhook(
   url: string,
-  text: string,
+  report: WeeklyReport,
   trusted: boolean
 ): Promise<boolean> {
   const ssrfError = trusted ? null : await validateHostUrl(url)
@@ -100,7 +101,7 @@ async function sendWebhook(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, content: text }),
+      body: JSON.stringify(reportWebhookBody(url, report)),
     },
     trusted
   )
@@ -152,7 +153,7 @@ export async function deliverReport(
   if (resolved.webhookUrl && enabled('webhook')) {
     channels.webhook = await sendWebhook(
       resolved.webhookUrl,
-      text,
+      report,
       resolved.webhookUrlTrusted === true
     )
   }

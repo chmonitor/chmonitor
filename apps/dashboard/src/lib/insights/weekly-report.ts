@@ -32,6 +32,8 @@ import { persistWeeklyReport } from './weekly-report-store'
 import { debug, warn } from '@chm/logger'
 import { forecastDiskFull } from '@/lib/ai/advisor/capacity-forecaster'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
+import { escapeSlackMrkdwn } from '@/lib/health/adapters/slack'
+import { parseDashboardBaseUrl } from '@/lib/health/server-alert-config'
 import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 const PERIOD_WINDOW_DAYS: Record<ReportPeriod, number> = {
@@ -449,6 +451,122 @@ export async function buildWeeklyReport(
   }
 }
 
+const SLACK_WEBHOOK_HOSTS = new Set(['hooks.slack.com', 'hooks.slack-gov.com'])
+const SLACK_BULLET_DETAIL_MAX = 160
+
+/** True for a Slack incoming-webhook URL, which wants Block Kit, not markdown. */
+export function isSlackWebhookUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return (
+      parsed.protocol === 'https:' && SLACK_WEBHOOK_HOSTS.has(parsed.hostname)
+    )
+  } catch {
+    return false
+  }
+}
+
+function clipText(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`
+}
+
+const SLACK_SEVERITY_EMOJI: Record<InsightSeverity, string> = {
+  critical: '🔴',
+  warning: '🟠',
+  info: '🔵',
+}
+
+/**
+ * Slack-native version of the digest for an incoming webhook: a header, the
+ * headline numbers as section fields, up to 5 findings as bullets, and a
+ * context line. No tables and no GitHub markdown. Incoming webhooks cannot
+ * thread, so this stays short; the full report is behind the link.
+ * Free text is escaped with `escapeSlackMrkdwn`.
+ */
+export function buildSlackReportPayload(
+  report: WeeklyReport,
+  dashboardBaseUrl?: string
+): { text: string; blocks: Record<string, unknown>[] } {
+  const { summary } = report
+  const period = summary.period ?? 'weekly'
+  const title = `${PERIOD_LABEL[period]} ClickHouse report — ${summary.hostLabel}`
+  const { bySeverity } = summary
+
+  const fields = [
+    ['Findings', String(summary.totalFindings)],
+    ['Critical / warning', `${bySeverity.critical} / ${bySeverity.warning}`],
+    ...(summary.queryActivity
+      ? [
+          [
+            'Queries',
+            summary.queryActivity.totalQueries.toLocaleString('en-US'),
+          ],
+          [
+            'Failed queries',
+            summary.queryActivity.failedQueries.toLocaleString('en-US'),
+          ],
+        ]
+      : []),
+  ].map(([label, value]) => ({
+    type: 'mrkdwn',
+    text: `*${label}*\n${escapeSlackMrkdwn(value ?? '')}`,
+  }))
+
+  const shown = summary.topFindings.slice(0, MAX_TOP_FINDINGS)
+  const bullets = shown.map(
+    (f) =>
+      `• ${SLACK_SEVERITY_EMOJI[f.severity]} *${escapeSlackMrkdwn(f.title)}* — ${escapeSlackMrkdwn(clipText(f.detail, SLACK_BULLET_DETAIL_MAX))}`
+  )
+  const more = summary.totalFindings - shown.length
+  if (more > 0) bullets.push(`_+${more} more_`)
+  const findingsText =
+    bullets.length > 0
+      ? bullets.join('\n')
+      : `_No notable findings this ${period === 'monthly' ? 'month' : 'week'}._`
+
+  const window = escapeSlackMrkdwn(`${summary.weekStart} → ${summary.weekEnd}`)
+  const link = dashboardBaseUrl
+    ? ` · <${escapeSlackMrkdwn(`${dashboardBaseUrl}/insights?host=${summary.hostId}`.replace(/\|/g, '%7C'))}|Open insights>`
+    : ''
+
+  return {
+    text: clipText(
+      `${title}: ${summary.totalFindings} findings (${bySeverity.critical} critical, ${bySeverity.warning} warning)`,
+      3000
+    ),
+    blocks: [
+      {
+        type: 'header',
+        text: { type: 'plain_text', text: clipText(title, 150) },
+      },
+      { type: 'section', fields },
+      {
+        type: 'section',
+        text: { type: 'mrkdwn', text: clipText(findingsText, 3000) },
+      },
+      {
+        type: 'context',
+        elements: [{ type: 'mrkdwn', text: `${window}${link}` }],
+      },
+    ],
+  }
+}
+
+/** Body for a report webhook: Block Kit for Slack, `{ text, content }` otherwise. */
+export function reportWebhookBody(
+  url: string,
+  report: WeeklyReport
+): Record<string, unknown> {
+  if (isSlackWebhookUrl(url)) {
+    return buildSlackReportPayload(
+      report,
+      parseDashboardBaseUrl(process.env.HEALTH_ALERT_DASHBOARD_URL)
+    )
+  }
+  const text = truncateForWebhook(report.markdown)
+  return { text, content: text }
+}
+
 function truncateForWebhook(markdown: string): string {
   if (markdown.length <= MAX_WEBHOOK_TEXT_LENGTH) return markdown
   return `${markdown.slice(0, MAX_WEBHOOK_TEXT_LENGTH - 15)}\n…(truncated)`
@@ -473,14 +591,13 @@ async function deliverWeeklyReportWebhook(
       return false
     }
 
-    const text = truncateForWebhook(report.markdown)
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10_000)
     try {
       const res = await fetchNoRedirect(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, content: text }),
+        body: JSON.stringify(reportWebhookBody(url, report)),
         signal: controller.signal,
       })
       return res.ok
