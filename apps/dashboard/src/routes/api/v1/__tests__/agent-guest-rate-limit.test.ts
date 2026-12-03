@@ -5,7 +5,7 @@
  * `guest`. Mocking strategy mirrors agent.test.ts.
  */
 
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { guestOwnerIdFromIp } from '@/lib/billing/guest-ai'
 
 mock.module('cloudflare:workers', () => ({ env: {} }))
@@ -43,7 +43,9 @@ mock.module('@/lib/api/server-env', () => ({
 mock.module('@/lib/auth/agent-api-auth', () => ({
   authorizeAgentApiRequest: async () => null,
 }))
+const realProvider = { ...(await import('@/lib/auth/provider')) }
 mock.module('@/lib/auth/provider', () => ({
+  ...realProvider,
   isClerkAuthProvider: () => false,
   getAuthProvider: () => 'none',
   parseAuthProvider: (value: string | null | undefined) => {
@@ -189,4 +191,8 @@ describe('POST /api/v1/agent — cloud guest identity rate limit', () => {
       'agent:ip:203.0.113.9'
     )
   })
+})
+
+afterAll(() => {
+  mock.module('@/lib/auth/provider', () => ({ ...realProvider }))
 })

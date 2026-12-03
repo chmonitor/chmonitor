@@ -2,7 +2,15 @@
  * Route-level characterization tests for POST /api/v1/auth/api-key.
  */
 
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from 'bun:test'
 
 const TEST_SECRET = 'test-api-key-route-secret-at-least-32-chars'
 
@@ -32,7 +40,9 @@ let sessionAuth: { authenticated: boolean; subject?: string } = {
   authenticated: false,
 }
 
+const realProvider = { ...(await import('@/lib/auth/provider')) }
 mock.module('@/lib/auth/provider', () => ({
+  ...realProvider,
   getAuthProvider: () => authProvider,
 }))
 
@@ -161,4 +171,8 @@ describe('POST /api/v1/auth/api-key', () => {
     )
     expect(res.status).toBe(400)
   })
+})
+
+afterAll(() => {
+  mock.module('@/lib/auth/provider', () => ({ ...realProvider }))
 })

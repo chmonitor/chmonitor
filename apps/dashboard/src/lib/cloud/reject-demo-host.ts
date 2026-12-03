@@ -19,15 +19,33 @@
  * UNCHANGED — both legitimately use `hostId=0` (env hosts / the public demo).
  */
 
+import { verifiedChmApiKeySub } from '@/lib/auth/api-guard'
 import { isClerkAuthProvider } from '@/lib/auth/provider'
 import { isCloudModeServer } from '@/lib/cloud/cloud-mode'
 
 /**
- * True when the current request carries an authenticated Clerk session.
+ * True when the given request carries a valid `chm_` API key. The key holder
+ * is an authenticated principal, so write paths that pass their request treat
+ * it like a signed-in session. Callers that omit the request (read paths)
+ * ignore API keys, so CLI/API-key users keep their demo reads. Never throws.
+ */
+async function hasApiKeyPrincipal(request?: Request): Promise<boolean> {
+  if (!request) return false
+  try {
+    return (await verifiedChmApiKeySub(request)) !== null
+  } catch {
+    return false
+  }
+}
+
+/**
+ * True when the current request carries an authenticated Clerk session or a
+ * valid `chm_` API key.
  * Mirrors the client's `isSignedIn` semantics (useAuth()/useUser()) — always
  * false when Clerk isn't the configured auth provider. Never throws.
  */
-export async function isSignedInServer(): Promise<boolean> {
+export async function isSignedInServer(request?: Request): Promise<boolean> {
+  if (await hasApiKeyPrincipal(request)) return true
   if (!isClerkAuthProvider()) return false
 
   try {
@@ -49,11 +67,12 @@ export async function isSignedInServer(): Promise<boolean> {
  */
 export async function isDemoHostBlockedForRequest(
   hostId: number,
-  bindings?: Record<string, string | undefined>
+  bindings?: Record<string, string | undefined>,
+  request?: Request
 ): Promise<boolean> {
   if (!isCloudModeServer(bindings)) return false
   if (hostId < 0) return false
-  return isSignedInServer()
+  return isSignedInServer(request)
 }
 
 /**

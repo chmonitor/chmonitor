@@ -277,7 +277,7 @@ export const Route = createFileRoute('/api/v1/explorer/query')({
         // negative hostIds, so a non-negative id from a signed-in cloud
         // principal can only be the hidden env/demo host. No-op for OSS and
         // anonymous cloud callers (both legitimately use hostId=0).
-        if (await isDemoHostBlockedForRequest(hostId, bindings)) {
+        if (await isDemoHostBlockedForRequest(hostId, bindings, request)) {
           return demoHiddenResponse(hostId)
         }
 
@@ -384,7 +384,7 @@ export const Route = createFileRoute('/api/v1/explorer/query')({
         // negative hostIds, so a non-negative id from a signed-in cloud
         // principal can only be the hidden env/demo host. No-op for OSS and
         // anonymous cloud callers (both legitimately use hostId=0).
-        if (await isDemoHostBlockedForRequest(hostId, bindings)) {
+        if (await isDemoHostBlockedForRequest(hostId, bindings, request)) {
           return demoHiddenResponse(hostId)
         }
 

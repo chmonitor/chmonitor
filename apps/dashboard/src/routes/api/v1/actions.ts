@@ -212,7 +212,7 @@ export const Route = createFileRoute('/api/v1/actions')({
         // the killQuery/optimizeTable mutations) is guarded here rather than
         // per-action. No-op for OSS and anonymous cloud callers (both
         // legitimately use hostId=0).
-        if (await isDemoHostBlockedForRequest(hostId, bindings)) {
+        if (await isDemoHostBlockedForRequest(hostId, bindings, request)) {
           return new Response(
             JSON.stringify({
               success: true,

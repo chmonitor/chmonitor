@@ -15,7 +15,7 @@
  * released exactly once (and never released when nothing was reserved).
  */
 
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
 
 mock.module('cloudflare:workers', () => ({ env: {} }))
 
@@ -33,7 +33,9 @@ mock.module('@/lib/api/server-env', () => ({
 mock.module('@/lib/auth/agent-api-auth', () => ({
   authorizeAgentApiRequest: async () => null,
 }))
+const realProvider = { ...(await import('@/lib/auth/provider')) }
 mock.module('@/lib/auth/provider', () => ({
+  ...realProvider,
   isClerkAuthProvider: () => false,
   getAuthProvider: () => 'none',
   parseAuthProvider: (value: string | null | undefined) => {
@@ -53,6 +55,10 @@ mock.module('@/lib/feature-permissions/server', () => ({
 }))
 
 // --- model/provider resolution: always configured ----------------------------
+const realProviders = { ...(await import('@/lib/ai/providers')) }
+const realModelRegistry = {
+  ...(await import('@/lib/ai/agent-model-registry')),
+}
 mock.module('@/lib/ai/providers', () => ({
   parseModelId: () => ({ provider: 'test', model: 'test-model' }),
   isProviderConfigured: () => true,
@@ -170,4 +176,10 @@ describe('POST /api/v1/agent — daily-quota reservation on pre-stream failure (
     expect(createClickHouseAgent).toHaveBeenCalledTimes(1)
     expect(releaseAiUsage).not.toHaveBeenCalled()
   })
+})
+
+afterAll(() => {
+  mock.module('@/lib/auth/provider', () => ({ ...realProvider }))
+  mock.module('@/lib/ai/providers', () => ({ ...realProviders }))
+  mock.module('@/lib/ai/agent-model-registry', () => ({ ...realModelRegistry }))
 })

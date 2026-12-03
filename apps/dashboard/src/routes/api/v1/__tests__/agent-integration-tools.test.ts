@@ -62,7 +62,9 @@ mock.module('@/lib/api/server-env', () => ({
 mock.module('@/lib/auth/agent-api-auth', () => ({
   authorizeAgentApiRequest: async () => null,
 }))
+const realProvider = { ...(await import('@/lib/auth/provider')) }
 mock.module('@/lib/auth/provider', () => ({
+  ...realProvider,
   isClerkAuthProvider: () => false,
   getAuthProvider: () => 'none',
   parseAuthProvider: (value: string | null | undefined) => {
@@ -160,6 +162,7 @@ const ENV_KEYS = [
 ] as const
 const savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]))
 afterAll(() => {
+  mock.module('@/lib/auth/provider', () => ({ ...realProvider }))
   fetchSpy.mockRestore()
   for (const [k, v] of Object.entries(savedEnv)) {
     if (v === undefined) delete process.env[k]

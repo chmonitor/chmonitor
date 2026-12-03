@@ -34,7 +34,7 @@
  * actual classification logic.
  */
 
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
 
 mock.module('cloudflare:workers', () => ({ env: {} }))
 
@@ -67,7 +67,9 @@ mock.module('@/lib/api/server-env', () => ({
 mock.module('@/lib/auth/agent-api-auth', () => ({
   authorizeAgentApiRequest,
 }))
+const realProvider = { ...(await import('@/lib/auth/provider')) }
 mock.module('@/lib/auth/provider', () => ({
+  ...realProvider,
   isClerkAuthProvider: () => false,
   getAuthProvider: () => 'none',
   parseAuthProvider: (value: string | null | undefined) => {
@@ -503,4 +505,8 @@ describe('POST /api/v1/agent — error paths / status codes', () => {
     // (auth/billing/rate-limit/timeout/...) — classifyError's fallback bucket.
     expect(body.error.type).toBe('unknown')
   })
+})
+
+afterAll(() => {
+  mock.module('@/lib/auth/provider', () => ({ ...realProvider }))
 })
