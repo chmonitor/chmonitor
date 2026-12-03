@@ -10,7 +10,15 @@
  * records its options then throws, so the test stops right after the gates.
  */
 
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from 'bun:test'
 
 mock.module('cloudflare:workers', () => ({ env: {} }))
 
@@ -39,7 +47,9 @@ mock.module('@/lib/auth/agent-api-auth', () => ({
 }))
 
 let signedInUser: string | null = null
+const realProvider = { ...(await import('@/lib/auth/provider')) }
 mock.module('@/lib/auth/provider', () => ({
+  ...realProvider,
   isClerkAuthProvider: () => signedInUser !== null,
   getAuthProvider: () => (signedInUser ? 'clerk' : 'none'),
   parseAuthProvider: () => 'none',
@@ -251,4 +261,8 @@ describe('POST /api/v1/agent — Sign in with AnyRouter', () => {
     expect(runtimeApiKey()).toBeUndefined()
     expect(reserveAiUsage).toHaveBeenCalledWith('user_a')
   })
+})
+
+afterAll(() => {
+  mock.module('@/lib/auth/provider', () => ({ ...realProvider }))
 })

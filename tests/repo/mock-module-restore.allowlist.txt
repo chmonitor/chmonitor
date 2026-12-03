@@ -159,12 +159,7 @@ src/routes/api/healthz.test.ts
 src/routes/api/v1/-agent/billing.test.ts
 src/routes/api/v1/__tests__/access-matrix-permission-gate.test.ts
 src/routes/api/v1/__tests__/actions.test.ts
-src/routes/api/v1/__tests__/agent-anyrouter-signin.test.ts
-src/routes/api/v1/__tests__/agent-guest-rate-limit.test.ts
-src/routes/api/v1/__tests__/agent-integration-tools.test.ts
-src/routes/api/v1/__tests__/agent-quota-release.test.ts
 src/routes/api/v1/__tests__/agent.host-id-guard.test.ts
-src/routes/api/v1/__tests__/agent.test.ts
 src/routes/api/v1/__tests__/agent.user-connection.test.ts
 src/routes/api/v1/__tests__/config.health-capability.test.ts
 src/routes/api/v1/__tests__/feature-permission-gates.test.ts
@@ -187,7 +182,6 @@ src/routes/api/v1/agents/anyrouter/__tests__/signin-routes.test.ts
 src/routes/api/v1/agents/anyrouter/__tests__/token-route.test.ts
 src/routes/api/v1/agents/models.test.ts
 src/routes/api/v1/audit/export.test.ts
-src/routes/api/v1/auth/api-key.test.ts
 src/routes/api/v1/billing/usage.test.ts
 src/routes/api/v1/charts/__tests__/batch-authorize.test.ts
 src/routes/api/v1/charts/__tests__/batch-raw-json.test.ts
