@@ -63,6 +63,7 @@ export const Route = createFileRoute('/$')({
       lastModified,
       updated,
       faq,
+      crumbPaths,
     } = loaderData
     const ogImage = `${siteUrl}${ogImageUrl}`
     const titles = title ? pageTitles(title, seoTitle) : undefined
@@ -109,7 +110,9 @@ export const Route = createFileRoute('/$')({
         imageUrl: ogImage,
         dateModified: modified,
         faq,
-        hasPage: (prefix) => !!source.getPage(prefix),
+        // head() also runs in the browser, where `source` is not loaded, so
+        // the server loader resolves which prefixes have a page.
+        hasPage: (prefix) => crumbPaths.includes(prefix.join('/')),
       }).map((entry) => jsonLdScript(entry)),
     }
   },
@@ -135,6 +138,10 @@ const serverLoader = createServerFn({ method: 'GET' })
       seoTitle,
       lastModified,
       faq: extractFaq(processed),
+      crumbPaths: page.slugs
+        .map((_, i) => page.slugs.slice(0, i + 1))
+        .filter((prefix) => source.getPage(prefix))
+        .map((prefix) => prefix.join('/')),
       markdownUrl: slugsToMarkdownPath(page.slugs).url,
       ogImageUrl: getPageImage(page).url,
       pageTree: await source.serializePageTree(source.getPageTree()),
