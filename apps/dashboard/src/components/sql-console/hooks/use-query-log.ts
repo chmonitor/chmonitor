@@ -22,8 +22,20 @@ export type QueryLogRow = Record<string, unknown> & {
  *
  * query_log is flushed asynchronously (~7.5s default), so the row often isn't
  * available immediately. We poll with a bounded `refetchInterval` until the row
- * appears, then stop. A `null` row (200, found:false) means "not flushed yet".
+ * appears, then stop. A `null` row (200, found:false) means "not flushed yet";
+ * polling also stops on error and after `QUERY_LOG_MAX_POLLS` attempts, so a
+ * purged id or a host with log_queries=0 does not scan system.query_log forever.
  */
+export const QUERY_LOG_MAX_POLLS = 10
+const QUERY_LOG_POLL_MS = 3000
+
+export function queryLogRefetchInterval(q: {
+  state: { data: unknown; error: unknown; dataUpdateCount: number }
+}): number | false {
+  const { data, error, dataUpdateCount } = q.state
+  if (data || error || dataUpdateCount >= QUERY_LOG_MAX_POLLS) return false
+  return QUERY_LOG_POLL_MS
+}
 export function useQueryLog(
   hostId: number,
   queryId: string | null,
@@ -35,8 +47,8 @@ export function useQueryLog(
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     retry: false,
-    // Poll until the async-flushed row shows up, then stop.
-    refetchInterval: (q) => (q.state.data ? false : 3000),
+    // Poll until the async-flushed row shows up, then stop (bounded).
+    refetchInterval: queryLogRefetchInterval,
     queryFn: async () => {
       const params = new URLSearchParams({
         hostId: String(hostId),
