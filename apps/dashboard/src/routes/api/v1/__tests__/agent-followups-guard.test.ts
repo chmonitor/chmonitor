@@ -2,7 +2,16 @@
  * Follow-ups route guards: durable rate limits and fixed model on Cloud.
  */
 
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
+
+const realCloudMode = { ...(await import('@/lib/cloud/cloud-mode')) }
+const realRateLimiter = { ...(await import('@/lib/api/rate-limiter')) }
+const realServerEnv = { ...(await import('@/lib/api/server-env')) }
+const realAgentApiAuth = { ...(await import('@/lib/auth/agent-api-auth')) }
+const realAgentRuntime = { ...(await import('@/routes/api/v1/-agent/runtime')) }
+const realProviderChatModel = {
+  ...(await import('@/lib/ai/agent/provider-chat-model')),
+}
 
 mock.module('cloudflare:workers', () => ({ env: {} }))
 
@@ -56,6 +65,22 @@ mock.module('@/lib/ai/providers', () => ({
   ...actualProviders,
   isProviderConfigured: () => true,
 }))
+
+// Restore the real modules so these mocks never leak into other test files.
+afterAll(() => {
+  mock.module('cloudflare:workers', () => ({ env: {} }))
+  mock.module('@/lib/cloud/cloud-mode', () => ({ ...realCloudMode }))
+  mock.module('@/lib/api/rate-limiter', () => ({ ...realRateLimiter }))
+  mock.module('@/lib/api/server-env', () => ({ ...realServerEnv }))
+  mock.module('@/lib/auth/agent-api-auth', () => ({ ...realAgentApiAuth }))
+  mock.module('@/routes/api/v1/-agent/runtime', () => ({
+    ...realAgentRuntime,
+  }))
+  mock.module('@/lib/ai/agent/provider-chat-model', () => ({
+    ...realProviderChatModel,
+  }))
+  mock.module('@/lib/ai/providers', () => ({ ...actualProviders }))
+})
 
 const { Route } = await import('@/routes/api/v1/agent/followups')
 const { GUEST_DEFAULT_AGENT_MODEL } = await import('@/lib/billing/guest-ai')
