@@ -21,11 +21,16 @@
  * So the rule enforced here, in ONE place: a request that asks for read-only
  * mode is sent at level 2.
  *
- * Level 2 is NOT a weaker guarantee for our purpose. Verified against live
+ * Level 2 still refuses writes for our purpose. Verified against live
  * ClickHouse 26.7 and 24.3 (see `scripts/verify-readonly-mode.ts`): at level 2
  * `INSERT`, `CREATE TABLE`, `ALTER`, `DROP TABLE` and `CREATE DATABASE` are all
  * still refused with Code 164, and `SETTINGS readonly = 0` is refused with
  * `Cannot modify 'readonly' setting in readonly mode`.
+ *
+ * Caveat: level 2 does NOT restrict table functions that read external
+ * sources (file, url, s3, sqlite, ...); level 1 does. For those, the SQL
+ * validator in `@chm/sql-builder` is the guard, and the ClickHouse user
+ * should also have least-privilege source grants.
  *
  * What this rule cannot fix (#3684): a ClickHouse user whose PROFILE sets
  * `readonly = 1`. That level refuses every setting the request carries,

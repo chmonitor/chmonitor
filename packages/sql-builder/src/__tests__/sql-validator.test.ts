@@ -1152,6 +1152,34 @@ describe.skipIf(actuallyMocked)('validateSqlQuery', () => {
       expect(elapsed).toBeLessThan(100)
     })
 
+    test('quoted call-name unquoting is linear', () => {
+      for (const tail of ['"a" '.repeat(10000), '"'.repeat(40001)]) {
+        const start = performance.now()
+        try {
+          validateSqlQuery(`SELECT 1 ${tail}`)
+        } catch {
+          /* rejection is fine */
+        }
+        expect(performance.now() - start).toBeLessThan(500)
+      }
+    })
+
+    test('blocks file() hidden behind dollar-quoted strings and nested comments', () => {
+      for (const sql of [
+        "SELECT $$'$$ AS a, * FROM file('/etc/hostname', LineAsString)",
+        "SELECT $t$'$t$ AS a, * FROM file('/etc/hostname', LineAsString)",
+        "SELECT 1 /* /* */ ' */ , * FROM file('/etc/hostname', LineAsString)",
+      ]) {
+        expect(() => validateSqlQuery(sql)).toThrow()
+      }
+    })
+
+    test('does not flag dangerous text inside dollar-quoted strings', () => {
+      expect(() =>
+        validateSqlQuery("SELECT $$ file( $$ AS a, 'x' AS b")
+      ).not.toThrow()
+    })
+
     test('validates a realistic query corpus quickly', () => {
       const corpus = [
         "SELECT replace(query, 'a', 'b') FROM system.query_log WHERE type = 'A' OR type = 'B'",
@@ -1173,5 +1201,50 @@ describe.skipIf(actuallyMocked)('validateSqlQuery', () => {
       // 4000 validations; generous ceiling for CI variance.
       expect(elapsed).toBeLessThan(500)
     })
+  })
+
+  describe('external table function hardening', () => {
+    const blocked = [
+      "SELECT * FROM `url`('http://example.test/x', CSV)",
+      'SELECT * FROM "url"(\'http://example.test/x\', CSV)',
+      "SELECT * FROM `file`('/tmp/x', LineAsString)",
+      "SELECT * FROM `fi\\x6ce`('/tmp/x', LineAsString)",
+      "SELECT * FROM `url` /* c */ ('http://example.test/x', CSV)",
+      "SELECT * FROM sqlite('/tmp/x.db', 't')",
+      "SELECT * FROM deltaLake('https://example.test/x')",
+      "SELECT * FROM hudi('https://example.test/x')",
+      "SELECT * FROM iceberg('https://example.test/x')",
+      "SELECT * FROM icebergLocal('/tmp/x')",
+      "SELECT * FROM icebergS3('https://example.test/x')",
+      "SELECT * FROM paimon('https://example.test/x')",
+      "SELECT * FROM oss('https://example.test/x')",
+      "SELECT * FROM cosn('https://example.test/x')",
+      "SELECT * FROM hdfsCluster('c', 'hdfs://h/x')",
+      "SELECT * FROM azureBlobStorageCluster('c', 'x')",
+      "SELECT * FROM arrowFlight('h:1', 'ds')",
+      "SELECT * FROM hive('thrift://h:1', 'db', 't', 'c Int', 'p')",
+      "SELECT * FROM ytsaurus('http://h', '//p', 'tok')",
+      "SELECT * FROM filesystem('/tmp')",
+      "SELECT * FROM prometheusQuery('http://h', 'up')",
+    ]
+    for (const q of blocked) {
+      test(`rejects ${q}`, () => {
+        expect(() => validateSqlQuery(q)).toThrow()
+      })
+    }
+
+    const allowed = [
+      'SELECT * FROM numbers(10)',
+      'SELECT * FROM "numbers"(10)',
+      'SELECT * FROM system.tables',
+      "SELECT * FROM clusterAllReplicas('default', system.one)",
+      "SELECT query FROM system.query_log WHERE query LIKE '%url(%' OR query LIKE '%`file`(%'",
+      'SELECT \'sqlite(\' AS s, "file" FROM system.one',
+    ]
+    for (const q of allowed) {
+      test(`allows ${q}`, () => {
+        expect(() => validateSqlQuery(q)).not.toThrow()
+      })
+    }
   })
 })

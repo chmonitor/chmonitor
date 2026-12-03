@@ -104,9 +104,18 @@ export const SQL_PATTERNS = {
    */
   INTO_FILE_WRITE: /\bINTO\s+(OUTFILE|FILE)\b/i,
 
-  /** Dangerous ClickHouse table functions that access external resources */
+  /**
+   * ClickHouse table functions that read from external sources (network,
+   * local files, other databases, data lakes). Derived from
+   * `system.table_functions` (26.5). Pure in-memory or system-internal
+   * functions (numbers, generateRandom, merge, view, values, format, cluster,
+   * clusterAllReplicas, ...) are intentionally not listed.
+   *
+   * The name may be wrapped in backticks or double quotes; quoted names are
+   * normalized before scanning (see {@link unquoteCallNames}).
+   */
   DANGEROUS_FUNCTIONS:
-    /\b(remote|remoteSecure|url|urlCluster|s3|s3Cluster|hdfs|input|jdbc|odbc|mysql|postgresql|file|fileCluster|executable|mongodb|redis|azureBlobStorage|gcs)\s*\(/i,
+    /\b(remote|remoteSecure|url|urlCluster|s3|s3Cluster|hdfs|hdfsCluster|input|jdbc|odbc|mysql|postgresql|sqlite|file|fileCluster|filesystem|executable|mongodb|redis|hive|ytsaurus|arrowFlight|azureBlobStorage|azureBlobStorageCluster|gcs|oss|cosn|deltaLake|deltaLakeCluster|deltaLakeS3|deltaLakeS3Cluster|deltaLakeAzure|deltaLakeAzureCluster|deltaLakeLocal|hudi|hudiCluster|iceberg|icebergCluster|icebergS3|icebergS3Cluster|icebergAzure|icebergAzureCluster|icebergHDFS|icebergHDFSCluster|icebergLocal|icebergLocalCluster|paimon|paimonCluster|paimonS3|paimonS3Cluster|paimonAzure|paimonAzureCluster|paimonHDFS|paimonHDFSCluster|paimonLocal|prometheusQuery|prometheusQueryRange)["`]?\s*\(/i,
 } as const
 
 /**
@@ -155,7 +164,10 @@ const SQL_INJECTION_PATTERNS = [
  * literal like `'a -- b'` or `'/* not a comment *\/'` is never mistaken for a
  * comment.
  *
- * With `blankLiterals`, the CONTENTS of single-quoted string literals are
+ * Dollar-quoted strings (`$$...$$`, `$tag$...$tag$`) are literals too, and block
+ * comments nest, as in ClickHouse.
+ *
+ * With `blankLiterals`, the CONTENTS of single-quoted (and dollar-quoted) string literals are
  * additionally replaced by spaces (newlines preserved) while their delimiting
  * quotes stay in place, so the result is still structurally valid SQL. This is
  * what the keyword/function blocklists scan: a literal is *data*, and
@@ -181,9 +193,24 @@ export function stripSqlComments(
   const n = sql.length
   // Active string/identifier quote char, or null when in normal SQL context.
   let quote: "'" | '"' | '`' | null = null
+  // Active dollar-quote delimiter (`$$` or `$tag$`), or null.
+  let dollarTag: string | null = null
 
   while (i < n) {
     const ch = sql[i]
+
+    if (dollarTag !== null) {
+      // Inside a $tag$...$tag$ string: no escapes, ends only at the same tag.
+      if (ch === '$' && sql.startsWith(dollarTag, i)) {
+        out += dollarTag
+        i += dollarTag.length
+        dollarTag = null
+        continue
+      }
+      out += blankLiterals ? mask(ch) : ch
+      i += 1
+      continue
+    }
 
     if (quote !== null) {
       // Inside a string literal or quoted identifier: copy verbatim (or blank
@@ -216,10 +243,21 @@ export function stripSqlComments(
 
     // Normal SQL context: detect comment openers before anything else.
     if (ch === '/' && sql[i + 1] === '*') {
-      // Block comment: skip until the matching */ (or end of input).
+      // Block comment: ClickHouse nests them, so track depth until the
+      // matching */ (or end of input).
+      let depth = 1
       i += 2
-      while (i < n && !(sql[i] === '*' && sql[i + 1] === '/')) i += 1
-      i += 2 // consume the closing */ (harmless if we hit EOF first)
+      while (i < n && depth > 0) {
+        if (sql[i] === '/' && sql[i + 1] === '*') {
+          depth += 1
+          i += 2
+        } else if (sql[i] === '*' && sql[i + 1] === '/') {
+          depth -= 1
+          i += 2
+        } else {
+          i += 1
+        }
+      }
       out += ' '
       continue
     }
@@ -231,6 +269,17 @@ export function stripSqlComments(
       continue
     }
 
+    if (ch === '$' && !/[\w$]/.test(sql[i - 1] ?? '')) {
+      // Dollar-quoted string start: $$ or $tag$ (not mid-identifier).
+      const m = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sql.slice(i, i + 258))
+      if (m) {
+        dollarTag = m[0]
+        out += dollarTag
+        i += dollarTag.length
+        continue
+      }
+    }
+
     if (ch === "'" || ch === '"' || ch === '`') {
       quote = ch
     }
@@ -238,6 +287,78 @@ export function stripSqlComments(
     i += 1
   }
 
+  return out
+}
+
+/**
+ * Replace a quoted identifier that directly precedes `(` with its decoded bare
+ * name, so `\`url\`(...)` and `"url"(...)` are scanned like `url(...)`.
+ * ClickHouse decodes the same escapes inside quoted identifiers as in string
+ * literals (e.g. `\\x72`), so they are decoded here too. Only identifiers in
+ * call position are touched; other quoted text is left as is.
+ *
+ * @internal
+ */
+function unquoteCallNames(sql: string): string {
+  const escapes: Record<string, string> = {
+    n: '\n',
+    t: '\t',
+    r: '\r',
+    b: '\b',
+    f: '\f',
+    a: '\x07',
+    v: '\v',
+    '0': '\0',
+  }
+  const decode = (quote: string, body: string): string =>
+    body
+      .replace(/\\x([0-9a-fA-F]{2})/g, (_x, h: string) =>
+        String.fromCharCode(Number.parseInt(h, 16))
+      )
+      .split(quote + quote)
+      .join(quote)
+      .replace(/\\([\s\S])/g, (_e, c: string) => escapes[c] ?? c)
+
+  // Single pass: each quoted token is scanned once, so the cost stays linear
+  // in the input length (a regex here backtracks on runs of doubled quotes).
+  let out = ''
+  let i = 0
+  while (i < sql.length) {
+    const quote = sql[i]
+    if (quote !== '"' && quote !== '`') {
+      out += quote
+      i++
+      continue
+    }
+    let j = i + 1
+    let closed = -1
+    while (j < sql.length) {
+      const ch = sql[j]
+      if (ch === '\\') {
+        j += 2
+      } else if (ch === quote) {
+        if (sql[j + 1] === quote) {
+          j += 2
+        } else {
+          closed = j
+          break
+        }
+      } else {
+        j++
+      }
+    }
+    if (closed < 0) {
+      out += sql.slice(i)
+      break
+    }
+    let k = closed + 1
+    while (k < sql.length && /\s/.test(sql[k])) k++
+    out +=
+      sql[k] === '('
+        ? decode(quote, sql.slice(i + 1, closed))
+        : sql.slice(i, closed + 1)
+    i = closed + 1
+  }
   return out
 }
 
@@ -283,7 +404,10 @@ export function validateSqlQuery(sql: string): void {
   // rely on it — is unchanged). Text inside a literal is data, never executable
   // SQL: `WHERE query LIKE '%DROP TABLE%'` and `LIKE '%s3(%'` are routine
   // monitoring queries and must not read as DDL or a table-function call.
-  const scannable = stripSqlComments(sql, { blankLiterals: true })
+  // Quoted names in call position are decoded so `url`(...) reads as url(...).
+  const scannable = unquoteCallNames(
+    stripSqlComments(sql, { blankLiterals: true })
+  )
 
   for (const pattern of SQL_INJECTION_PATTERNS) {
     if (pattern.test(scannable)) {
