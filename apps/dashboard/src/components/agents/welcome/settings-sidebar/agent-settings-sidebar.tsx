@@ -39,7 +39,7 @@ import { SkillDetailDialog } from '@/components/agents/welcome/skill-detail-dial
 import { SkillsLibraryDialog } from '@/components/agents/welcome/skills-library-dialog'
 import { SUGGESTED_PROMPTS } from '@/components/agents/welcome/suggested-prompts'
 import { SuggestedPrompts } from '@/components/agents/welcome/suggested-prompts-view'
-import { AppLink } from '@/components/ui/app-link'
+import { HostPrefixedLink } from '@/components/menu/link-with-context'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
@@ -255,13 +255,13 @@ export function AgentSettingsSidebar({
             <DrawerDescription className="text-[11.5px] max-sm:text-xs">
               Host, model, tools, and skills.
             </DrawerDescription>
-            <AppLink
+            <HostPrefixedLink
               href="/agents/settings"
               className="relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3 pointer-coarse:after:content-[''] text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-[11px] max-sm:text-xs underline underline-offset-2"
             >
               Open full agent settings
               <ArrowRightIcon className="size-2.5" />
-            </AppLink>
+            </HostPrefixedLink>
           </DrawerHeader>
           <div className="overflow-y-auto px-4 pb-6">{sections}</div>
         </DrawerContent>
@@ -284,13 +284,13 @@ export function AgentSettingsSidebar({
             Agent settings
           </h3>
           <div className="flex shrink-0 items-center gap-0.5">
-            <AppLink
+            <HostPrefixedLink
               href="/agents/settings"
               className="text-muted-foreground hover:text-foreground hover:bg-muted/40 flex items-center gap-1 rounded-md px-1.5 py-1 text-[10.5px] max-sm:text-xs font-medium transition-colors"
             >
               Full settings
               <ArrowRightIcon className="size-2.5" />
-            </AppLink>
+            </HostPrefixedLink>
             <Button
               type="button"
               variant="ghost"

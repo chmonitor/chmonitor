@@ -10,6 +10,7 @@ import { ClerkNavWrapper as ClerkNavWrapperImpl } from './clerk-nav'
 import { NavUserFooterRow } from './nav-settings-button'
 import { useAuthIdentity } from './use-auth-identity'
 import { ClientOnly } from '@/components/layout/client-only'
+import { HostPrefixedLink } from '@/components/menu/link-with-context'
 import { useOpenSettings } from '@/components/settings/settings-dialog-provider'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -66,7 +67,7 @@ export function NavUser({
   const userButton = (
     <SidebarMenuButton
       size="lg"
-      className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+      className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
       data-testid="nav-user-trigger"
     >
       <Avatar className="avatar size-8 rounded-lg">
@@ -134,13 +135,17 @@ export function NavUser({
               <DropdownMenuGroup>
                 <WhatsNewMenuItem />
                 <DropdownMenuItem
-                  className="flex items-center gap-2"
-                  onClick={() => (window.location.href = '/about')}
-                  data-testid="nav-user-about"
-                >
-                  <Info className="size-4" />
-                  <span>About</span>
-                </DropdownMenuItem>
+                  render={
+                    <HostPrefixedLink
+                      href="/about"
+                      className="flex items-center gap-2"
+                      data-testid="nav-user-about"
+                    >
+                      <Info className="size-4" />
+                      <span>About</span>
+                    </HostPrefixedLink>
+                  }
+                />
                 <DropdownMenuItem
                   render={
                     <a

@@ -487,7 +487,7 @@ const CollapsibleMenuItem = function CollapsibleMenuItem({
               data-testid="group-expand-button"
               className="absolute top-1/2 right-1 flex aspect-square w-6 -translate-y-1/2 items-center justify-center rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 group-data-[collapsible=icon]:hidden"
             >
-              <ChevronRight className="size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+              <ChevronRight className="size-4 shrink-0 transition-transform duration-200 group-data-open/collapsible:rotate-90" />
             </CollapsibleTrigger>
           </>
         ) : (
@@ -505,7 +505,7 @@ const CollapsibleMenuItem = function CollapsibleMenuItem({
             positioned sibling now (a <button> cannot nest inside the trigger's
             <button>), so it no longer takes flex space. */}
             <span className="min-w-0 truncate pr-7">{item.title}</span>
-            <ChevronRight className="ml-auto shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+            <ChevronRight className="ml-auto shrink-0 transition-transform duration-200 group-data-open/collapsible:rotate-90" />
           </CollapsibleTrigger>
         )}
       </GroupHoverFlyout>

@@ -141,7 +141,7 @@ export function HostSwitcher() {
                   <SidebarMenuButton
                     size="lg"
                     className={cn(
-                      'data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground',
+                      'data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground',
                       !showExpanded && 'justify-center'
                     )}
                     data-testid="host-switcher"

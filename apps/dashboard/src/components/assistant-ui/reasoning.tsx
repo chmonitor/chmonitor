@@ -98,7 +98,7 @@ export function ReasoningTrigger({
         className={cn('size-3.5 shrink-0', active && 'animate-pulse')}
       />
       <span className="flex-1 text-left">{children ?? 'Thought process'}</span>
-      <ChevronRightIcon className="size-3 shrink-0 transition-transform duration-200 group-data-[state=open]/reasoning:rotate-90" />
+      <ChevronRightIcon className="size-3 shrink-0 transition-transform duration-200 group-data-open/reasoning:rotate-90" />
     </CollapsibleTrigger>
   )
 }
