@@ -130,7 +130,9 @@ export async function peerdbRequest<T = unknown>(
 
   let response: Response
   try {
+    // The URL is the operator's (env or file), so follow redirects.
     response = await fetch(url, {
+      redirect: 'follow',
       method: init?.method ?? 'GET',
       signal: controller.signal,
       headers: {

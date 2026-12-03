@@ -176,3 +176,14 @@ export function selectPeerDBSource(args: {
   if (args.connectionId) return args.connectionConfig
   return args.envConfig
 }
+
+/**
+ * A resolved PeerDB config plus the redirect rule for its upstream calls.
+ * `followRedirects` is true only for the operator-set `PEERDB_API_URL`
+ * (env or file), which is trusted. A URL a user saved on a connection was
+ * validated for one host only, so a redirect hop to another host is refused.
+ * `resolvePeerDBRequestConfig` is the single place that sets it.
+ */
+export type PeerDBUpstreamConfig = ResolvedPeerDBConfig & {
+  followRedirects: boolean
+}

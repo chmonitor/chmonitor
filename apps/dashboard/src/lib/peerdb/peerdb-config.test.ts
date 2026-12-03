@@ -338,6 +338,35 @@ describe('peerdbFetch', () => {
     })
   })
 
+  test('follows a redirect from the operator URL (http to https hop)', async () => {
+    process.env.PEERDB_API_URL = 'http://flow-api:8113'
+    delete process.env.PEERDB_PASSWORD
+
+    const seen: string[] = []
+    const fake = async (
+      input: unknown,
+      init?: RequestInit
+    ): Promise<Response> => {
+      const url = String(input)
+      seen.push(url)
+      if (url.startsWith('http://')) {
+        if (init?.redirect === 'follow')
+          return fake(url.replace('http://', 'https://'), init)
+        return new Response(null, {
+          status: 301,
+          headers: { Location: url.replace('http://', 'https://') },
+        })
+      }
+      return Response.json({ ok: true })
+    }
+    globalThis.fetch = fake as unknown as typeof fetch
+
+    expect(await peerdbFetch<{ ok: boolean }>('/v1/version')).toEqual({
+      ok: true,
+    })
+    expect(seen[seen.length - 1]).toBe('https://flow-api:8113/v1/version')
+  })
+
   test('calls fetch with the correct URL from baseUrl + path', async () => {
     process.env.PEERDB_API_URL = 'http://flow-api:8113'
     delete process.env.PEERDB_PASSWORD

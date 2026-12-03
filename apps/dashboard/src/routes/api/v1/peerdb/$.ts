@@ -17,11 +17,11 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { env } from 'cloudflare:workers'
 import { generateRequestId } from '@chm/logger'
-import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
+import { buildPeerDBAuthHeader } from '@/lib/peerdb/peerdb-auth'
 import {
-  buildPeerDBAuthHeader,
-  type ResolvedPeerDBConfig,
-} from '@/lib/peerdb/peerdb-auth'
+  fetchPeerDBUpstream,
+  type PeerDBUpstreamConfig,
+} from '@/lib/peerdb/peerdb-config'
 import { requirePeerDBSignIn } from '@/lib/peerdb/require-sign-in'
 import {
   PEERDB_CONNECTION_PARAM,
@@ -34,7 +34,7 @@ import {
 // buildPeerDBAuthHeader.
 // ---------------------------------------------------------------------------
 
-type PeerDBConfig = ResolvedPeerDBConfig
+type PeerDBConfig = PeerDBUpstreamConfig
 
 class PeerDBError extends Error {
   constructor(
@@ -59,7 +59,7 @@ async function peerdbFetch(
 
   let response: Response
   try {
-    response = await fetchNoRedirect(url, {
+    response = await fetchPeerDBUpstream(config, url, {
       method: init?.method ?? 'GET',
       body: init?.body,
       signal: controller.signal,

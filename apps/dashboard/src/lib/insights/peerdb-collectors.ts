@@ -217,8 +217,10 @@ async function peerDBFetch<T>(
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
+    // The URL is the operator's (env or file), so follow redirects.
     const response = await fetch(url, {
       ...init,
+      redirect: 'follow',
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',

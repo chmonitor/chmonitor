@@ -16,8 +16,8 @@
 import {
   envPeerDBConfig,
   PEERDB_CONNECTION_PARAM,
+  type PeerDBUpstreamConfig,
   peerdbConfigFromCredentials,
-  type ResolvedPeerDBConfig,
 } from './peerdb-auth'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
 import { resolveConnectionUserId } from '@/lib/connection-store/auth'
@@ -29,13 +29,17 @@ export { PEERDB_CONNECTION_PARAM }
 export async function resolvePeerDBRequestConfig(
   request: Request,
   bindings: Record<string, string | undefined>
-): Promise<ResolvedPeerDBConfig | null> {
+): Promise<PeerDBUpstreamConfig | null> {
   const connectionId = new URL(request.url).searchParams.get(
     PEERDB_CONNECTION_PARAM
   )
 
   // No selector → env-wide config (unchanged from today).
-  if (!connectionId) return envPeerDBConfig(bindings)
+  // The operator URL is trusted, so its upstream calls may follow redirects.
+  if (!connectionId) {
+    const env = envPeerDBConfig(bindings)
+    return env && { ...env, followRedirects: true }
+  }
 
   // Per-connection: read the PeerDB link from the owner's encrypted envelope.
   if (!getUserConnectionsServerConfig().dbStorageEnabled) return null
@@ -49,7 +53,8 @@ export async function resolvePeerDBRequestConfig(
     // The stored URL was validated at save time only; re-validate at use time
     // (DNS can change). The env-wide URL is operator-set and stays unchecked.
     if (await validateHostUrl(config.baseUrl)) return null
-    return config
+    // A saved URL was validated for one host only: refuse redirects.
+    return { ...config, followRedirects: false }
   } catch {
     // Unauthorized / store error / lookup miss all fail closed.
     return null
