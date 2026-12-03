@@ -1,8 +1,11 @@
 ---
-title: "ClickHouse GRANT syntax: CREATE vs CREATE TABLE"
-description: The GRANT CREATE ON my_db.* vs GRANT CREATE TABLE form, ON CLUSTER, SHOW GRANTS, and least-privilege recipes for app vs monitoring users.
+title: ClickHouse GRANT syntax
+seoTitle: ClickHouse GRANT CREATE vs CREATE TABLE
+description: GRANT CREATE ON my_db.* vs GRANT CREATE TABLE, ON CLUSTER, SHOW GRANTS, and least-privilege recipes for app writers and monitoring users in ClickHouse.
 icon: KeyRound
 ---
+
+`GRANT CREATE ON my_db.*` and `GRANT CREATE TABLE ON my_db.*` are both valid in ClickHouse, but `CREATE` is a group privilege that also covers databases, views, and dictionaries. A monitoring user needs only `SELECT ON system.*`.
 
 People paste `"GRANT CREATE ON my_db.* TO"` into a search box because ClickHouse privilege names look like SQL keywords and they are *not* interchangeable. This page is the cheat sheet: correct syntax, what `CREATE` actually includes, how `ON CLUSTER` works, and why a monitoring dashboard should almost never get `CREATE` at all.
 

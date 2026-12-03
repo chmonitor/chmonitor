@@ -1,13 +1,13 @@
 ---
-title: "ClickHouse partition granularity: day vs month"
-description: How to size a ClickHouse PARTITION BY expression — the trade-offs between daily and monthly partitions, and the diagnostic SQL to tell if yours is too fine or too coarse.
+title: "Partition granularity: day vs month"
+seoTitle: "ClickHouse Partition Granularity: Day vs Month"
+description: "Choose between daily and monthly ClickHouse partitions: aim for hundreds of MB to a few GB per partition, and use SQL to spot partitions that are too fine."
 icon: History
 ---
 
-Part of the [ClickHouse query optimization guide](/guide/guides/clickhouse-query-optimization).
-Read [partition key best practices](/guide/guides/partition-key-best-practices) first if
-you haven't chosen the partition expression itself yet — this page is about
-**how fine** to make it.
+Partition a ClickHouse table by day when each day holds several GB compressed, and by month when daily volume is small. Aim for hundreds of MB to a few GB per partition.
+
+Read [partition key best practices](/guide/guides/partition-key-best-practices) first if you haven't chosen the partition expression itself yet. This page is about **how fine** to make it.
 
 ## The trade-off
 
@@ -86,6 +86,7 @@ committing on a large table.
 <Cards>
 <Card title="ClickHouse query optimization (pillar)" href="/guide/guides/clickhouse-query-optimization" description="The full map of six optimization areas." />
 <Card title="Partition key best practices" href="/guide/guides/partition-key-best-practices" description="Choosing the expression itself — the too-many-parts trap." />
+<Card title="Too many parts" href="/guide/guides/too-many-parts" description="The insert error that partitions set too fine tend to cause." />
 <Card title="External GROUP BY" href="/guide/guides/external-group-by" description="What to do when a genuinely large scan still runs out of memory." />
 <Card title="Tables" href="/guide/features/tables" description="Per-table part and partition counts, no SQL required." />
 </Cards>

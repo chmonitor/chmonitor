@@ -1,10 +1,11 @@
 ---
 title: Enable system tables
-description: Enable and configure ClickHouse system log tables for full chmonitor feature coverage, including query_log, metric_log, and optional thread logs.
+seoTitle: Enable ClickHouse system log tables
+description: Enable the ClickHouse system log tables chmonitor reads (query_log, metric_log, part_log, error_log) plus optional thread and text logs.
 icon: TerminalSquare
 ---
 
-chmonitor reads from ClickHouse `system.*` log tables. Most are on in a fresh install; some deployments disable them with `<... remove="1"/>` to save disk.
+To enable the ClickHouse system log tables chmonitor reads, add a config block for each table under `config.d/` and restart the server. Most are on in a fresh install; some deployments disable them with `<... remove="1"/>` to save disk.
 
 ```mermaid
 flowchart LR

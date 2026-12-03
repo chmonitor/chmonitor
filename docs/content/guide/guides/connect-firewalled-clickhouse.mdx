@@ -1,10 +1,11 @@
 ---
-title: Connect a firewalled ClickHouse or Postgres (Cloud)
-description: Connect a firewalled ClickHouse or Postgres to chmonitor Cloud — Cloudflare Tunnel (recommended), dedicated egress IPs for allowlisting, jump host, and why allowlisting Cloudflare's shared ranges does not work.
+title: 'Firewalled ClickHouse or Postgres'
+seoTitle: 'Connect a firewalled ClickHouse to chmonitor Cloud'
+description: 'Connect a firewalled ClickHouse or Postgres to chmonitor Cloud with Cloudflare Tunnel, dedicated egress IPs or a jump host. No shared IP to allowlist.'
 icon: ShieldCheck
 ---
 
-chmonitor **Cloud** (`dash.chmonitor.dev`) runs entirely on Cloudflare Workers. When your ClickHouse (or Postgres) is behind a firewall, the Worker has to reach it — and because Workers do **not** have a single fixed public IP by default, a plain "allowlist our IP" is not straightforward. Pick the option that fits, ranked below by how well it works with chmonitor.
+To connect a firewalled ClickHouse to chmonitor Cloud, use a Cloudflare Tunnel: it needs no inbound port and no IP allowlist. Cloud runs on Cloudflare Workers, which have no single fixed public IP, so a plain "allowlist our IP" does not work; pick the option below that fits, ranked by how well it works with chmonitor.
 
 ## What IP should I allowlist? [#what-ip]
 
@@ -101,12 +102,29 @@ Cloudflare's Dedicated Egress IPs apply only to Workers `fetch()`/HTTP traffic. 
 [Cloudflare Hyperdrive](https://developers.cloudflare.com/hyperdrive/) supports PostgreSQL and MySQL, not ClickHouse, so it cannot front a ClickHouse connection. It's on our roadmap as a private-connectivity option for **Postgres** sources (see above) — not yet adopted.
 </Callout>
 
+## FAQ
+
+### What IP do I allowlist for chmonitor Cloud?
+There is no single stable IP, because Cloudflare Workers egress from a shared, rotating pool. Use a Cloudflare Tunnel instead, or dedicated egress IPs (enterprise add-on, ClickHouse only).
+
+### Is it safe to allowlist Cloudflare's public IP ranges?
+No. Those ranges are shared by every Cloudflare customer, so allowlisting them authorizes the whole fleet, not just chmonitor.
+
+### Do I need a tunnel when I self-host chmonitor?
+No. A self-hosted chmonitor runs inside your network and reaches ClickHouse directly. This page applies only to the hosted Cloud.
+
+### Can chmonitor Cloud reach a firewalled Postgres?
+Yes, through a jump host or TCP proxy with a static IP. Dedicated egress IPs and `cloudflared access tcp` do not apply to Postgres.
+
+If the connection still fails, see [Connection errors](/guide/guides/connection-errors) and [Troubleshooting](/guide/guides/troubleshooting).
+
 ## Related
 
 <Cards>
 <Card title="Connect a firewalled ClickHouse in 5 minutes" href="https://blog.chmonitor.dev/clickhouse-firewalled-cloud/" description="The Cloudflare Tunnel setup, and why allowlisting Cloudflare's ranges does not work." />
 <Card title="ClickHouse requirements" href="/guide/getting-started/clickhouse-requirements" description="The least-privilege monitoring user chmonitor needs." />
 <Card title="Connection errors" href="/guide/guides/connection-errors" description="Diagnose 'Test connection' failures kind by kind." />
+<Card title="Troubleshooting" href="/guide/guides/troubleshooting" description="Fix connection, auth, performance and Kubernetes probe failures." />
 <Card title="Proxy & SSO auth setup" href="/guide/guides/proxy-auth-setup" description="Put chmonitor behind Cloudflare Access, oauth2-proxy, or Traefik." />
 <Card title="Self-host" href="/operate/deploy/self-host" description="Run inside your network and reach ClickHouse directly — no tunnel needed." />
 </Cards>

@@ -1,10 +1,11 @@
 ---
-title: ClickHouse user & grants
-description: Create a minimal read-only ClickHouse user for chmonitor, with optional action grants and a recommended monitoring profile.
+title: 'ClickHouse user & grants'
+seoTitle: 'ClickHouse read-only monitoring user and grants'
+description: 'Create a read-only ClickHouse monitoring user for chmonitor: SELECT on system.*, optional kill and optimize grants, SQL and XML examples, profile.'
 icon: ListChecks
 ---
 
-chmonitor needs a ClickHouse user with at minimum `SELECT` on `system.*`. Do not use an admin account for a shared dashboard. For `GRANT CREATE ON my_db.*` vs `GRANT CREATE TABLE`, `ON CLUSTER`, and `SHOW GRANTS`, see [ClickHouse GRANT syntax](/guide/guides/clickhouse-grant-syntax).
+chmonitor needs a read-only ClickHouse user with at minimum `SELECT` on `system.*`. Do not use an admin account for a shared dashboard. For `GRANT CREATE ON my_db.*` vs `GRANT CREATE TABLE`, `ON CLUSTER`, and `SHOW GRANTS`, see [ClickHouse GRANT syntax](/guide/guides/clickhouse-grant-syntax).
 
 <Callout type="info" title="Connecting a firewalled ClickHouse to Cloud?">
 If your ClickHouse is behind a firewall and you use the hosted Cloud, see
@@ -365,6 +366,16 @@ CLICKHOUSE_NAME=prod-a,prod-b
     title="Connect a firewalled ClickHouse"
     href="/guide/guides/connect-firewalled-clickhouse"
     description="Reach a firewalled ClickHouse from the hosted Cloud without a brittle IP allowlist."
+  />
+  <Card
+    title="Connection errors"
+    href="/guide/guides/connection-errors"
+    description="Fix Test connection failures such as authentication failed or not enough privileges."
+  />
+  <Card
+    title="Troubleshooting"
+    href="/guide/guides/troubleshooting"
+    description="Diagnose connection, auth, performance and Kubernetes probe failures."
   />
   <Card
     title="Environment variables"

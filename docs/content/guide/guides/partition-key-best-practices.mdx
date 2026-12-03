@@ -1,10 +1,10 @@
 ---
 title: ClickHouse partition key best practices
-description: How to choose a PARTITION BY key that keeps merges fast — why a high-cardinality partition key causes a too-many-parts spiral, and the diagnostic SQL to catch it early.
+description: "Choose a ClickHouse PARTITION BY key that keeps merges fast: use a coarse date, avoid high-cardinality keys, and check part counts with system.parts."
 icon: Layers
 ---
 
-Part of the [ClickHouse query optimization guide](/guide/guides/clickhouse-query-optimization).
+Partition a ClickHouse table by a coarse date expression such as `toYYYYMM(date)`, never by a high-cardinality column like `user_id`. The partition key manages data lifecycle, not query speed.
 
 `PARTITION BY` is the single most common source of "why does my ClickHouse
 cluster have thousands of parts and merges never catch up" — and it's almost
@@ -42,7 +42,7 @@ Because merges only happen inside a partition, a high-cardinality partition key
 means every insert scatters rows across many partitions, each getting its own
 tiny part that can never merge with parts in a different partition. Symptoms:
 
-- `Too many parts` insert-rejection errors.
+- [`Too many parts`](/guide/guides/too-many-parts) insert-rejection errors.
 - A merge backlog that never drains (see the Health page's merge-backlog check).
 - Thousands of active partitions per table.
 

@@ -1,10 +1,11 @@
 ---
-title: ClickHouse vs Apache Druid vs Apache Pinot
-description: Honest OLAP comparison — query model, ingestion, ops complexity, and when each wins. If you already run ClickHouse, you still need query, storage, and replication monitoring.
+title: ClickHouse vs Druid vs Pinot
+seoTitle: "ClickHouse vs Druid vs Pinot: OLAP comparison"
+description: Compare ClickHouse, Apache Druid, and Apache Pinot on query model, ingestion, and ops, and see why a ClickHouse cluster still needs monitoring.
 icon: GitCompare
 ---
 
-Apache Pinot vs Druid vs ClickHouse is a real-time OLAP shortlist, not a monitoring-tool shortlist. chmonitor does not sell you a database. This page is the engine comparison people search, then the part that actually belongs here: **if you already picked ClickHouse, you still have to watch it.**
+ClickHouse fits ad-hoc SQL and scan-heavy analytics, Apache Pinot fits high-QPS user-facing queries, and Apache Druid fits fixed-dimension time-series with ingest-time rollup. chmonitor does not sell a database, so this page ends with the part that belongs here: **if you already picked ClickHouse, you still have to watch it.**
 
 <Callout type="info" title="This is an engine comparison">
 chmonitor monitors ClickHouse. Use this page to pick an OLAP store; then use [Grafana vs Datadog vs dedicated dashboard](/guide/guides/clickhouse-monitoring-grafana-vs-datadog) to watch the one you run.

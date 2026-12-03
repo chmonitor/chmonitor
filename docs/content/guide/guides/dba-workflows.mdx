@@ -1,11 +1,12 @@
 ---
 updated: 2026-10-11
 title: DBA compare, TTL, and advisor workflows
-description: Settings compare, schema compare, query/schema advice, TTL inventory, and Explorer DDL — recommend-only DBA workflows in the dashboard.
+seoTitle: ClickHouse schema compare and TTL advisor
+description: "Settings compare, schema compare, query and schema advice, TTL inventory, and Explorer DDL: recommend-only DBA workflows in the chmonitor dashboard."
 icon: GitCompareArrows
 ---
 
-Operators coming from other DBA tools often look for schema compare, change plans, and TTL inventory. This page is the map of **what ships today**. All of it is recommend-only. Open any of these from the sidebar or ⌘K (title, route, or aliases such as `ddl`, `schema diff`, `config diff`, `ttl inventory`).
+chmonitor ships recommend-only DBA tools: settings compare, schema compare, a query and schema advisor, and TTL inventory. None of them applies changes to ClickHouse. This page is the map of **what ships today**. Open any of these from the sidebar or ⌘K (title, route, or aliases such as `ddl`, `schema diff`, `config diff`, `ttl inventory`).
 
 <Mermaid chart={`flowchart LR
   Diff["Settings / schema compare"] --> Copy["Copy SQL / CSV"]

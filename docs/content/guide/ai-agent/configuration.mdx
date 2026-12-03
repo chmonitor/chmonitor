@@ -1,10 +1,11 @@
 ---
-title: Configuration
-description: All environment variables for configuring the AI Agent — LLM provider, model picker, access control, and conversation persistence.
+title: Agent configuration
+seoTitle: ClickHouse AI agent configuration (LLM env vars)
+description: Environment variables for the ClickHouse AI agent: LLM_API_KEY, LLM_API_BASE, LLM_MODEL, provider keys, access control, and chat persistence.
 icon: SlidersHorizontal
 ---
 
-Configure the agent entirely through environment variables. Start with the core LLM settings, then add provider keys, access control, and persistence as you need them.
+To configure the ClickHouse AI agent, set `LLM_API_KEY` and, if needed, `LLM_API_BASE` and `LLM_MODEL`. Everything else, such as provider keys, access control, and persistence, is optional and also set through environment variables.
 
 ## Core LLM settings
 
@@ -367,7 +368,7 @@ the server cannot bypass it.
 
 | Variable | Type | Default | Purpose |
 |---|---|---|---|
-| `VITE_FEATURE_CONVERSATION_DB` | Build-time | `false` | Enable server-side conversation storage. Derived from canonical `CHM_FEATURE_CONVERSATION_DB` — set that one before `pnpm run build`. Requires Clerk. |
+| `CHM_FEATURE_CONVERSATION_DB` | Build-time | `false` | Enable server-side conversation storage. Set it before `pnpm run build`; the client `VITE_FEATURE_CONVERSATION_DB` is derived from it. Requires Clerk. |
 | `CONVERSATION_STORE_BACKEND` | Runtime | (auto) | Backend: `agentstate`, `d1`, `postgres`, or `memory`. Auto-selects when unset. |
 
 For per-backend env vars and setup, see [Conversation history](/guide/ai-agent/conversation-history) and [Store backends](/guide/ai-agent/conversation-history/backends).
@@ -382,6 +383,28 @@ For per-backend env vars and setup, see [Conversation history](/guide/ai-agent/c
 <Callout type="warn" title="Keep LLM keys server-side">
 Never put LLM API keys in `VITE_*` variables. Anything prefixed `VITE_` is baked into browser JavaScript at build time and is visible to anyone who opens DevTools. Use plain (non-VITE) variables for all keys — they stay on the server.
 </Callout>
+
+## FAQ
+
+### Which variable turns the AI agent on?
+
+`LLM_API_KEY`. Without a provider key the agent is not enabled. `LLM_API_BASE` defaults to `https://openrouter.ai/api/v1`, and `LLM_MODEL` is optional.
+
+### Do I need to set LLM_MODEL?
+
+No. The default model is picked from whichever provider key is present (AnyRouter first, then OpenRouter, then NVIDIA NIM). If `LLM_MODEL` names a provider with no key, the agent logs one warning and uses the automatic default.
+
+### How do I require login for the agent?
+
+Set `CHM_FEATURE_AGENT_ACCESS=authenticated`. To protect `POST /api/v1/agent` with a shared bearer token, set `AGENT_API_TOKEN`.
+
+### Can I use a self-hosted or OpenAI-compatible model?
+
+`LLM_API_BASE` accepts any OpenAI-compatible base URL, with `LLM_API_KEY` as its key. Named providers (OpenRouter, NVIDIA NIM, AnyRouter) have their own keys. See [Provider-specific keys](#provider-specific-keys).
+
+### Can the browser see my LLM key?
+
+No, as long as you use plain server-side variables such as `LLM_API_KEY`. Anything prefixed `VITE_` is baked into browser JavaScript at build time, so never put keys there. More answers are in the [FAQ](/reference/faq).
 
 ## Related
 

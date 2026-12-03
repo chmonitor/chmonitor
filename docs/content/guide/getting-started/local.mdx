@@ -1,10 +1,11 @@
 ---
 title: Local development
-description: Run the chmonitor dashboard from source with pnpm and TanStack Start to develop and test changes before deploying.
+seoTitle: Run chmonitor locally from source
+description: "Run the chmonitor dashboard from source with pnpm and TanStack Start: clone the repo, set CLICKHOUSE_* in .env.local, and start the dev server."
 icon: TerminalSquare
 ---
 
-Run the dashboard from source to develop or test before deploy. The app is `apps/dashboard` (TanStack Start). Set `CHM_*` once; client `VITE_*` is derived.
+To run chmonitor from source, clone the repo, run `pnpm install`, put `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, and `CLICKHOUSE_PASSWORD` in `apps/dashboard/.env.local`, then run `pnpm run dev` in `apps/dashboard`. The app is `apps/dashboard` (TanStack Start). Set `CHM_*` once; client `VITE_*` is derived.
 
 <Cards>
   <Card title="ClickHouse user & grants" href="/guide/getting-started/clickhouse-requirements" description="Dedicated read-only user — do not use admin." />

@@ -1,10 +1,10 @@
 ---
-title: "ClickHouse PREWHERE vs WHERE"
-description: How PREWHERE cuts I/O by filtering on cheap columns before reading the rest of the row, when ClickHouse already does this automatically, and how to verify it with EXPLAIN.
+title: ClickHouse PREWHERE vs WHERE
+description: "PREWHERE reads cheap filter columns first to cut ClickHouse I/O. Learn when the optimizer does it for you and how to verify it with EXPLAIN."
 icon: Search
 ---
 
-Part of the [ClickHouse query optimization guide](/guide/guides/clickhouse-query-optimization).
+`PREWHERE` filters on a few cheap columns first so ClickHouse reads fewer bytes. The optimizer usually moves `WHERE` conditions into `PREWHERE` for you (`optimize_move_to_prewhere`, on by default).
 
 ClickHouse is columnar — each column is stored and read independently. `PREWHERE`
 exploits that: it reads only the columns needed to evaluate the filter first,

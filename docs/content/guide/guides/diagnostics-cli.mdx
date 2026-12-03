@@ -1,11 +1,13 @@
 ---
 title: chm CLI
-description: Install and use the chm / chmonitor CLI — local connections, dashboard API client, TUI, self-update, and zero-signup `chm doctor` against a cluster.
+seoTitle: "chm CLI: ClickHouse health check from the terminal"
+description: Install the chm CLI to open a live ClickHouse TUI, save local connections, call the dashboard API, and run chm doctor with no signup.
 icon: Terminal
 ---
 
-`chm` is the standalone terminal CLI for chmonitor (crate `chmonitor`). The
-full alias `chmonitor` is the same binary. Run **`chm` with no subcommand** to
+`chm` is the chmonitor terminal CLI: it opens a live ClickHouse TUI, saves local connections, calls the dashboard API, and runs `chm doctor --ch-host` for a zero-signup cluster health check. The crate is `chmonitor`, and the alias `chmonitor` is the same binary.
+
+Run **`chm` with no subcommand** to
 open the live TUI (`chm tui` is the same UI) on the Overview dashboard charts.
 `chm --help` / `chm help` / `chm -h` still print help. By default it talks to
 **chmonitor Cloud** at
@@ -271,6 +273,26 @@ telemetry, with no [REDACTED] host, query text, or arguments. Disable it with
 `CHM_TELEMETRY=off` or `DO_NOT_TRACK=1`. See
 [Product Telemetry](/operate/advanced/telemetry#cli-telemetry-a-separate-stream)
 for the full field list and every opt-out.
+
+## FAQ
+
+### Does chm doctor change my ClickHouse cluster?
+
+No. Every query `chm doctor` runs forces ClickHouse's `readonly` setting, so it cannot mutate the target cluster. It exits with code `1` only when a finding is critical.
+
+### Do I need a chmonitor account to use chm?
+
+Not for `chm doctor --ch-host` or for `chm add` / `chm ls` / `chm use`, which talk straight to ClickHouse or a local store. Dashboard commands such as `chm hosts`, `chm chart`, and `chm agent` call a dashboard API at `https://dash.chmonitor.dev` by default, or your own via `CHM_BASE_URL`.
+
+### Is there a Windows build of chm?
+
+No. Release assets are Linux and macOS only (`x86_64` and `aarch64`). On other targets use `cargo install chmonitor`.
+
+### How do I turn off the CLI telemetry?
+
+Set `CHM_TELEMETRY=off` or `DO_NOT_TRACK=1`. See [Product Telemetry](/operate/advanced/telemetry#cli-telemetry-a-separate-stream) for what the ping contains.
+
+## Related
 
 <Cards>
 <Card title="Product Telemetry" href="/operate/advanced/telemetry" description="What the CLI and dashboard collect, and how to opt out." />

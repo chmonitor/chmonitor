@@ -1,15 +1,18 @@
 ---
 title: Alerting to Slack and Discord
-description: Wire chmonitor's health sweep to a Slack or Discord incoming webhook so your team gets notified the moment a check crosses a threshold — no polling the dashboard required.
+seoTitle: ClickHouse alerts to Slack and Discord
+description: Send ClickHouse health alerts to Slack or Discord. Create an incoming webhook, set the HEALTH_ALERT_* variables, test the sweep, and cut noise.
 icon: BellRing
 ---
+
+To get ClickHouse health alerts in Slack or Discord, create an incoming webhook
+and set `HEALTH_ALERT_WEBHOOK_URL` and `CRON_SECRET`. The health sweep then
+posts a message whenever a check meets or exceeds your severity threshold.
 
 chmonitor's [Health](/guide/features/health) page checks replication lag, failed
 mutations, disk usage and a handful of other signals on a schedule you control.
 Left alone, that only helps the person who remembers to look at the page. The
-health-sweep cron endpoint closes that gap: point it at a Slack or Discord
-incoming webhook and it posts a message whenever a check meets or exceeds a
-severity threshold.
+health-sweep cron endpoint closes that gap.
 
 This page walks through creating the webhook URL itself. For the full
 `CRON_SECRET` / `HEALTH_ALERT_*` environment variable reference, scheduling on
@@ -204,6 +207,9 @@ routes:
     target:
       slackChannelId: C0123456789
 ```
+
+`id` and `secretEnv` are names you choose. `SLACK_ALERTS_WEBHOOK_URL` is not a
+built-in variable; it is whichever variable holds your webhook URL.
 
 The app is matched by the workspace id in the webhook URL. The webhook stays
 the fallback: with no channel id, no installed app for that workspace, no
@@ -465,6 +471,28 @@ alertWebhooks:
       titleTemplate: "[{{instance}}] {{severity}}: {{title}}"
       textTemplate: "{{label}} on {{host}} ({{checkId}} = {{value}}) at {{timestamp}} - {{dashboardUrl}} (team {{meta.team}})"
 ```
+
+## FAQ
+
+### How do I get ClickHouse alerts in Slack?
+
+Create an incoming webhook for the channel, set `HEALTH_ALERT_WEBHOOK_URL` to its URL, and set `CRON_SECRET`. Then call `/api/cron/health-sweep` on a schedule. See [1. Create the webhook URL](#1-create-the-webhook-url).
+
+### Why did I get one alert and then nothing?
+
+Alerts fire when a check changes state, such as `ok` to `warning`. A condition that stays unhealthy is not re-sent on every run. Slack and generic webhook channels only post again when the set of open alerts changes. See [Noise control](#noise-control-transitions-recovery--hysteresis).
+
+### Do Slack and Discord use the same webhook URL format?
+
+No, you create each URL on its own platform. The sweep sends a body with both a `text` and a `content` field, and each platform reads the one it understands.
+
+### How do I pause alerts without deleting the webhook?
+
+Set `HEALTH_ALERT_ENABLED=false`. It keeps the URLs so you can turn alerts back on. The [Disable or pause alerts](#disable-or-pause-alerts) table lists narrower switches.
+
+### Where is the Kubernetes setup?
+
+Use the Helm CronJob steps in [Health alerts on Kubernetes](/guide/guides/health-alerts-kubernetes). For other questions, see the [FAQ](/reference/faq).
 
 ## Related
 

@@ -1,10 +1,11 @@
 ---
-title: "Reduce ClickHouse query memory with external GROUP BY"
-description: How max_bytes_before_external_group_by spills aggregation to disk to avoid MEMORY_LIMIT_EXCEEDED, cheaper alternatives to try first, and the diagnostic SQL to confirm a spill happened.
+title: External GROUP BY
+seoTitle: "Reduce ClickHouse Query Memory: External GROUP BY"
+description: "Spill a ClickHouse GROUP BY to disk with max_bytes_before_external_group_by to avoid MEMORY_LIMIT_EXCEEDED, plus cheaper fixes and SQL to confirm it."
 icon: SlidersHorizontal
 ---
 
-Part of the [ClickHouse query optimization guide](/guide/guides/clickhouse-query-optimization).
+Set `max_bytes_before_external_group_by` to make ClickHouse spill a large `GROUP BY` to disk instead of failing with `MEMORY_LIMIT_EXCEEDED`. Spilling is slower than staying in memory, so try the cheaper fixes below first.
 
 A `GROUP BY` on a high-cardinality key builds an in-memory hash table of
 aggregation state — one entry per distinct key. On a big enough table, that
@@ -95,14 +96,14 @@ being used rather than assuming — `ProfileEvents` records the spill:
 ```sql
 SELECT
     query_id,
-    ProfileEvents['ExternalAggregationWrittenRows']      AS spilled_rows,
+    ProfileEvents['ExternalAggregationWritePart']        AS spilled_parts,
     ProfileEvents['ExternalAggregationCompressedBytes']  AS spilled_bytes
 FROM system.query_log
 WHERE query_id = 'your-query-id'
   AND type = 'QueryFinish';
 ```
 
-Nonzero `spilled_rows` confirms the query actually spilled; zero means it
+Nonzero `spilled_parts` confirms the query actually spilled; zero means it
 finished in memory and the threshold isn't the bottleneck for that run.
 
 ## chmonitor tie-in
@@ -117,6 +118,7 @@ agent's `query-optimization` skill checks for exactly this pattern — high
 
 <Cards>
 <Card title="Spill GROUP BY to disk in 5 minutes" href="https://blog.chmonitor.dev/clickhouse-external-group-by/" description="The setting, the cheaper fixes, and the ProfileEvents query that confirms a spill." />
+<Card title='Fix "Memory limit (for query) exceeded"' href="/guide/guides/memory-limit-exceeded" description="The error this setting avoids, and how to find the query that hit it." />
 <Card title="ClickHouse query optimization (pillar)" href="/guide/guides/clickhouse-query-optimization" description="The full map of six optimization areas." />
 <Card title="Projections vs materialized views" href="/guide/guides/projections-vs-materialized-views" description="Pre-aggregate to shrink the GROUP BY instead of spilling it." />
 <Card title="PREWHERE vs WHERE" href="/guide/guides/prewhere-vs-where" description="Make sure the scan itself isn't wider than it needs to be." />

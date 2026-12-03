@@ -1,8 +1,10 @@
 ---
 title: ClickHouse cost optimization checklist
-description: Cut ClickHouse Cloud and self-hosted spend — storage, scanned bytes, query memory, and when not to run OPTIMIZE TABLE. Diagnostic SQL on system.parts and query_log.
+description: "Cut ClickHouse Cloud and self-hosted spend: storage, bytes scanned, query memory, and when not to run OPTIMIZE TABLE, with diagnostic SQL on system tables."
 icon: CircleDollarSign
 ---
+
+To cut ClickHouse cost, reduce compressed bytes on disk, bytes read per query, peak query memory, and merge work, using the checklist below.
 
 ClickHouse query optimization is about latency. **Cost optimization** is about the bill: bytes you keep, bytes you scan, CPU you burn on merges, and memory you force the server to hold. Those are the same `system.parts` and `system.query_log` rows you already have — you just look at them as money.
 
@@ -72,7 +74,7 @@ ORDER BY sum(read_bytes) DESC
 LIMIT 20;
 ```
 
-Spill is a **cost smell**, not a feature to celebrate. If `ProfileEvents['ExternalAggregationWrittenRows']` is nonzero, you paid disk I/O to survive a hash table that didn't fit. Fix cardinality / `GROUP BY` first; then see [external GROUP BY](/guide/guides/external-group-by) and [MEMORY_LIMIT_EXCEEDED](/guide/guides/memory-limit-exceeded).
+Spill is a **cost smell**, not a feature to celebrate. If `ProfileEvents['ExternalAggregationWritePart']` is nonzero, you paid disk I/O to survive a hash table that didn't fit. Fix cardinality / `GROUP BY` first; then see [external GROUP BY](/guide/guides/external-group-by) and [MEMORY_LIMIT_EXCEEDED](/guide/guides/memory-limit-exceeded).
 
 ## OPTIMIZE TABLE: when not to run it
 

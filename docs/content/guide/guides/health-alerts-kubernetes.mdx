@@ -1,12 +1,11 @@
 ---
 title: Health alerts on Kubernetes
-description: Step by step, set up health alerts with a webhook on Kubernetes using the Helm chart, then test them, share one channel across deployments, and fix common problems.
+seoTitle: ClickHouse health alerts on Kubernetes (Helm)
+description: Set up ClickHouse health alerts on Kubernetes with the Helm chart: create the Secret, enable the CronJob, test the sweep, and fix problems.
 icon: BellRing
 ---
 
-This guide sets up health alerts on Kubernetes with the Helm chart. The chart
-runs a CronJob that calls `/api/cron/health-sweep`. The sweep posts to your
-webhook when a check crosses a threshold.
+To send ClickHouse health alerts from Kubernetes, enable `cron` and `alertWebhooks` in the Helm chart and keep the webhook URL in a Secret. The chart runs a CronJob that calls `/api/cron/health-sweep`, and the sweep posts to your webhook when a check crosses a threshold.
 
 For the webhook formats and the full `HEALTH_ALERT_*` list, see
 [Alerting to Slack and Discord](/guide/guides/alerting-slack-discord).
@@ -280,6 +279,24 @@ not `false`.
 sends one reminder per `HEALTH_ALERT_COOLDOWN_MINUTES` (default 60; `0` turns
 reminders off). A recovery message always goes out. See
 [Noise control](/guide/guides/alerting-slack-discord#noise-control-transitions-recovery--hysteresis).
+
+## FAQ
+
+### How do I run the health sweep on Kubernetes?
+
+Set `cron.enabled: true` and `cron.existingSecret` in the Helm values. The chart then creates a CronJob that calls `/api/cron/health-sweep`, every 5 minutes with the example `healthSweep` schedule above.
+
+### Where do I put the webhook URL?
+
+Put it in a Kubernetes Secret and reference it with `urlFrom` on an `alertWebhooks` target. The URL is a credential, so do not commit it to `values.yaml`, a ConfigMap, or `extraEnv`.
+
+### Why is the sweep rejected with an auth error?
+
+The CronJob and the dashboard container must read the same `CRON_SECRET`. Both should come from the same Secret, and the key must be named `CRON_SECRET`.
+
+### How do I test a webhook without waiting for the schedule?
+
+Create a Job from the CronJob with `kubectl create job --from=cronjob/<name> health-sweep-test`. More answers are in the [FAQ](/reference/faq).
 
 ## Related
 

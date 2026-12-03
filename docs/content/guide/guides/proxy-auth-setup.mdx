@@ -1,10 +1,11 @@
 ---
-title: Proxy & SSO auth setup
-description: Overview of putting chmonitor behind a proxy that handles login — Cloudflare Access, nginx + oauth2-proxy, or Traefik ForwardAuth — using the proxy or trusted auth provider.
+title: 'Proxy & SSO auth setup'
+seoTitle: 'Proxy and SSO login for a ClickHouse dashboard'
+description: 'Put chmonitor behind Cloudflare Access, nginx + oauth2-proxy or Traefik ForwardAuth for SSO login, and compare the proxy and trusted auth providers.'
 icon: ShieldCheck
 ---
 
-"Proxy auth" means chmonitor doesn't do the login itself — a reverse proxy in front of it authenticates the user and forwards their identity. chmonitor never sees a password or an OIDC handshake; it only ever sees either a cryptographically signed header (Cloudflare Access) or a plain identity header plus a shared secret (everything else). This is the model for self-hosted deployments that already have SSO infrastructure (Zero Trust, an internal IdP, Kubernetes ingress auth) and don't want chmonitor managing its own user database.
+To add SSO login to a self-hosted chmonitor, put a reverse proxy in front of it that authenticates the user and forwards their identity: Cloudflare Access, nginx with oauth2-proxy, or Traefik ForwardAuth. chmonitor never handles a password or an OIDC handshake itself; it only sees either a signed header (Cloudflare Access) or an identity header plus a shared secret (everything else). This is the model for self-hosted deployments that already have SSO infrastructure (Zero Trust, an internal IdP, Kubernetes ingress auth) and don't want chmonitor managing its own user database.
 
 ## The security model
 
@@ -27,17 +28,33 @@ Pick the guide that matches your infrastructure — each is a complete, standalo
 
 ## Quick comparison
 
-| Setup | chmonitor provider | Trust mechanism | Full profile (name/email/avatar/groups)? |
-|---|---|---|---|
-| Cloudflare Access + Tunnel | `proxy` | Signed `Cf-Access-Jwt-Assertion` JWT — no shared secret needed | No — subject only (`email` claim) |
-| nginx + oauth2-proxy | `trusted` | Shared secret header (`X-Chm-Proxy-Secret`) | Yes |
-| Traefik ForwardAuth + OIDC | `trusted` | Shared secret header, or network isolation (`CHM_TRUSTED_ALLOW_INSECURE`) | Yes |
+| Setup | chmonitor provider | Trust mechanism | Full profile (name/email/avatar/groups)? | Pick it when |
+|---|---|---|---|---|
+| [Cloudflare Access + Tunnel](/guide/guides/proxy-auth-cloudflare-access) | `proxy` | Signed `Cf-Access-Jwt-Assertion` JWT — no shared secret needed | No — subject only (`email` claim) | You already use, or want, Cloudflare Zero Trust |
+| [nginx + oauth2-proxy](/guide/guides/proxy-auth-nginx-oauth2-proxy) | `trusted` | Shared secret header (`X-Chm-Proxy-Secret`) | Yes | nginx is your ingress and you want a self-hosted OIDC login |
+| [Traefik ForwardAuth + OIDC](/guide/guides/proxy-auth-traefik-oidc) | `trusted` | Shared secret header, or network isolation (`CHM_TRUSTED_ALLOW_INSECURE`) | Yes | Traefik is your ingress (Docker, Kubernetes, k3s) |
 
 ## Troubleshooting
 
 <Callout type="info" title="Every page returns 401">
 Both providers reject requests they can't verify — there is no open fallback. Confirm the trust gate: for `proxy`, `CHM_CF_ACCESS_TEAM_DOMAIN` and `CHM_CF_ACCESS_AUD` (Cloudflare Access) or `CHM_PROXY_AUTH_SECRET` (bare trusted-header); for `trusted`, `CHM_TRUSTED_AUTH_SECRET` or `CHM_TRUSTED_ALLOW_INSECURE`. Each per-platform guide above has a dedicated troubleshooting section covering wrong header names, header-spoofing risk, and websocket/streaming passthrough for the AI agent chat. See also [Troubleshooting → Auth failures](/guide/guides/troubleshooting).
 </Callout>
+
+## FAQ
+
+### What is proxy auth in chmonitor?
+Proxy auth means a reverse proxy in front of chmonitor handles the login and forwards the user's identity. chmonitor then trusts that identity through the `proxy` or `trusted` auth provider.
+
+### Which setup should I choose?
+Choose Cloudflare Access if you already use Cloudflare, nginx + oauth2-proxy if nginx is your ingress, and Traefik ForwardAuth if Traefik is. Only the `trusted` provider (nginx and Traefik) gives you name, email, avatar and group gating.
+
+### Is proxy auth safe if chmonitor is also reachable directly?
+No. Any path that bypasses the proxy can forge the identity headers, so chmonitor's port must not be reachable except through the proxy. The `trusted` provider denies every request unless a shared secret or `CHM_TRUSTED_ALLOW_INSECURE` is set.
+
+### Why does every request return 401 behind my proxy?
+chmonitor rejects any request it cannot verify. Check the trust gate for your provider, as described under Troubleshooting above.
+
+For other auth options see [Authentication](/operate/authentication) and the [FAQ](/reference/faq).
 
 ## Related
 

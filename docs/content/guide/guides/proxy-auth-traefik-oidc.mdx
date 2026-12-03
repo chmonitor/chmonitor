@@ -1,13 +1,14 @@
 ---
-title: Proxy auth — Traefik ForwardAuth + OIDC
-description: Use Traefik's forwardAuth middleware with oauth2-proxy (or Authelia/Authentik) to gate chmonitor behind an OIDC login, forwarding a full identity profile.
+title: 'Proxy auth — Traefik ForwardAuth + OIDC'
+seoTitle: 'ClickHouse dashboard SSO with Traefik OIDC'
+description: 'Gate chmonitor behind an OIDC login with Traefik forwardAuth and oauth2-proxy (or Authelia/Authentik), forwarding a full identity profile.'
 icon: Waypoints
 ---
 
 Traefik doesn't speak OIDC itself — it delegates the auth decision to an external service via the `forwardAuth` middleware, which calls that service on every request before proxying to chmonitor. Pair it with **oauth2-proxy** (or Authelia/Authentik) as the OIDC bridge: oauth2-proxy does the actual login against your IdP and exposes an internal check endpoint; Traefik calls it, copies the response headers it returns onto the real request, and chmonitor's `trusted` provider reads those into a full profile.
 
 <Callout type="info" title="When to pick this path">
-Use this when Traefik is already your ingress (bare Traefik, Traefik in Kubernetes/k3s via `IngressRoute`, or Docker with the Traefik provider) and you want OIDC login without switching to nginx or Cloudflare.
+Use this when Traefik is already your ingress (bare Traefik, Traefik in Kubernetes/k3s via `IngressRoute`, or Docker with the Traefik provider) and you want OIDC login without switching to nginx or Cloudflare. Compare this setup with the other two in [Proxy & SSO auth setup](/guide/guides/proxy-auth-setup).
 </Callout>
 
 <Mermaid chart={`sequenceDiagram

@@ -1,10 +1,11 @@
 ---
-description: Explore every chmonitor feature — query monitoring, storage, cluster health, metrics, and AI insights — with per-feature access control.
+description: Every chmonitor feature for monitoring ClickHouse: queries, tables, clusters, merges, metrics, logs and security, with per-feature access control.
 icon: LayoutGrid
 title: Features
+seoTitle: ClickHouse monitoring features
 ---
 
-chmonitor is organized around the operational questions you answer while running a ClickHouse cluster. Each feature maps to one or more UI routes and a feature id you use to control access or disable it.
+chmonitor groups ClickHouse monitoring into features, each answering one operational question such as "which queries are slow?" or "is replication lagging?". Each feature maps to one or more dashboard routes and a feature id you use to gate or disable it.
 
 <Callout type="info" title="All features are public and enabled by default">
 You only configure what you want to restrict or turn off. The exceptions are the AI agent (`agent`) and control actions (`actions`), which default to `authenticated` access.

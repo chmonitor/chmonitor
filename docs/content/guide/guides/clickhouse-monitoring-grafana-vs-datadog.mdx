@@ -1,8 +1,11 @@
 ---
-title: "ClickHouse monitoring: Grafana vs Datadog vs a dedicated dashboard"
-description: How Grafana, Datadog, and a ClickHouse-native dashboard differ for query, storage, and cluster monitoring — and when to use each (or all three).
+title: Grafana vs Datadog for ClickHouse
+seoTitle: "ClickHouse monitoring: Grafana vs Datadog"
+description: How Grafana, Datadog, and a ClickHouse-native dashboard differ for query, storage, and cluster monitoring, and when to use each (or all three).
 icon: ChartLine
 ---
+
+Datadog monitors ClickHouse through an agent, Grafana charts it through a plugin or Prometheus, and chmonitor reads `system.*` directly with no agent on the nodes. The three can run side by side.
 
 "ClickHouse vs Datadog" and "ClickHouse vs Grafana" are slightly the wrong questions. Datadog is a full-stack observability platform. Grafana is a visualization layer. ClickHouse is the database. The useful comparison is **how you monitor ClickHouse**: agent metrics, DIY SQL panels, or a dashboard that already speaks `system.query_log`, `system.parts`, and `system.replicas`.
 
