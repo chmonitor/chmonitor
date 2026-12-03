@@ -48,8 +48,8 @@ pub async fn run(client: &Client, cfg: &AppConfig) -> Result<()> {
         },
     ));
 
-    let token = credentials::resolve_token(cfg.token.as_deref())?;
-    let api_key = credentials::resolve_api_key(cfg.api_key.as_deref())?;
+    let token = credentials::resolve_token(cfg)?;
+    let api_key = credentials::resolve_api_key(cfg)?;
     let creds_ok = match auth_method {
         CliAuthMethod::None => true,
         CliAuthMethod::Device | CliAuthMethod::ApiKey => token.is_some() || api_key.is_some(),

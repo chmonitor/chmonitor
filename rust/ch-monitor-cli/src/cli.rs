@@ -372,10 +372,13 @@ pub struct AuditArgs {
 
 #[derive(Subcommand, Debug, Clone)]
 pub enum AuditCommand {
-    /// Export audit events (JSON)
+    /// Export audit events as CSV (JSON rows with --json). Org admins only.
     Export {
-        /// Max events to fetch
-        #[arg(long, default_value_t = 100)]
-        limit: usize,
+        /// Start of the range (ISO-8601 or YYYY-MM-DD; default: 30 days ago)
+        #[arg(long)]
+        from: Option<String>,
+        /// End of the range (ISO-8601 or YYYY-MM-DD, inclusive; default: now)
+        #[arg(long)]
+        to: Option<String>,
     },
 }

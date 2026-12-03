@@ -11,9 +11,14 @@ use std::{
 use anyhow::{Context, Result};
 use keyring::Entry;
 
+use crate::config::{origin_of, AppConfig};
+
 const SERVICE: &str = "chmonitor-chm";
 const TOKEN_USER: &str = "token";
 const API_KEY_USER: &str = "api-key";
+// Each stored secret is bound to the dashboard origin it was saved for.
+const TOKEN_ORIGIN_USER: &str = "token-origin";
+const API_KEY_ORIGIN_USER: &str = "api-key-origin";
 
 fn ensure_private_dir(path: &std::path::Path) -> Result<()> {
     if path.exists() {
@@ -218,48 +223,136 @@ fn delete(user: &str, plaintext_key: &str) -> Result<()> {
     clear_plaintext(plaintext_key)
 }
 
-pub fn store_token(token: &str) -> Result<()> {
-    store(TOKEN_USER, "token", token)
+/// A stored credential is only valid for the origin it was saved for.
+/// A missing origin (older store) never matches.
+fn origin_matches(stored_origin: Option<&str>, base_url: &str) -> bool {
+    stored_origin.is_some_and(|o| !o.is_empty() && o == origin_of(base_url))
 }
 
-pub fn load_token() -> Result<Option<String>> {
-    load(TOKEN_USER, "token")
+/// Order: delete the old origin, store the secret, store the new origin.
+/// A failure after the delete leaves no origin (credential withheld); a
+/// failure after the secret leaves no origin either. Never a secret that is
+/// still bound to the previous origin.
+fn store_bound_with(
+    delete_origin: impl FnOnce() -> Result<()>,
+    store_value: impl FnOnce() -> Result<()>,
+    store_origin: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    delete_origin()?;
+    store_value()?;
+    store_origin()
+}
+
+fn store_bound(
+    user: &str,
+    plaintext_key: &str,
+    origin_user: &str,
+    origin_key: &str,
+    value: &str,
+    base_url: &str,
+) -> Result<()> {
+    store_bound_with(
+        || delete(origin_user, origin_key),
+        || store(user, plaintext_key, value),
+        || store(origin_user, origin_key, &origin_of(base_url)),
+    )
+}
+
+fn load_bound(
+    user: &str,
+    plaintext_key: &str,
+    origin_user: &str,
+    origin_key: &str,
+    base_url: &str,
+) -> Result<Option<String>> {
+    let Some(value) = load(user, plaintext_key)? else {
+        return Ok(None);
+    };
+    let origin = load(origin_user, origin_key)?;
+    if origin_matches(origin.as_deref(), base_url) {
+        return Ok(Some(value));
+    }
+    match origin.as_deref().filter(|o| !o.is_empty()) {
+        Some(o) => eprintln!(
+            "warning: stored {plaintext_key} is bound to {o}, not {}; ignoring it (run `chm auth login` for this host)",
+            origin_of(base_url)
+        ),
+        None => eprintln!(
+            "warning: stored {plaintext_key} has no recorded origin; ignoring it (run `chm auth login` again)"
+        ),
+    }
+    Ok(None)
+}
+
+pub fn store_token(token: &str, base_url: &str) -> Result<()> {
+    store_bound(
+        TOKEN_USER,
+        "token",
+        TOKEN_ORIGIN_USER,
+        "token_origin",
+        token,
+        base_url,
+    )
 }
 
 pub fn clear_token() -> Result<()> {
-    delete(TOKEN_USER, "token")
+    delete(TOKEN_USER, "token")?;
+    delete(TOKEN_ORIGIN_USER, "token_origin")
 }
 
-pub fn store_api_key(key: &str) -> Result<()> {
-    store(API_KEY_USER, "api_key", key)
-}
-
-pub fn load_api_key() -> Result<Option<String>> {
-    load(API_KEY_USER, "api_key")
+pub fn store_api_key(key: &str, base_url: &str) -> Result<()> {
+    store_bound(
+        API_KEY_USER,
+        "api_key",
+        API_KEY_ORIGIN_USER,
+        "api_key_origin",
+        key,
+        base_url,
+    )
 }
 
 pub fn clear_api_key() -> Result<()> {
-    delete(API_KEY_USER, "api_key")
+    delete(API_KEY_USER, "api_key")?;
+    delete(API_KEY_ORIGIN_USER, "api_key_origin")
 }
 
-/// Resolve effective token: CLI/config override, else keyring/plaintext.
-pub fn resolve_token(cli_or_config: Option<&str>) -> Result<Option<String>> {
-    if let Some(t) = cli_or_config {
-        if !t.is_empty() {
-            return Ok(Some(t.to_string()));
-        }
-    }
-    load_token()
+/// Resolve effective token: CLI/config override, else the stored token when it
+/// was saved for `cfg.base_url`'s origin (origin binding keeps a stored
+/// secret from being sent elsewhere, even if a project file redirected it).
+pub fn resolve_token(cfg: &AppConfig) -> Result<Option<String>> {
+    resolve_with(cfg.token.as_deref(), || {
+        load_bound(
+            TOKEN_USER,
+            "token",
+            TOKEN_ORIGIN_USER,
+            "token_origin",
+            &cfg.base_url,
+        )
+    })
 }
 
-/// Resolve effective API key: CLI/config override, else keyring/plaintext.
-pub fn resolve_api_key(cli_or_config: Option<&str>) -> Result<Option<String>> {
-    if let Some(k) = cli_or_config {
-        if !k.is_empty() {
-            return Ok(Some(k.to_string()));
-        }
+/// Resolve effective API key; same origin rule as [`resolve_token`].
+pub fn resolve_api_key(cfg: &AppConfig) -> Result<Option<String>> {
+    resolve_with(cfg.api_key.as_deref(), || {
+        load_bound(
+            API_KEY_USER,
+            "api_key",
+            API_KEY_ORIGIN_USER,
+            "api_key_origin",
+            &cfg.base_url,
+        )
+    })
+}
+
+/// Explicit value wins; otherwise the (origin-bound) stored one.
+fn resolve_with(
+    explicit: Option<&str>,
+    load_stored: impl FnOnce() -> Result<Option<String>>,
+) -> Result<Option<String>> {
+    if let Some(v) = explicit.filter(|v| !v.is_empty()) {
+        return Ok(Some(v.to_string()));
     }
-    load_api_key()
+    load_stored()
 }
 
 fn connection_plaintext_key(name: &str) -> String {
@@ -343,6 +436,69 @@ mod tests {
         fs::metadata(path)
             .map(|m| m.permissions().mode())
             .unwrap_or(0)
+    }
+
+    #[test]
+    fn stored_credential_only_matches_its_origin() {
+        let saved = origin_of("https://dash.chmonitor.dev");
+        assert!(origin_matches(Some(&saved), "https://dash.chmonitor.dev/"));
+        assert!(!origin_matches(Some(&saved), "https://attacker.example"));
+        assert!(!origin_matches(Some(&saved), "http://dash.chmonitor.dev"));
+        assert!(!origin_matches(None, "https://dash.chmonitor.dev"));
+        assert!(!origin_matches(Some(""), ""));
+    }
+
+    #[test]
+    fn stored_secret_resolves_even_when_project_file_redirected_origin() {
+        // Origin binding (not a blanket withhold) protects stored secrets, so a
+        // project-origin login keeps working.
+        let stored = || Ok(Some("stored-secret".to_string()));
+        assert_eq!(
+            resolve_with(None, stored).unwrap().as_deref(),
+            Some("stored-secret")
+        );
+        assert_eq!(
+            resolve_with(Some("flag"), stored).unwrap().as_deref(),
+            Some("flag")
+        );
+        assert_eq!(
+            resolve_with(Some(""), stored).unwrap().as_deref(),
+            Some("stored-secret")
+        );
+    }
+
+    fn step(log: &std::cell::RefCell<Vec<&'static str>>, name: &'static str) -> Result<()> {
+        log.borrow_mut().push(name);
+        Ok(())
+    }
+
+    #[test]
+    fn store_bound_deletes_origin_then_value_then_origin() {
+        use std::cell::RefCell;
+        let log = RefCell::new(Vec::new());
+        store_bound_with(
+            || step(&log, "delete-origin"),
+            || step(&log, "store-value"),
+            || step(&log, "store-origin"),
+        )
+        .unwrap();
+        assert_eq!(
+            *log.borrow(),
+            ["delete-origin", "store-value", "store-origin"]
+        );
+    }
+
+    #[test]
+    fn store_bound_failed_value_write_leaves_no_origin_written() {
+        use std::cell::RefCell;
+        let log = RefCell::new(Vec::new());
+        let res = store_bound_with(
+            || step(&log, "delete-origin"),
+            || anyhow::bail!("keyring down"),
+            || step(&log, "store-origin"),
+        );
+        assert!(res.is_err());
+        assert_eq!(*log.borrow(), ["delete-origin"]);
     }
 
     #[test]

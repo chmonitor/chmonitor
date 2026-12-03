@@ -19,9 +19,8 @@ use ratatui::{
     Terminal,
 };
 use reqwest::Client;
-use serde_json::Value;
 
-use crate::{client::apply_auth, config::AppConfig, credentials};
+use crate::{client::apply_auth, config::AppConfig, credentials, sse::SseDecoder};
 
 struct ChatGuard;
 
@@ -81,8 +80,8 @@ async fn stream_agent(client: &Client, cfg: &AppConfig, message: &str) -> Result
         "message": message,
         "hostId": cfg.host_id,
     });
-    let token = credentials::resolve_token(cfg.token.as_deref())?;
-    let api_key = credentials::resolve_api_key(cfg.api_key.as_deref())?;
+    let token = credentials::resolve_token(cfg)?;
+    let api_key = credentials::resolve_api_key(cfg)?;
 
     let resp = apply_auth(client.post(&url), token.as_deref(), api_key.as_deref())
         .header("Accept", "text/event-stream")
@@ -101,46 +100,14 @@ async fn stream_agent(client: &Client, cfg: &AppConfig, message: &str) -> Result
     }
 
     let mut out = String::new();
+    let mut decoder = SseDecoder::default();
     let mut stream = resp.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.context("error reading agent stream")?;
-        let text = String::from_utf8_lossy(&chunk);
-        for line in text.split('\n') {
-            let line = line.trim_end_matches('\r');
-            if let Some(data) = line.strip_prefix("data:") {
-                let data = data.trim();
-                if data.is_empty() || data == "[DONE]" {
-                    continue;
-                }
-                if let Ok(v) = serde_json::from_str::<Value>(data) {
-                    if let Some(delta) = extract_text_delta(&v) {
-                        out.push_str(&delta);
-                    }
-                } else {
-                    out.push_str(data);
-                }
-            }
-        }
+        out.extend(decoder.push(&chunk)?);
     }
+    out.extend(decoder.finish()?);
     Ok(out)
-}
-
-fn extract_text_delta(v: &Value) -> Option<String> {
-    if let Some(s) = v.get("delta").and_then(|d| d.as_str()) {
-        return Some(s.to_string());
-    }
-    if v.get("type").and_then(|t| t.as_str()) == Some("text-delta") {
-        if let Some(s) = v.get("delta").and_then(|d| d.as_str()) {
-            return Some(s.to_string());
-        }
-        if let Some(s) = v.get("textDelta").and_then(|d| d.as_str()) {
-            return Some(s.to_string());
-        }
-    }
-    if let Some(s) = v.get("text").and_then(|d| d.as_str()) {
-        return Some(s.to_string());
-    }
-    None
 }
 
 async fn run_tui(client: &Client, cfg: &AppConfig, seed: Option<String>) -> Result<()> {

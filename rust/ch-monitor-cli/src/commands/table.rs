@@ -149,8 +149,8 @@ fn column_names_from_data(data: &Value) -> Vec<String> {
 /// OpenAPI is a raw document (not `{data:…}`), so we GET it directly.
 async fn try_openapi_table_hint(client: &Client, cfg: &AppConfig, name: &str) -> Option<String> {
     let url = format!("{}/api/v1/openapi.json", cfg.base_url.trim_end_matches('/'));
-    let token = crate::credentials::resolve_token(cfg.token.as_deref()).ok()?;
-    let api_key = crate::credentials::resolve_api_key(cfg.api_key.as_deref()).ok()?;
+    let token = crate::credentials::resolve_token(cfg).ok()?;
+    let api_key = crate::credentials::resolve_api_key(cfg).ok()?;
     let req = client::apply_auth(client.get(&url), token.as_deref(), api_key.as_deref());
     let resp = req.send().await.ok()?;
     if !resp.status().is_success() {

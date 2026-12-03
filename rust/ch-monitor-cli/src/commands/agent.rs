@@ -7,7 +7,7 @@ use futures_util::StreamExt;
 use reqwest::Client;
 use serde_json::Value;
 
-use crate::{client::apply_auth, config::AppConfig, credentials, output};
+use crate::{client::apply_auth, config::AppConfig, credentials, output, sse::SseDecoder};
 
 pub async fn run(
     client: &Client,
@@ -38,8 +38,8 @@ pub async fn run(
         body["model"] = Value::String(m);
     }
 
-    let token = credentials::resolve_token(cfg.token.as_deref())?;
-    let api_key = credentials::resolve_api_key(cfg.api_key.as_deref())?;
+    let token = credentials::resolve_token(cfg)?;
+    let api_key = credentials::resolve_api_key(cfg)?;
 
     let resp = apply_auth(client.post(&url), token.as_deref(), api_key.as_deref())
         .header("Accept", "text/event-stream")
@@ -66,31 +66,20 @@ pub async fn run(
 
     if content_type.contains("text/event-stream") || content_type.contains("text/plain") {
         let mut stream = resp.bytes_stream();
+        let mut decoder = SseDecoder::default();
         let mut buffer = String::new();
+        let mut emit = |pieces: Vec<String>| {
+            for piece in pieces {
+                print!("{piece}");
+                let _ = io::Write::flush(&mut io::stdout());
+                buffer.push_str(&piece);
+            }
+        };
         while let Some(chunk) = stream.next().await {
             let chunk = chunk.context("error reading agent stream")?;
-            let text = String::from_utf8_lossy(&chunk);
-            for line in text.split('\n') {
-                let line = line.trim_end_matches('\r');
-                if let Some(data) = line.strip_prefix("data:") {
-                    let data = data.trim();
-                    if data.is_empty() || data == "[DONE]" {
-                        continue;
-                    }
-                    if let Ok(v) = serde_json::from_str::<Value>(data) {
-                        if let Some(delta) = extract_text_delta(&v) {
-                            print!("{delta}");
-                            let _ = io::Write::flush(&mut io::stdout());
-                            buffer.push_str(&delta);
-                        }
-                    } else {
-                        print!("{data}");
-                        let _ = io::Write::flush(&mut io::stdout());
-                        buffer.push_str(data);
-                    }
-                }
-            }
+            emit(decoder.push(&chunk)?);
         }
+        emit(decoder.finish()?);
         if !buffer.ends_with('\n') {
             println!();
         }
@@ -110,32 +99,4 @@ pub async fn run(
         }
     }
     Ok(())
-}
-
-fn extract_text_delta(v: &Value) -> Option<String> {
-    if let Some(s) = v.get("delta").and_then(|d| d.as_str()) {
-        return Some(s.to_string());
-    }
-    if let Some(s) = v
-        .pointer("/choices/0/delta/content")
-        .and_then(|d| d.as_str())
-    {
-        return Some(s.to_string());
-    }
-    if let Some(s) = v.get("text").and_then(|d| d.as_str()) {
-        return Some(s.to_string());
-    }
-    if let Some(s) = v.pointer("/0/text").and_then(|d| d.as_str()) {
-        return Some(s.to_string());
-    }
-    // AI SDK UI message stream: type=text-delta
-    if v.get("type").and_then(|t| t.as_str()) == Some("text-delta") {
-        if let Some(s) = v.get("delta").and_then(|d| d.as_str()) {
-            return Some(s.to_string());
-        }
-        if let Some(s) = v.get("textDelta").and_then(|d| d.as_str()) {
-            return Some(s.to_string());
-        }
-    }
-    None
 }

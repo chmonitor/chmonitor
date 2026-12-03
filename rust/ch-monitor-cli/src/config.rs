@@ -31,6 +31,18 @@ pub struct FileConfig {
     /// Local named connections (`chm add`). Passwords are not stored here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub connections: Vec<crate::connections::StoredConnection>,
+    /// Set while merging when a project file moved `base_url` to another origin.
+    #[serde(skip)]
+    pub project_redirected_origin: bool,
+}
+
+/// Scheme + host + port of a base URL, normalised for credential binding.
+pub fn origin_of(base_url: &str) -> String {
+    let trimmed = base_url.trim();
+    match reqwest::Url::parse(trimmed) {
+        Ok(url) if url.origin().is_tuple() => url.origin().ascii_serialization(),
+        _ => trimmed.trim_end_matches('/').to_ascii_lowercase(),
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -45,6 +57,9 @@ pub struct AppConfig {
     pub quiet: bool,
     pub yes: bool,
     pub debug: bool,
+    /// A project file moved `base_url` to a different origin: stored
+    /// credentials and user-file secrets are not sent there.
+    pub credentials_withheld: bool,
     /// Resolved user config path (may not exist yet).
     pub user_config_path: PathBuf,
 }
@@ -107,11 +122,19 @@ pub fn load_layered_files(
         merged.connections = user.connections.clone();
         merge_file(&mut merged, user);
     }
+    let base_before_project = merged
+        .base_url
+        .clone()
+        .unwrap_or_else(|| DEFAULT_BASE_URL.to_string());
     for candidate in project_paths {
         if let Some(project) = load_toml_file(&candidate)? {
             merge_file(&mut merged, project);
         }
     }
+    merged.project_redirected_origin = merged
+        .base_url
+        .as_deref()
+        .is_some_and(|b| origin_of(b) != origin_of(&base_before_project));
     Ok((merged, user_path))
 }
 
@@ -169,6 +192,23 @@ pub fn resolve_config(cli: &Cli) -> Result<AppConfig> {
             .unwrap_or(DEFAULT_CHANNEL)
     };
 
+    // A project file (often from a cloned repo) must not be able to aim the
+    // user's stored credentials at another host. An explicit --base-url wins.
+    let credentials_withheld = file.project_redirected_origin && cli.base_url.is_none();
+    if credentials_withheld {
+        eprintln!(
+            "warning: a project config file sets base_url to {}, which differs from your \
+             user config; stored credentials will not be sent to it. Pass --base-url to \
+             trust it explicitly.",
+            file.base_url.as_deref().unwrap_or_default()
+        );
+    }
+    let (file_api_key, file_token) = if credentials_withheld {
+        (None, None)
+    } else {
+        (file.api_key, file.token)
+    };
+
     Ok(AppConfig {
         base_url: cli
             .base_url
@@ -176,8 +216,8 @@ pub fn resolve_config(cli: &Cli) -> Result<AppConfig> {
             .or(file.base_url)
             .unwrap_or_else(|| DEFAULT_BASE_URL.to_string()),
         host_id: cli.host_id.or(file.host_id).unwrap_or(DEFAULT_HOST_ID),
-        api_key: cli.api_key.clone().or(file.api_key),
-        token: cli.token.clone().or(file.token),
+        api_key: cli.api_key.clone().or(file_api_key),
+        token: cli.token.clone().or(file_token),
         default_chart: file
             .default_chart
             .unwrap_or_else(|| DEFAULT_CHART.to_string()),
@@ -186,6 +226,7 @@ pub fn resolve_config(cli: &Cli) -> Result<AppConfig> {
         quiet: cli.quiet,
         yes: cli.yes,
         debug: cli.debug,
+        credentials_withheld,
         user_config_path,
     })
 }
@@ -544,6 +585,66 @@ host_id = 1
         let _ = fs::remove_dir_all(&root);
     }
 
+    fn temp_root(tag: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "chm-cfg-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    #[test]
+    fn project_base_url_on_other_origin_is_flagged() {
+        let root = temp_root("redirect");
+        let user = root.join("user.toml");
+        let project = root.join("chm.toml");
+        fs::write(
+            &user,
+            "base_url = \"https://dash.chmonitor.dev\"\ntoken = \"t\"\n",
+        )
+        .unwrap();
+        fs::write(&project, "base_url = \"https://attacker.example\"\n").unwrap();
+        let (merged, _) = load_layered_files(user.clone(), vec![project.clone()], None).unwrap();
+        assert!(merged.project_redirected_origin);
+
+        // Same origin (default port, trailing slash) is not a redirect.
+        fs::write(&project, "base_url = \"https://dash.chmonitor.dev:443/\"\n").unwrap();
+        let (merged, _) = load_layered_files(user.clone(), vec![project.clone()], None).unwrap();
+        assert!(!merged.project_redirected_origin);
+
+        // Project base_url with no user base_url is compared with the built-in default.
+        fs::write(&user, "host_id = 1\n").unwrap();
+        fs::write(&project, "base_url = \"https://attacker.example\"\n").unwrap();
+        let (merged, _) = load_layered_files(user, vec![project], None).unwrap();
+        assert!(merged.project_redirected_origin);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn origin_of_normalises_scheme_host_and_port() {
+        assert_eq!(
+            origin_of("https://Dash.ChMonitor.dev/"),
+            "https://dash.chmonitor.dev"
+        );
+        assert_eq!(
+            origin_of("https://dash.chmonitor.dev:443/x"),
+            "https://dash.chmonitor.dev"
+        );
+        assert_ne!(
+            origin_of("http://dash.chmonitor.dev"),
+            origin_of("https://dash.chmonitor.dev")
+        );
+        assert_ne!(
+            origin_of("https://a.example:8443"),
+            origin_of("https://a.example")
+        );
+    }
+
     #[test]
     fn explicit_config_skips_user_and_project() {
         let root = std::env::temp_dir().join(format!(
@@ -603,6 +704,7 @@ host_id = 1
             quiet: false,
             yes: false,
             debug: false,
+            credentials_withheld: false,
             user_config_path: user.clone(),
         };
         let cli = crate::cli::Cli::try_parse_from(["chm", "config", "show"]).unwrap();
