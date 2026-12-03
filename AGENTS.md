@@ -469,6 +469,7 @@ Developer-facing docs live in `docs/knowledge/` as a linked knowledge graph. Eac
 | Specs | [agent-tool-gates-formal.md](docs/knowledge/agent-tool-gates-formal.md) | Exhaustive tool-gate check over the real route composition; `disabledTools` vs `search_tools` finding |
 | Specs | [query-attribution.md](docs/knowledge/query-attribution.md) | Who sent each query: SQL comment + `log_comment` carriers, email/demo/readonly rules, the client coverage guard, `scripts/verify-query-attribution.ts`, how Dashboard Usage parses it |
 | Development | [alerting-validation.md](docs/knowledge/alerting-validation.md) | `bun scripts/verify-alerting.ts`: every rule SQL on a real ClickHouse (analyzer 0/1), real dispatch to every channel format, focused suites; when to run it and the pinned known gaps |
+| Design | [docs-seo.md](docs/knowledge/docs-seo.md) | Docs page rules for search and AI answers: short `title` + `seoTitle`, answer-first openers, FAQ as headings (not accordions) → FAQPage JSON-LD, verify every fact |
 | Operations | [release-automation.md](docs/knowledge/release-automation.md) | release-please per component, release body, CLI and Helm releases, and the pipeline checks: config test, stale-label script, one version per README line, Cargo.lock sync before publish |
 
 ### When to Write to Knowledge vs Memory
