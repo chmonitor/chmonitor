@@ -100,8 +100,16 @@ export async function validateTableExistence(
   queryConfig: QueryConfigLike,
   hostId: number
 ): Promise<TableValidationResult> {
-  // For VersionedSql[], parse tables from all version variants
-  const sqlStrings = queryConfig.sql ? getAllSqlStrings(queryConfig.sql) : []
+  // For VersionedSql[], parse tables from the variants that are always
+  // eligible. A variant with `requires` is optional by design (a fallback
+  // variant covers hosts without those tables), so tables only it references
+  // may not block the query. A table a plain variant uses stays required.
+  const sql = queryConfig.sql
+  const sqlStrings = !sql
+    ? []
+    : typeof sql === 'string'
+      ? getAllSqlStrings(sql)
+      : getAllSqlStrings(sql.filter((v) => !v.requires?.length))
   const parsedTables = sqlStrings.flatMap(parseTableFromSQL)
   const uniqueParsedTables = [...new Set(parsedTables)]
 

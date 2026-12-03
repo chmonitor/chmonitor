@@ -256,6 +256,74 @@ describe('Table Validator', () => {
       )
     })
 
+    describe('versioned entries with requires (no tableCheck)', () => {
+      const exists = async (present: string[]) => {
+        const { tableExistenceCache } = await import('../table-existence-cache')
+        const probe =
+          tableExistenceCache.checkTableExists as jest.MockedFunction<
+            typeof tableExistenceCache.checkTableExists
+          >
+        probe.mockImplementation(async (_h, db, tbl) =>
+          present.includes(`${db}.${tbl}`)
+        )
+        return probe
+      }
+
+      const config: QueryConfigLike = {
+        name: 'test',
+        sql: [
+          { since: '23.8', sql: 'SELECT 1 FROM system.metric_log' },
+          {
+            since: '25.6',
+            sql: 'SELECT 2 FROM system.asynchronous_metric_log',
+            requires: ['system.asynchronous_metric_log'],
+          },
+        ],
+      }
+
+      it('does not demand a table that only a requires entry uses', async () => {
+        const probe = await exists(['system.metric_log'])
+        const result = await validateTableExistence(config, 0)
+        expect(result.shouldProceed).toBe(true)
+        expect(result.missingTables).toEqual([])
+        expect(probe).not.toHaveBeenCalledWith(
+          0,
+          'system',
+          'asynchronous_metric_log'
+        )
+      })
+
+      it('still demands a requires table that a plain entry also uses', async () => {
+        await exists(['system.metric_log'])
+        const result = await validateTableExistence(
+          {
+            name: 'test',
+            sql: [
+              {
+                since: '23.8',
+                sql: 'SELECT 1 FROM system.asynchronous_metric_log',
+              },
+              {
+                since: '25.6',
+                sql: 'SELECT 2 FROM system.asynchronous_metric_log',
+                requires: ['system.asynchronous_metric_log'],
+              },
+            ],
+          },
+          0
+        )
+        expect(result.shouldProceed).toBe(false)
+        expect(result.missingTables).toEqual(['system.asynchronous_metric_log'])
+      })
+
+      it('still demands tables used by entries without requires', async () => {
+        await exists([])
+        const result = await validateTableExistence(config, 0)
+        expect(result.shouldProceed).toBe(false)
+        expect(result.missingTables).toEqual(['system.metric_log'])
+      })
+    })
+
     it('should tag a confirmed-missing table with reason "table_missing"', async () => {
       const { tableExistenceCache } = await import('../table-existence-cache')
       const mockCheckTableExists =
