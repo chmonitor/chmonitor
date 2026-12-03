@@ -15,6 +15,8 @@ import { bridgeClickHouseEnv } from '@/lib/api/server-env'
 import { truncateLargeValues } from '@/lib/api/shared/truncate-large-values'
 import { ApiErrorType } from '@/lib/api/types'
 import { isDemoHostBlockedForRequest } from '@/lib/cloud/reject-demo-host'
+import { TABLES_FEATURE_PERMISSION } from '@/lib/feature-permissions/permissions'
+import { authorizeFeatureRequest } from '@/lib/feature-permissions/server'
 
 // Validation regex for identifiers (database and table names)
 const VALID_IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_]*$/
@@ -39,6 +41,12 @@ export const Route = createFileRoute('/api/v1/explorer/preview')({
       GET: async ({ request }) => {
         const bindings = env as Record<string, string | undefined>
         bridgeClickHouseEnv(bindings)
+
+        const authError = await authorizeFeatureRequest(
+          TABLES_FEATURE_PERMISSION,
+          request
+        )
+        if (authError) return authError
 
         const { searchParams } = new URL(request.url)
 
