@@ -1,7 +1,7 @@
 /**
  * markConsumed has three outcomes. A store failure must not look like a used
- * code: the CLI stops polling on invalid_grant, so 'error' answers 500
- * server_error (RFC 8628) and only a lost race answers invalid_grant.
+ * code, so 'error' answers 500 server_error (RFC 8628) and only a lost race
+ * answers invalid_grant.
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import * as store from '@/lib/auth/device-code-store'
