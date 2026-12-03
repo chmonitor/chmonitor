@@ -141,7 +141,7 @@ describe('health webhook proxy — SSRF hardening', () => {
     expect(res.status).toBe(200)
     expect(calls).toHaveLength(1)
     expect(calls[0].url).toBe('https://hooks.slack.com/services/T000/B000/XXXX')
-    expect(calls[0].redirect).toBe('error')
+    expect(calls[0].redirect).toBe('manual')
     // Backward-compatible default wrapper.
     expect(JSON.parse(calls[0].body)).toEqual({
       text: 'hello world',
@@ -208,7 +208,7 @@ describe('health webhook proxy — provider verbatim forwarding', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0].method).toBe('GET')
     expect(calls[0].body).toBe('')
-    expect(calls[0].redirect).toBe('error')
+    expect(calls[0].redirect).toBe('manual')
   })
 
   test('raw-get rejects a missing url', async () => {

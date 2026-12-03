@@ -23,6 +23,7 @@ import type { ListMirrorsResponse } from '@/lib/peerdb/types'
 import { env } from 'cloudflare:workers'
 import { generateRequestId } from '@chm/logger'
 import { parseTs } from '@/components/peerdb/peerdb-utils'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 import {
   collectFleetLogPatterns,
   LOG_PATTERNS_PER_MIRROR,
@@ -92,12 +93,10 @@ async function peerdbFetch<T>(
   const onOuterAbort = () => controller.abort()
   init?.signal?.addEventListener('abort', onOuterAbort, { once: true })
   try {
-    const response = await fetch(`${config.baseUrl}${path}`, {
+    const response = await fetchNoRedirect(`${config.baseUrl}${path}`, {
       method: init?.method ?? 'GET',
       body: init?.body,
       signal: controller.signal,
-      // Never follow redirects: the target was validated, a redirect hop is not.
-      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...buildPeerDBAuthHeader(config),

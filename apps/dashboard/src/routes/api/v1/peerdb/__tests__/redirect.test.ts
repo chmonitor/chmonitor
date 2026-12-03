@@ -40,7 +40,21 @@ afterEach(() => {
 })
 
 describe('peerdb outbound fetch does not follow redirects', () => {
-  test('proxy handle() sends redirect: error', async () => {
+  test('proxy handle() rejects a 302 as a 502', async () => {
+    globalThis.fetch = (async () =>
+      new Response(null, {
+        status: 302,
+        headers: { Location: 'http://169.254.169.254/' },
+      })) as typeof fetch
+    const res = await proxy(
+      'GET',
+      new Request('http://localhost/api/v1/peerdb/version'),
+      'version'
+    )
+    expect(res.status).toBe(502)
+  })
+
+  test('proxy handle() sends redirect: manual', async () => {
     const res = await proxy(
       'GET',
       new Request('http://localhost/api/v1/peerdb/version'),
@@ -48,10 +62,10 @@ describe('peerdb outbound fetch does not follow redirects', () => {
     )
     expect(res.status).toBe(200)
     expect(inits).toHaveLength(1)
-    expect(inits[0]?.redirect).toBe('error')
+    expect(inits[0]?.redirect).toBe('manual')
   })
 
-  test('validate handlePost() sends redirect: error', async () => {
+  test('validate handlePost() sends redirect: manual', async () => {
     const res = await validate(
       new Request('http://localhost/api/v1/peerdb/validate', {
         method: 'POST',
@@ -61,6 +75,6 @@ describe('peerdb outbound fetch does not follow redirects', () => {
     )
     expect(res.status).toBe(200)
     expect(inits).toHaveLength(1)
-    expect(inits[0]?.redirect).toBe('error')
+    expect(inits[0]?.redirect).toBe('manual')
   })
 })

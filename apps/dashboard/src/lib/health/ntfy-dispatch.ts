@@ -23,12 +23,13 @@ import type { ServerNtfyConfig } from './server-alert-config'
 
 import { buildNtfyHeaders, buildNtfyMessage } from './adapters/ntfy'
 import { error } from '@chm/logger'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 /** Injectable dependencies (tests override fetch). */
 export interface NtfyDispatchDeps {
   fetchImpl?: typeof fetch
-  /** Fetch redirect mode. Saved-route sends pass `'error'`. */
-  redirect?: RequestRedirect
+  /** Refuse any redirect response. Saved-route sends set this. */
+  noRedirect?: boolean
 }
 
 /**
@@ -46,13 +47,15 @@ export async function dispatchNtfy(
   const timeout = setTimeout(() => controller.abort(), 10_000)
   try {
     const { body } = buildNtfyMessage(payload)
-    const res = await doFetch(config.url, {
+    const init = {
       method: 'POST',
       headers: buildNtfyHeaders(payload, config.token),
       body,
-      ...(deps.redirect ? { redirect: deps.redirect } : {}),
       signal: controller.signal,
-    })
+    }
+    const res = deps.noRedirect
+      ? await fetchNoRedirect(config.url, init, doFetch)
+      : await doFetch(config.url, init)
     if (!res.ok) {
       error(
         '[health] ntfy dispatch returned non-OK status',

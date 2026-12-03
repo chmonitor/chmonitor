@@ -22,6 +22,7 @@
 import { getServerHealthchecksUrl } from './server-alert-config'
 import { debug } from '@chm/logger'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 /** Injectable dependencies (tests override fetch and DNS). */
 export interface HealthchecksDispatchDeps {
@@ -48,11 +49,10 @@ export async function dispatchHealthchecks(
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 10_000)
   try {
-    const res = await doFetch(target, {
-      method: 'GET',
-      ...(trusted ? {} : { redirect: 'error' as const }),
-      signal: controller.signal,
-    })
+    const init = { method: 'GET', signal: controller.signal }
+    const res = trusted
+      ? await doFetch(target, init)
+      : await fetchNoRedirect(target, init, doFetch)
     return res.ok
   } catch {
     return false

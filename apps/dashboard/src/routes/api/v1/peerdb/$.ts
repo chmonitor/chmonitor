@@ -17,6 +17,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { env } from 'cloudflare:workers'
 import { generateRequestId } from '@chm/logger'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 import {
   buildPeerDBAuthHeader,
   type ResolvedPeerDBConfig,
@@ -58,12 +59,10 @@ async function peerdbFetch(
 
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await fetchNoRedirect(url, {
       method: init?.method ?? 'GET',
       body: init?.body,
       signal: controller.signal,
-      // Never follow redirects: the target was validated, a redirect hop is not.
-      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...buildPeerDBAuthHeader(config),

@@ -31,7 +31,7 @@ describe('dispatchHealthchecks', () => {
     expect(ok).toBe(true)
     expect(calls).toHaveLength(1)
     expect(calls[0].url).toBe(SAVED)
-    expect(calls[0].init?.redirect).toBe('error')
+    expect(calls[0].init?.redirect).toBe('manual')
   })
 
   test('recovery pings the /fail path', async () => {
@@ -76,7 +76,7 @@ describe('dispatchHealthchecks', () => {
 
   test('a refused redirect is reported as failure, not thrown', async () => {
     const throwing = (async () => {
-      throw new TypeError('redirect mode is set to error')
+      return new Response(null, { status: 302 })
     }) as unknown as typeof fetch
     const ok = await dispatchHealthchecks(SAVED, 'alert', {
       fetchImpl: throwing,

@@ -40,6 +40,7 @@ import type {
 
 import { env } from 'cloudflare:workers'
 import { generateRequestId } from '@chm/logger'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 import { summarizePeerDBFleet } from '@/lib/peerdb/fleet-metrics'
 import {
   buildPeerDBAuthHeader,
@@ -122,12 +123,10 @@ async function peerdbFetch<T>(
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetch(url, {
+    const response = await fetchNoRedirect(url, {
       method: init?.method ?? 'GET',
       body: init?.body,
       signal: controller.signal,
-      // Never follow redirects: the target was validated, a redirect hop is not.
-      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...buildPeerDBAuthHeader(config),

@@ -17,6 +17,7 @@ import {
   type ResolvedPeerDBConfig,
 } from './peerdb-auth'
 import { debug, error } from '@chm/logger'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 export interface PeerDBConfig {
   /** Base URL of the PeerDB flow-api, e.g. http://localhost:8113 */
@@ -333,11 +334,9 @@ export async function peerdbFetch<T = unknown>(
 
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await fetchNoRedirect(url, {
       ...init,
       signal: controller.signal,
-      // Never follow redirects: the target was validated, a redirect hop is not.
-      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...init?.headers,

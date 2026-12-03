@@ -32,6 +32,7 @@ import {
   validateHostUrl,
 } from '@/lib/browser-connections/host-url'
 import { authorizeFeatureRequest } from '@/lib/feature-permissions/server'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 const ROUTE_CONTEXT = {
   route: '/api/v1/health/webhook',
@@ -191,18 +192,20 @@ async function handlePost(
   const timeout = setTimeout(() => controller.abort(), 10_000)
 
   try {
-    const res = await doFetch(url, {
-      method: outgoingMethod,
-      ...(outgoingMethod === 'POST'
-        ? {
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(outgoingBody),
-          }
-        : {}),
-      // Redirects are refused: only the original URL was checked above.
-      redirect: 'error',
-      signal: controller.signal,
-    })
+    const res = await fetchNoRedirect(
+      url,
+      {
+        method: outgoingMethod,
+        ...(outgoingMethod === 'POST'
+          ? {
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(outgoingBody),
+            }
+          : {}),
+        signal: controller.signal,
+      },
+      doFetch
+    )
 
     clearTimeout(timeout)
 

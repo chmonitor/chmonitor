@@ -125,7 +125,10 @@ async function readPackSource(
  */
 export async function loadPacks(
   urls: string[],
-  fetchImpl: typeof fetch = createHostValidationFetch()
+  fetchImpl: typeof fetch = createHostValidationFetch(undefined, {
+    // CHM_PACK_REGISTRY_URL is operator-set, so a CDN redirect is legitimate.
+    followRedirects: true,
+  })
 ): Promise<LoadPacksResult> {
   const catalog: Record<string, DeclarativeQueryConfig> = {}
   const skipped: Array<{ source: string; error: string }> = []

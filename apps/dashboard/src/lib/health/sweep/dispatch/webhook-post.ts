@@ -13,6 +13,7 @@ import type { WebhookTarget } from './../../alert-routing'
 import { PAGERDUTY_EVENTS_API_URL } from './../../pagerduty-config'
 import { debug, error } from '@chm/logger'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
+import { fetchNoRedirect } from '@/lib/net/no-redirect-fetch'
 
 /** Result of a webhook delivery attempt, incl. the error text for the audit log. */
 export interface WebhookResult {
@@ -40,7 +41,7 @@ export async function postWebhook(
   init?: {
     headers?: Record<string, string>
     /** Redirects are refused by default; a caller may opt in explicitly. */
-    redirect?: RequestRedirect
+    followRedirects?: boolean
     /** Parse the response body as JSON into `json` (best-effort). */
     readJson?: boolean
   }
@@ -52,7 +53,7 @@ export async function postWebhook(
     if (new TextEncoder().encode(serialized).byteLength > 256 * 1024) {
       return { ok: false, error: 'Webhook payload exceeds the 256 KiB limit' }
     }
-    const res = await fetch(url, {
+    const requestInit: RequestInit = {
       method: 'POST',
       // `Content-Type` is transport-owned and applied LAST so a caller header
       // can never override it (custom-target validation already rejects it,
@@ -60,8 +61,10 @@ export async function postWebhook(
       headers: { ...(init?.headers ?? {}), 'Content-Type': 'application/json' },
       body: serialized,
       signal: controller.signal,
-      redirect: init?.redirect ?? 'error',
-    })
+    }
+    const res = init?.followRedirects
+      ? await fetch(url, { ...requestInit, redirect: 'follow' })
+      : await fetchNoRedirect(url, requestInit)
     if (!res.ok) {
       const message = `Webhook returned status ${res.status}`
       error('[health-sweep] Webhook returned non-OK status', new Error(message))
@@ -102,7 +105,7 @@ export async function postWebhookTarget(
   body: unknown
 ): Promise<WebhookResult> {
   if (target.trusted)
-    return postWebhook(target.url, body, { redirect: 'follow' })
+    return postWebhook(target.url, body, { followRedirects: true })
   if (await validateHostUrl(target.url)) {
     debug('[health-sweep] skipping webhook target: blocked destination')
     return { ok: false, error: 'Destination URL blocked' }

@@ -48,7 +48,7 @@ export async function dispatchNtfyChannel(
     const ok = await dispatchNtfy(
       buildChannelPayload(finding),
       { url: target.url, token: target.token },
-      trusted ? {} : { redirect: 'error' }
+      trusted ? {} : { noRedirect: true }
     )
     if (ok) anyDelivered = true
 
