@@ -727,6 +727,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Full history, no blobs: sync-docs.mjs stamps each page's
+          # lastModified from git log.
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6

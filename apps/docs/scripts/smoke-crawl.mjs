@@ -22,6 +22,10 @@
 //   - an error-boundary marker in the rendered DOM ("Something went wrong",
 //     "Cannot convert", "Application error")
 //
+// SEO checks (checkSeo below) run on every page too. They only WARN by default
+// so head/content work can land separately from this script; set
+// SMOKE_STRICT_SEO=1 to make them fail the crawl.
+//
 // Keep this fast: pages are checked with bounded concurrency and a per-page
 // timeout so a full crawl of ~90 pages stays well under 2 minutes.
 
@@ -43,6 +47,8 @@ const PAGE_TIMEOUT_MS = 15_000
 const SERVER_START_TIMEOUT_MS = Number(
   process.env.SMOKE_SERVER_TIMEOUT_MS ?? 120_000,
 )
+
+const STRICT_SEO = process.env.SMOKE_STRICT_SEO === '1'
 
 const ERROR_MARKERS = [
   'Something went wrong',
@@ -103,6 +109,59 @@ function startPreviewServer() {
   })
 }
 
+// Collect SEO problems from the hydrated DOM of one page.
+async function checkSeo(page, path) {
+  const facts = await page.evaluate(() => {
+    const meta = (name) =>
+      document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? ''
+    const jsonLd = [...document.querySelectorAll('script[type="application/ld+json"]')]
+    return {
+      h1Count: document.querySelectorAll('h1').length,
+      title: document.title,
+      description: meta('description'),
+      canonical:
+        document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '',
+      jsonLd: jsonLd.map((s) => s.textContent ?? ''),
+      markdownAlternate: !!document.querySelector(
+        'link[rel="alternate"][type="text/markdown"]',
+      ),
+    }
+  })
+
+  const problems = []
+  if (facts.h1Count !== 1) problems.push(`expected exactly one <h1>, found ${facts.h1Count}`)
+  if (!facts.title) problems.push('missing <title>')
+  else if (facts.title.length > 70) {
+    problems.push(`<title> is ${facts.title.length} chars (max 70)`)
+  }
+  const descLength = facts.description.length
+  if (descLength < 50 || descLength > 160) {
+    problems.push(`meta description is ${descLength} chars (want 50-160)`)
+  }
+  const wanted = path.length > 1 ? path.replace(/\/$/, '') : path
+  let canonicalPath = ''
+  try {
+    canonicalPath = new URL(facts.canonical, BASE_URL).pathname
+    if (canonicalPath.length > 1) canonicalPath = canonicalPath.replace(/\/$/, '')
+  } catch {
+    // empty or unparsable canonical falls through to the mismatch below
+  }
+  if (canonicalPath !== wanted) {
+    problems.push(`canonical "${facts.canonical}" does not match ${path}`)
+  }
+  facts.jsonLd.forEach((text, i) => {
+    try {
+      JSON.parse(text)
+    } catch (error) {
+      problems.push(`ld+json block ${i + 1} does not parse: ${error.message}`)
+    }
+  })
+  if (!facts.markdownAlternate) {
+    problems.push('missing <link rel="alternate" type="text/markdown">')
+  }
+  return problems
+}
+
 async function checkPage(browser, path) {
   const context = await browser.newContext()
   const page = await context.newPage()
@@ -139,7 +198,8 @@ async function checkPage(browser, path) {
       return { path, ok: false, reason: `console error: ${consoleErrors[0]}` }
     }
 
-    return { path, ok: true }
+    const seo = await checkSeo(page, path)
+    return { path, ok: true, seo }
   } catch (error) {
     return { path, ok: false, reason: error instanceof Error ? error.message : String(error) }
   } finally {
@@ -186,6 +246,22 @@ async function main() {
   }
 
   const failures = results.filter((r) => !r.ok)
+
+  const seoIssues = results.filter((r) => r.ok && r.seo.length > 0)
+  if (seoIssues.length > 0) {
+    const log = STRICT_SEO ? console.error : console.warn
+    log(
+      `\n[smoke] SEO ${STRICT_SEO ? 'FAILED' : 'warnings'}: ${seoIssues.length}/${results.length} page(s):\n`,
+    )
+    for (const r of seoIssues) {
+      for (const problem of r.seo) log(`  ${r.path} — ${problem}`)
+    }
+    if (STRICT_SEO) {
+      for (const r of seoIssues) {
+        failures.push({ path: r.path, reason: `${r.seo.length} SEO problem(s)` })
+      }
+    }
+  }
 
   if (failures.length > 0) {
     console.error(`\n[smoke] FAILED: ${failures.length}/${results.length} page(s) errored:\n`)
