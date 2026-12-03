@@ -32,7 +32,7 @@ Checks cover:
 - **Part health** — excessive part counts
 - **TTL & Partition Health** — MergeTree tables with partition bloat, a time-based `PARTITION BY` and no table TTL, or a merge backlog (recommend-only; full inventory on `/ttl-partition-health`)
 
-In addition to the UI, chmonitor exposes a **headless health-sweep** endpoint (`GET /api/cron/health-sweep`) that runs the same checks and dispatches webhook alerts. This is designed to be called on a schedule (e.g., Cloudflare Cron every 5 minutes) without a browser.
+In addition to the UI, chmonitor exposes a **headless health-sweep** endpoint (`GET /api/cron/health-sweep`) that runs the same checks and dispatches webhook alerts. This is designed to be called on a schedule (e.g., Cloudflare Cron every 10 minutes) without a browser.
 
 ### Pages
 
@@ -574,7 +574,7 @@ The hosted deploy schedules the sweep every 10 minutes. In `wrangler.toml`:
 
 ```toml
 [triggers]
-crons = ["0 3 * * *", "0 8 * * 1", "*/10 * * * *"]  # retention, weekly-report, health-sweep
+crons = ["0 3 * * *", "0 8 * * 1", "0 8 1 * *", "*/10 * * * *"]  # retention, weekly-report, monthly-report, health-sweep
 ```
 
 The Cloudflare scheduled trigger is routed to the route's `GET` handler. Two gates apply, in order:

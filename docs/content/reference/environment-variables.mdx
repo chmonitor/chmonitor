@@ -109,10 +109,10 @@ There are two categories of environment variables:
 | Category | When resolved | How to set | Example |
 |---|---|---|---|
 | **Build-time** | When `pnpm run build` runs | CI / shell before the build | `CHM_AUTH_PROVIDER`, `CHM_CLERK_PUBLISHABLE_KEY` |
-| **Runtime** | When the server process starts per request | `wrangler.toml [vars]`, `wrangler secret put`, Docker `-e`, k8s ConfigMap/Secret | `CLICKHOUSE_HOST`, `CHM_FEATURE_CONVERSATION_DB`, `CONVERSATION_STORE_BACKEND` |
+| **Runtime** | When the server process starts per request | Workers dashboard vars, `wrangler secret put`, Docker `-e`, k8s ConfigMap/Secret | `CLICKHOUSE_HOST`, `CHM_FEATURE_CONVERSATION_DB`, `CONVERSATION_STORE_BACKEND` |
 
 <Callout type="warn" title="VITE_* variables are build-time only">
-Setting a `VITE_*` var in `wrangler.toml [vars]` or as a Docker `-e` flag has no
+Setting a `VITE_*` var in Worker vars or as a Docker `-e` flag has no
 effect on the running app — the bundle already has the value from when it was
 built. Always rebuild and redeploy when changing these variables.
 </Callout>
@@ -148,7 +148,7 @@ See [Multiple hosts](/operate/advanced/multiple-hosts) and
 | `CLICKHOUSE_MAX_EXECUTION_TIME` | `60` | Query timeout in seconds. |
 | `CHM_TABLE_MAX_RESULT_ROWS` | `10000` | Server-side row cap for table queries (`max_result_rows`). `0` disables the cap. A non-numeric value also disables it. |
 | `CLICKHOUSE_DATABASE` | `system` | Database used for app-owned tables (self-tracking events, dashboards). |
-| `EVENTS_TABLE_NAME` | `system.monitoring_events` | Full table name override for self-tracking events. |
+| `EVENTS_TABLE_NAME` | `<CLICKHOUSE_DATABASE>.monitoring_events` | Full table name override for self-tracking events. Defaults to `system.monitoring_events`. |
 
 ### Query attribution
 
@@ -256,7 +256,7 @@ ORDER BY queries DESC
 
 ## Health alerting
 
-The cron sweep (`GET /api/cron/health-sweep`, Cloudflare Cron Trigger every 5
+The cron sweep (`GET /api/cron/health-sweep`, Cloudflare Cron Trigger every 10
 minutes) runs health checks over all hosts and can post webhook alerts without a
 browser tab open.
 
@@ -940,11 +940,8 @@ Bindings (`CHM_CLOUD_D1`, `CHM_HOOKS_KV`) are declared in
 | Variable | Default | Purpose |
 |---|---|---|
 | `NODE_ENV` | `development` | Runtime environment: `development`, `production`, `test`. |
-| `ENABLE_CLOUDFLARE` | `false` | Enable Cloudflare-specific build configuration. |
 | `CLOUDFLARE_WORKERS` | — | Set to `1` when running on Cloudflare Workers. |
 | `CF_PAGES` | — | Set automatically by Cloudflare Pages at runtime. |
-| `MINIFLARE` | — | Set to `1` when running locally with Miniflare. |
-| `DOCS_CONTENT_ROOT` | — | Override docs content source directory. |
 
 ### Build-time only
 

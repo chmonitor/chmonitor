@@ -151,7 +151,7 @@ Full reference: [Conversation history — backends](/guide/ai-agent/conversation
 </Accordion>
 <Accordion title="Health alerting">
 
-A cron sweep runs health checks over all hosts every 5 minutes (Cloudflare Cron
+A cron sweep runs health checks over all hosts every 10 minutes (Cloudflare Cron
 Trigger) and can post webhook alerts.
 
 ```bash
@@ -205,7 +205,7 @@ mounted via `envFrom`.
 </Tab>
 <Tab value="Cloudflare Workers">
 
-Non-secret vars via `wrangler.toml [vars]`; secrets via `wrangler secret put`.
+Non-secret vars via the Workers dashboard (the build does not carry `wrangler.toml [vars]` into the deployed Worker); secrets via `wrangler secret put`.
 
 </Tab>
 <Tab value="Vercel">
