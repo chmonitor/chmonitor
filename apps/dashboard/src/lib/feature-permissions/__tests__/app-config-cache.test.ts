@@ -65,4 +65,22 @@ describe('getAppConfig cache', () => {
     expect(reparsed).not.toBe(cached)
     expect(reparsed.features).toEqual({ tables: { enabled: false } })
   })
+
+  test('unknown ids in the list env vars are skipped, valid ones still apply', async () => {
+    const { getAppConfig } = await import('../server')
+    const warn = mock(() => {})
+    const original = console.warn
+    console.warn = warn
+    try {
+      process.env.CHM_DISABLED_FEATURES = 'peerdb,browser-connections'
+      process.env.CHM_AUTH_REQUIRED_FEATURES = 'nope,agent'
+      const { features } = getAppConfig()
+      expect(features.peerdb).toEqual({ enabled: false })
+      expect(features.agent).toEqual({ access: 'authenticated' })
+      expect(Object.keys(features).sort()).toEqual(['agent', 'peerdb'])
+      expect(warn).toHaveBeenCalledTimes(2)
+    } finally {
+      console.warn = original
+    }
+  })
 })
