@@ -299,8 +299,29 @@ const ENV_COMPOSED_NAMES = [
   `HEALTH_ALERT_${ch}_MIN_SEVERITY`,
 ])
 
+/**
+ * Names read through a helper or a constant, so no `env.X` / `readEnv('X')`
+ * shape appears and the scanner cannot see them (#4388). Keep in sync with:
+ * - PEERDB_SWEEP_*: `readInt(get, 'NAME')` in `lib/peerdb/sweep-pool.ts`.
+ * - CHM_RATE_LIMIT_*: `RATE_LIMIT_BINDING_*` constants in
+ *   `lib/api/rate-limiter.ts` (Workers rate-limit binding names).
+ * - CHM_CONFIG_SOURCE: `.CHM_CONFIG_SOURCE` on a passed-in env object in
+ *   `lib/query-config/declarative/loader.ts`.
+ */
+const ENV_INDIRECT_NAMES = [
+  'PEERDB_SWEEP_CONCURRENCY',
+  'PEERDB_SWEEP_BUDGET_MS',
+  'PEERDB_SWEEP_MAX_MIRRORS',
+  'CHM_RATE_LIMIT_API',
+  'CHM_RATE_LIMIT_AGENT',
+  'CHM_RATE_LIMIT_MCP',
+  'CHM_RATE_LIMIT_BROWSER_CONN',
+  'CHM_RATE_LIMIT_DEVICE_CODE',
+  'CHM_CONFIG_SOURCE',
+]
+
 export function scanEnvNames(): string[] {
-  const names = new Set<string>(ENV_COMPOSED_NAMES)
+  const names = new Set<string>([...ENV_COMPOSED_NAMES, ...ENV_INDIRECT_NAMES])
   for (const root of ENV_SCAN_ROOTS) {
     for (const file of walkSources(join(REPO_ROOT, root))) {
       const src = readFileSync(file, 'utf8')

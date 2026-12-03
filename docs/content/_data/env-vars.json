@@ -213,6 +213,12 @@
     },
     {
       "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "CHM_CONFIG_SOURCE",
+      "prefix": "CHM"
+    },
+    {
+      "exampleDefault": null,
       "inEnvExample": true,
       "name": "CHM_DEPLOYMENT_MODE",
       "prefix": "CHM"
@@ -341,6 +347,36 @@
       "exampleDefault": null,
       "inEnvExample": true,
       "name": "CHM_QUERY_ATTRIBUTION_SQL_COMMENT",
+      "prefix": "CHM"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "CHM_RATE_LIMIT_AGENT",
+      "prefix": "CHM"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "CHM_RATE_LIMIT_API",
+      "prefix": "CHM"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "CHM_RATE_LIMIT_BROWSER_CONN",
+      "prefix": "CHM"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "CHM_RATE_LIMIT_DEVICE_CODE",
+      "prefix": "CHM"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "CHM_RATE_LIMIT_MCP",
       "prefix": "CHM"
     },
     {
@@ -1073,6 +1109,24 @@
       "exampleDefault": null,
       "inEnvExample": false,
       "name": "PEERDB_HEALTH_TIMEOUT_MS",
+      "prefix": "PEERDB"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "PEERDB_SWEEP_BUDGET_MS",
+      "prefix": "PEERDB"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "PEERDB_SWEEP_CONCURRENCY",
+      "prefix": "PEERDB"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "PEERDB_SWEEP_MAX_MIRRORS",
       "prefix": "PEERDB"
     },
     {

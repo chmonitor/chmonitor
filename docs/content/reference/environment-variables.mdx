@@ -459,7 +459,7 @@ SQL-executing API surfaces. All four share one implementation
 (`lib/api/rate-limiter.ts`, `checkRateLimitDurable`): an in-memory token
 bucket everywhere, upgraded to a fleet-wide Cloudflare Rate Limiting binding
 on Workers deploys (`CHM_RATE_LIMIT_API` / `CHM_RATE_LIMIT_AGENT` /
-`CHM_RATE_LIMIT_MCP` / `CHM_RATE_LIMIT_BROWSER_CONN` in `wrangler.toml`) so the
+`CHM_RATE_LIMIT_MCP` / `CHM_RATE_LIMIT_BROWSER_CONN` / `CHM_RATE_LIMIT_DEVICE_CODE` in `wrangler.toml`) so the
 limit holds across isolates, not just per-isolate. Requests over the limit get
 `429` with a `Retry-After` header. None of these need to be set for the
 defaults to apply.

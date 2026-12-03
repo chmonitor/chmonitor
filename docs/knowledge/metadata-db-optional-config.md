@@ -2,7 +2,7 @@
 id: metadata-db-optional-config
 type: spec
 status: active
-updated: 2026-10-28
+updated: 2026-12-03
 related:
   - cloud-saas-mode
   - deployment
@@ -313,10 +313,19 @@ prompt 1 lands. Today it is D1-only, which is why the third column's promise
 
 > **Resolved 2026-09-30 (#3494)** — see prompt 2. Kept below as the record of
 > why it was implemented.
+>
+> **Current state (checked 2026-12-03): `CHM_CONFIG_FILE` is live config, not dead.**
+> `lib/feature-permissions/config-file.ts:187` reads it
+> (`loadFeatureConfigFile(readEnv('CHM_CONFIG_FILE'))`, memoized per process),
+> and `routes/api/v1/config.ts:166` merges it under env overrides. It is
+> **Node-only**: the module imports `node:fs`, so on Cloudflare Workers (no local
+> filesystem) it yields `{}` and behaviour stays env-only. The two "not
+> implemented" comments quoted below are the pre-#3494 state; both files now
+> point at `config-file.ts`.
 
 The single most consequential finding for the stated goal.
 
-**The only two code references are comments saying it is not implemented:**
+**Before #3494, the only two code references were comments saying it is not implemented:**
 
 - `routes/api/v1/config.ts:12` — *"No CHM_CONFIG_FILE loading: the dashboard's
   `loadConfigFile()` uses…"*
