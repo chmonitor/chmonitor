@@ -1,7 +1,8 @@
 import { Download } from 'lucide-react'
 import { toast } from 'sonner'
-import type { RowData, Table } from '@tanstack/react-table'
+import type { Row, RowData, Table } from '@tanstack/react-table'
 
+import { UTILITY_COLUMN_IDS } from '@/components/data-table/column-defs'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -16,25 +17,24 @@ interface CsvExportButtonProps<TData extends RowData = RowData> {
   filename?: string
 }
 
-function generateCsvContent<TData extends RowData>(
-  table: Table<TData>
-): string | null {
-  const columns = table.getAllLeafColumns()
-  const rows = table.getRowModel().rows
+/** Visible data columns only: no utility columns, no columns the user hid. */
+export function getExportColumns<TData extends RowData>(table: Table<TData>) {
+  return table
+    .getVisibleLeafColumns()
+    .filter((col) => !UTILITY_COLUMN_IDS.has(col.id))
+}
 
-  if (rows.length === 0) {
-    return null
-  }
-
-  const headers = columns.map((col) => valueToCsv(col.id))
-  const csvRows = [headers.join(',')]
+export function buildCsv<TData extends RowData>(
+  table: Table<TData>,
+  rows: Row<TData>[]
+): string {
+  const columns = getExportColumns(table)
+  const csvRows = [columns.map((col) => valueToCsv(col.id)).join(',')]
 
   for (const row of rows) {
-    const values = columns.map((col) => {
-      const value = row.getValue(col.id)
-      return valueToCsv(value)
-    })
-    csvRows.push(values.join(','))
+    csvRows.push(
+      columns.map((col) => valueToCsv(row.getValue(col.id))).join(',')
+    )
   }
 
   return csvRows.join('\n')
@@ -44,12 +44,14 @@ export const CsvExportButton = function CsvExportButton<
   TData extends RowData = RowData,
 >({ table, filename = 'export' }: CsvExportButtonProps<TData>) {
   const handleExportCurrentPage = () => {
-    const csvContent = generateCsvContent(table)
+    const rows = table.getRowModel().rows
 
-    if (!csvContent) {
+    if (rows.length === 0) {
       toast.error('No data to export')
       return
     }
+
+    const csvContent = buildCsv(table, rows)
 
     const timestamp = new Date().toISOString().slice(0, 10)
     downloadCsv(csvContent, `${filename}-${timestamp}`)
@@ -66,20 +68,7 @@ export const CsvExportButton = function CsvExportButton<
       return
     }
 
-    const columns = table.getAllLeafColumns()
-
-    const headers = columns.map((col) => valueToCsv(col.id))
-    const csvRows = [headers.join(',')]
-
-    for (const row of allRows) {
-      const values = columns.map((col) => {
-        const value = row.getValue(col.id)
-        return valueToCsv(value)
-      })
-      csvRows.push(values.join(','))
-    }
-
-    const csvContent = csvRows.join('\n')
+    const csvContent = buildCsv(table, allRows)
     const timestamp = new Date().toISOString().slice(0, 10)
     downloadCsv(csvContent, `${filename}-all-${timestamp}`)
 
