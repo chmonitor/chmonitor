@@ -57,8 +57,9 @@ pub struct AppConfig {
     pub quiet: bool,
     pub yes: bool,
     pub debug: bool,
-    /// A project file moved `base_url` to a different origin: stored
-    /// credentials and user-file secrets are not sent there.
+    /// A project file moved `base_url` to a different origin: secrets in the
+    /// config files are withheld. Stored credentials are bound to the origin
+    /// they were saved for, so they do not match the new origin either.
     pub credentials_withheld: bool,
     /// Resolved user config path (may not exist yet).
     pub user_config_path: PathBuf,
