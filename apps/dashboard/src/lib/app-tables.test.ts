@@ -18,6 +18,8 @@
 
 import * as appTables from './app-tables'
 import { describe, expect, test } from 'bun:test'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 // ---------------------------------------------------------------------------
 // Static (bare) table identifiers — never affected by env vars
@@ -100,7 +102,8 @@ describe('EVENTS_TABLE (real module, default env)', () => {
 
   test('defaults to "system.monitoring_events" when no env vars are set', () => {
     const expected =
-      process.env.EVENTS_TABLE_NAME || `system.${appTables.EVENTS_TABLE_SHORT}`
+      process.env.EVENTS_TABLE_NAME ||
+      `${appTables.APP_DATABASE}.${appTables.EVENTS_TABLE_SHORT}`
     expect(appTables.EVENTS_TABLE).toBe(expected)
   })
 
@@ -108,7 +111,7 @@ describe('EVENTS_TABLE (real module, default env)', () => {
     if (!process.env.EVENTS_TABLE_NAME) {
       const parts = appTables.EVENTS_TABLE.split('.')
       expect(parts).toHaveLength(2)
-      expect(parts[0]).toBe('system')
+      expect(parts[0]).toBe(appTables.APP_DATABASE)
       expect(parts[1]).toBe(appTables.EVENTS_TABLE_SHORT)
     }
   })
@@ -211,13 +214,9 @@ describe('structural invariants (real module)', () => {
     expect(appTables.FINDINGS_TABLE.startsWith(`${db}.`)).toBe(true)
   })
 
-  test('EVENTS_TABLE default uses hardcoded "system" prefix, not APP_DATABASE', () => {
-    // Only meaningful when no EVENTS_TABLE_NAME override is present.
+  test('EVENTS_TABLE default uses the APP_DATABASE prefix', () => {
     if (!process.env.EVENTS_TABLE_NAME) {
-      // EVENTS_TABLE is `process.env.EVENTS_TABLE_NAME || 'system.<short>'`
-      // so its database is always "system" in the default path, even if
-      // CLICKHOUSE_DATABASE (= APP_DATABASE) is set to something else.
-      expect(appTables.EVENTS_TABLE.split('.')[0]).toBe('system')
+      expect(appTables.EVENTS_TABLE.split('.')[0]).toBe(appTables.APP_DATABASE)
     }
   })
 
@@ -326,5 +325,53 @@ describe('env-override contracts (via mock.module)', () => {
       expect(settings.startsWith(`${customDb}.`)).toBe(true)
       expect(findings.startsWith(`${customDb}.`)).toBe(true)
     }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Env-driven resolution — evaluated in a fresh process because the module
+// reads process.env once at import time.
+// ---------------------------------------------------------------------------
+
+function resolveEventsTable(env: Record<string, string>): string {
+  const dir = fileURLToPath(new URL('.', import.meta.url))
+  const cleanEnv: Record<string, string> = {}
+  for (const [k, v] of Object.entries(process.env)) {
+    if (
+      v !== undefined &&
+      k !== 'CLICKHOUSE_DATABASE' &&
+      k !== 'EVENTS_TABLE_NAME'
+    ) {
+      cleanEnv[k] = v
+    }
+  }
+  return execFileSync(
+    process.execPath,
+    [
+      '-e',
+      "import('./app-tables.ts').then((m) => console.log(m.EVENTS_TABLE))",
+    ],
+    { cwd: dir, env: { ...cleanEnv, ...env }, encoding: 'utf8' }
+  ).trim()
+}
+
+describe('EVENTS_TABLE env resolution (fresh process)', () => {
+  test('CLICKHOUSE_DATABASE moves the events table when EVENTS_TABLE_NAME is unset', () => {
+    expect(resolveEventsTable({ CLICKHOUSE_DATABASE: 'chmonitor' })).toBe(
+      'chmonitor.monitoring_events'
+    )
+  })
+
+  test('defaults to system.monitoring_events when nothing is set', () => {
+    expect(resolveEventsTable({})).toBe('system.monitoring_events')
+  })
+
+  test('EVENTS_TABLE_NAME wins over CLICKHOUSE_DATABASE', () => {
+    expect(
+      resolveEventsTable({
+        CLICKHOUSE_DATABASE: 'chmonitor',
+        EVENTS_TABLE_NAME: 'my_db.dashboard_events',
+      })
+    ).toBe('my_db.dashboard_events')
   })
 })
