@@ -15,6 +15,7 @@ import {
   getSubscription,
   upsertSubscription,
 } from './subscription-store'
+import { Database } from 'bun:sqlite'
 import { beforeEach, describe, expect, test } from 'bun:test'
 
 interface FakeSubscriptionRow {
@@ -231,6 +232,62 @@ describe('monotonic write guard', () => {
     })
     const sub = await getSubscription(db, 'org_1')
     expect(sub?.status).toBe('active')
+  })
+})
+
+describe('write without event timestamp (write-through)', () => {
+  // Runs the REAL upsert SQL on SQLite (the engine behind D1), not the fake.
+  function makeSqliteD1(): D1Like {
+    const sqlite = new Database(':memory:')
+    sqlite.run(`CREATE TABLE user_subscriptions (
+      user_id TEXT PRIMARY KEY, owner_type TEXT, plan_id TEXT,
+      billing_period TEXT, status TEXT, polar_subscription_id TEXT,
+      polar_customer_id TEXT, current_period_end INTEGER,
+      cancel_at_period_end INTEGER, event_timestamp INTEGER,
+      created_at INTEGER, updated_at INTEGER)`)
+    return {
+      prepare(sql: string) {
+        return {
+          bind(...binds: unknown[]) {
+            return {
+              async first<T = unknown>() {
+                return sqlite.query(sql).get(...(binds as never[])) as T | null
+              },
+              async run() {
+                sqlite.query(sql).run(...(binds as never[]))
+                return {}
+              },
+            }
+          },
+        }
+      },
+    }
+  }
+
+  test('a stale webhook cannot overwrite state after a timestamp-less write', async () => {
+    const real = makeSqliteD1()
+    await upsertSubscription(real, {
+      ...baseInput,
+      status: 'canceled',
+      eventTimestamp: 2000,
+    })
+    // Write-through from a Polar pull: no timestamp, no Polar ids.
+    await upsertSubscription(real, {
+      ...baseInput,
+      status: 'canceled',
+      polarSubscriptionId: undefined,
+      polarCustomerId: undefined,
+    })
+    // Delayed retry of an older 'active' event.
+    await upsertSubscription(real, {
+      ...baseInput,
+      status: 'active',
+      eventTimestamp: 1000,
+    })
+    const sub = await getSubscription(real, 'org_1')
+    expect(sub?.status).toBe('canceled')
+    expect(sub?.polarSubscriptionId).toBe('sub_1')
+    expect(sub?.polarCustomerId).toBe('cus_1')
   })
 })
 
