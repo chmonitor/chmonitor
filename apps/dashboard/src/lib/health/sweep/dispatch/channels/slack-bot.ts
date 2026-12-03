@@ -7,7 +7,7 @@
  * the bot as ONE standing message per target:
  *
  *  - the message shows the open counts and is edited in place every sweep;
- *  - what changed this sweep (`+N new`, `N resolved`, a digest table, or one
+ *  - what changed this sweep (`+N new`, `N resolved`, a grouped digest, or one
  *    finding's details) is a reply in its thread;
  *  - when nothing is open any more it is edited to `✅ All clear`.
  *

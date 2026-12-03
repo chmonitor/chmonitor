@@ -36,7 +36,10 @@ import {
   summarizeDigest,
 } from './../../adapters'
 import { buildMatrixBody, buildMatrixDigestBody } from './../../adapters/matrix'
-import { buildSlackBotDetails } from './../../adapters/slack'
+import {
+  buildSlackBotDetails,
+  buildSlackBotDigestDetails,
+} from './../../adapters/slack'
 import {
   bufferDigestEntries,
   takeDueDigestEntries,
@@ -630,10 +633,9 @@ export async function createDigestPipeline(
           : []
       change = { ...buildSlackBotDetails(only.payload, ackBlocks) }
     } else {
-      change = buildWebhookDigestDispatchBody({ url, payloads }).body as Record<
-        string,
-        unknown
-      >
+      // Several findings: the thread reply carries the per-rule detail, so the
+      // standing message and the webhook digest can stay short.
+      change = { ...buildSlackBotDigestDetails(payloads) }
     }
     const sent = await sendSlackBotDigest({
       url,

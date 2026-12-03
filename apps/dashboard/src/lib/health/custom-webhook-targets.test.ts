@@ -219,13 +219,13 @@ describe('slack custom target grouping (#4230)', () => {
     expect(emoji(mk(2, 'recovery'))).toBe('🟢')
   })
 
-  test('60 findings stay inside Slack limits with an overflow line', () => {
+  test('60 findings stay inside Slack limits with a +N more bullet', () => {
     const b = digest(mk(60))
     expect(b.blocks.length).toBeLessThanOrEqual(50)
-    expect(lines(b).at(-1)).toBe('_…and 35 more_')
+    expect(lines(b).at(-1)).toBe('• _+55 more_')
   })
 
-  test('very long finding lines are clipped and split across sections', () => {
+  test('very long finding lines are clipped inside one section', () => {
     const long = mk(25).map((p) => ({
       ...p,
       title: 'x'.repeat(400),
@@ -233,12 +233,12 @@ describe('slack custom target grouping (#4230)', () => {
     }))
     const b = digest(long)
     const sections = b.blocks.filter((x) => x.type === 'section')
-    expect(sections.length).toBeGreaterThan(1)
+    expect(sections).toHaveLength(1)
     for (const s of sections) {
       expect(s.text?.text.length ?? 0).toBeLessThanOrEqual(3000)
     }
-    // Summary + one line per finding: nothing dropped.
-    expect(lines(b)).toHaveLength(26)
+    // Summary + 5 bullets + "+N more": the rest is behind the dashboard link.
+    expect(lines(b)).toHaveLength(7)
     for (const line of lines(b)) expect(line.length).toBeLessThan(500)
   })
 

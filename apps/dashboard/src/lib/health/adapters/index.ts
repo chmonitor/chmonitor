@@ -90,6 +90,9 @@ export {
 } from './pushover'
 export {
   buildSlackBody,
+  buildSlackBotDetails,
+  buildSlackBotDigestDetails,
+  buildSlackBotStandingParent,
   buildSlackDeltaBody,
   buildSlackDigestBody,
   slackAdapter,
