@@ -659,11 +659,21 @@ pub fn render_text(report: &Report) -> String {
         report.version,
         format_duration(report.uptime_seconds as f64)
     ));
+    // A partial run must not read like a full pass: say "N/M checked".
+    let coverage = if report.skipped.is_empty() {
+        format!("{} checks run", report.checks_run)
+    } else {
+        format!(
+            "{}/{} checked",
+            report.checks_run,
+            report.checks_run + report.skipped.len()
+        )
+    };
     out.push_str(&format!(
-        "Score: {}/100 ({}) · {} checks run · {} skipped · {} finding{}\n\n",
+        "Score: {}/100 ({}) · {} · {} skipped · {} finding{}\n\n",
         report.score,
         grade(report.score),
-        report.checks_run,
+        coverage,
         report.skipped.len(),
         report.findings.len(),
         if report.findings.len() == 1 { "" } else { "s" }
@@ -849,6 +859,27 @@ mod tests {
         assert!(text.contains("Score: 100/100 (A)"));
         assert!(text.contains("No issues found"));
         assert!(text.contains("1.0h"));
+    }
+
+    #[test]
+    fn render_text_says_how_many_checks_ran_when_some_were_skipped() {
+        let skip = |name: &'static str| SkippedCheck {
+            check: name,
+            reason: "403".into(),
+        };
+        let report = Report {
+            host: "http://localhost:8123".into(),
+            version: "24.8.1.1".into(),
+            uptime_seconds: 60,
+            checks_run: 8,
+            skipped: vec![skip("a"), skip("b")],
+            findings: vec![],
+            score: 100,
+        };
+        let text = render_text(&report);
+        assert!(text.contains("8/10 checked"), "{text}");
+        assert!(text.contains("2 skipped"), "{text}");
+        assert!(!text.contains("8 checks run"), "{text}");
     }
 
     /// Minimal ClickHouse HTTP stub: `answer` maps the raw request line to a
