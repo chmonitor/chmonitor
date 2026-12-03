@@ -111,7 +111,7 @@ function RowDisclosure({
   return (
     <Collapsible defaultOpen={defaultOpen} className="group/disclosure">
       <CollapsibleTrigger className="flex w-full items-center gap-1 py-1 text-[10px] max-sm:text-xs font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground">
-        <ChevronRightIcon className="size-3 shrink-0 transition-transform duration-200 group-data-[state=open]/disclosure:rotate-90" />
+        <ChevronRightIcon className="size-3 shrink-0 transition-transform duration-200 group-data-open/disclosure:rotate-90" />
         <span>{label}</span>
         {count != null ? (
           <span className="tabular-nums tracking-normal text-muted-foreground/60">
@@ -119,7 +119,7 @@ function RowDisclosure({
           </span>
         ) : null}
       </CollapsibleTrigger>
-      <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+      <CollapsibleContent className="overflow-hidden data-closed:animate-collapsible-up data-open:animate-collapsible-down">
         <div className="pt-1 pb-1.5">{children}</div>
       </CollapsibleContent>
     </Collapsible>

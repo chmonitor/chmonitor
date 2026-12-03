@@ -102,7 +102,7 @@ export function ToolGroupTrigger({
       {isRunning && (
         <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--chart-yellow)]" />
       )}
-      <ChevronRightIcon className="size-3 shrink-0 transition-transform duration-200 group-data-[state=open]/toolgroup:rotate-90" />
+      <ChevronRightIcon className="size-3 shrink-0 transition-transform duration-200 group-data-open/toolgroup:rotate-90" />
     </CollapsibleTrigger>
   )
 }

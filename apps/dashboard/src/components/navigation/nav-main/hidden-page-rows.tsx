@@ -114,7 +114,7 @@ function NavigateRow({
         data-href={item.href}
         aria-label={`Add ${item.title} to sidebar`}
         className={cn(
-          'flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground group-hover/hidden-row:opacity-100 group-focus-within/hidden-row:opacity-100 lg:size-8'
+          'flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-40 pointer-fine:opacity-0 hover:bg-muted hover:text-foreground pointer-fine:group-hover/hidden-row:opacity-100 pointer-fine:group-focus-within/hidden-row:opacity-100 focus-visible:opacity-100 lg:size-8'
         )}
         onClick={(event) => {
           event.preventDefault()
@@ -128,7 +128,7 @@ function NavigateRow({
         type="button"
         aria-label={isPinned ? `Unpin ${item.title}` : `Pin ${item.title}`}
         aria-pressed={isPinned}
-        className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground group-hover/hidden-row:opacity-100 group-focus-within/hidden-row:opacity-100 lg:size-8"
+        className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-40 pointer-fine:opacity-0 hover:bg-muted hover:text-foreground pointer-fine:group-hover/hidden-row:opacity-100 pointer-fine:group-focus-within/hidden-row:opacity-100 focus-visible:opacity-100 lg:size-8"
         onClick={(event) => {
           event.preventDefault()
           event.stopPropagation()

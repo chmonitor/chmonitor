@@ -15,6 +15,7 @@ import {
   useOrganization,
   useUser,
 } from '@clerk/tanstack-react-start'
+import { HostPrefixedLink } from '@/components/menu/link-with-context'
 import { NavUserFooterRow } from '@/components/nav-user/nav-settings-button'
 import { useOpenSettings } from '@/components/settings/settings-dialog-provider'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -73,7 +74,7 @@ export function ClerkNavWrapper() {
           <SignInButton mode="modal">
             <SidebarMenuButton
               size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
               data-testid="nav-user-trigger"
             >
               <Avatar className="avatar size-8 rounded-lg">
@@ -97,7 +98,7 @@ export function ClerkNavWrapper() {
               render={
                 <SidebarMenuButton
                   size="lg"
-                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                  className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
                   data-testid="nav-user-trigger"
                   aria-label="Open user menu"
                 />
@@ -181,13 +182,17 @@ export function ClerkNavWrapper() {
                 </DropdownMenuItem>
                 <WhatsNewMenuItem />
                 <DropdownMenuItem
-                  className="flex items-center gap-2"
-                  onClick={() => (window.location.href = '/about')}
-                  data-testid="nav-user-about"
-                >
-                  <Info className="size-4" />
-                  <span>About</span>
-                </DropdownMenuItem>
+                  render={
+                    <HostPrefixedLink
+                      href="/about"
+                      className="flex items-center gap-2"
+                      data-testid="nav-user-about"
+                    >
+                      <Info className="size-4" />
+                      <span>About</span>
+                    </HostPrefixedLink>
+                  }
+                />
                 <DropdownMenuItem
                   render={
                     <a

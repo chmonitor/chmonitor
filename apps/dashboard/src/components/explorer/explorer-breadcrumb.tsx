@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/breadcrumb'
 
 const CRUMB_COPY_CLASS =
-  'size-6 p-0 text-muted-foreground opacity-0 transition-opacity group-hover/crumb:opacity-100 focus-visible:opacity-100'
+  'size-6 p-0 text-muted-foreground opacity-40 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover/crumb:opacity-100 pointer-fine:group-focus-within/crumb:opacity-100 focus-visible:opacity-100'
 
 interface ExplorerBreadcrumbProps {
   hostName?: string
