@@ -3,7 +3,7 @@ id: query-config-format
 title: QueryConfig Format
 type: spec
 status: active
-updated: 2026-10-24
+updated: 2026-12-03
 tags:
   - query-config
   - clickhouse
@@ -49,6 +49,14 @@ should select `0 AS new_col`. Use `''` or `NULL` for string or nullable
 placeholders. A short `description` per entry says what changed. Take
 column names from `docs/clickhouse-schemas/tables/<table>.md`, not memory:
 `system.parts` has `marks`, not `marks_count`.
+
+An entry may list `requires: ['system.some_log']` (fully qualified tables). It
+is only picked when all of them exist on the host (checked with the table
+existence cache); put a fallback entry with the same `since` right before it,
+because on equal `since` the later entry wins. Entries without `requires`
+are unaffected. If no entry qualifies, the pick is by version only. Callers
+that cannot probe tables (`selectVersionedSql` without a table set) skip
+`requires` entries; fetch paths use `selectVersionedSqlForHost`.
 
 ### BackgroundBar Columns
 

@@ -4,7 +4,10 @@ import type { QueryConfigLike } from '@chm/sql-builder'
 import type { FetchDataResult } from './types'
 
 import { attributionHostName, displaySql } from '../attribution/scope'
-import { getClickHouseVersion, selectVersionedSql } from '../clickhouse-version'
+import {
+  getClickHouseVersion,
+  selectVersionedSqlForHost,
+} from '../clickhouse-version'
 import { transformClickHouseJsonEachRowWasmJson } from '../wasm/monitor-core'
 import { getClient, releaseClient } from './clickhouse-client'
 import { QUERY_COMMENT } from './constants'
@@ -73,7 +76,11 @@ export const fetchJsonEachRowAsNormalizedJson = async ({
     let effectiveQuery = query
     if (queryConfig && Array.isArray(queryConfig.sql)) {
       const clickhouseVersion = await getClickHouseVersion(currentHostId)
-      effectiveQuery = selectVersionedSql(queryConfig.sql, clickhouseVersion)
+      effectiveQuery = await selectVersionedSqlForHost(
+        queryConfig.sql,
+        clickhouseVersion,
+        currentHostId
+      )
       debug(
         `[fetchJsonEachRowAsNormalizedJson] Version selection for ${queryConfig.name}: ` +
           `detected=${clickhouseVersion?.raw ?? 'null'}`

@@ -94,18 +94,25 @@ export const memoryCharts: Record<string, ChartQueryBuilder> = {
       'avg(CurrentMetric_MergesMutationsMemoryTracking)',
       cacheGauges
     )
+    const mergesGauge = 'avg(CurrentMetric_MergesMutationsMemoryTracking)'
+    // Each pre-25.6 range has a fallback with caches = 0 first, then the
+    // async-cache variant right after it. The selector takes the async one
+    // only when system.asynchronous_metric_log exists (#4411).
+    const ASYNC_LOG = 'system.asynchronous_metric_log'
     return {
       query: current,
       sql: [
+        { since: '1.0', sql: buildSql('toFloat64(0)', 'toFloat64(0)') },
         {
           since: '1.0',
           sql: buildSqlWithAsyncCaches('toFloat64(0)'),
+          requires: [ASYNC_LOG],
         },
+        { since: '23.8', sql: buildSql(mergesGauge, 'toFloat64(0)') },
         {
           since: '23.8',
-          sql: buildSqlWithAsyncCaches(
-            'avg(CurrentMetric_MergesMutationsMemoryTracking)'
-          ),
+          sql: buildSqlWithAsyncCaches(mergesGauge),
+          requires: [ASYNC_LOG],
         },
         { since: '25.6', sql: current },
       ],

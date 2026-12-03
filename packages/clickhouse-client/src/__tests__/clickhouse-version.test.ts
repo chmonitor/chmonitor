@@ -337,6 +337,59 @@ describe('matchesSemverRange', () => {
   })
 })
 
+describe('selectVersionedSql requires', () => {
+  const LOG = 'system.asynchronous_metric_log'
+  const sql = [
+    { since: '1.0', sql: 'ZERO' },
+    { since: '1.0', sql: 'ASYNC', requires: [LOG] },
+    { since: '25.6', sql: 'NEW' },
+  ]
+  const v = parseVersion('24.8.1')
+
+  it('picks the requires variant when its table exists', () => {
+    expect(selectVersionedSql(sql, v, new Set([LOG]))).toBe('ASYNC')
+  })
+
+  it('falls back to the variant before it when the table is absent', () => {
+    expect(selectVersionedSql(sql, v, new Set())).toBe('ZERO')
+  })
+
+  it('treats unknown table info as absent', () => {
+    expect(selectVersionedSql(sql, v)).toBe('ZERO')
+  })
+
+  it('needs every required table', () => {
+    const two = [
+      { since: '1.0', sql: 'ZERO' },
+      { since: '1.0', sql: 'BOTH', requires: [LOG, 'system.metric_log'] },
+    ]
+    expect(selectVersionedSql(two, v, new Set([LOG]))).toBe('ZERO')
+    expect(
+      selectVersionedSql(two, v, new Set([LOG, 'system.metric_log']))
+    ).toBe('BOTH')
+  })
+
+  it('still prefers a newer since over a requires variant', () => {
+    expect(
+      selectVersionedSql(sql, parseVersion('25.6.1'), new Set([LOG]))
+    ).toBe('NEW')
+  })
+
+  it('picks by version only when no entry qualifies', () => {
+    const only = [{ since: '1.0', sql: 'ASYNC', requires: [LOG] }]
+    expect(selectVersionedSql(only, v, new Set())).toBe('ASYNC')
+  })
+
+  it('leaves entries without requires unchanged', () => {
+    const plain = [
+      { since: '23.8', sql: 'V23_8' },
+      { since: '24.1', sql: 'V24_1' },
+    ]
+    expect(selectVersionedSql(plain, v)).toBe('V24_1')
+    expect(selectVersionedSql(plain, v, new Set())).toBe('V24_1')
+  })
+})
+
 describe('selectVersionedSql', () => {
   it('returns string as-is', () => {
     expect(selectVersionedSql('SELECT 1', null)).toBe('SELECT 1')

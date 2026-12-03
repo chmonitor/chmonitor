@@ -557,7 +557,8 @@ export function matchesSemverRange(
  */
 export function selectVersionedSql(
   sqlDef: string | VersionedSql[],
-  currentVersion: ClickHouseVersion | null
+  currentVersion: ClickHouseVersion | null,
+  availableTables?: ReadonlySet<string>
 ): string {
   if (typeof sqlDef === 'string') {
     return sqlDef
@@ -571,18 +572,66 @@ export function selectVersionedSql(
     return sqlDef[0].sql
   }
 
-  const sortedSql = [...sqlDef].sort((a, b) => {
-    const versionA = parseVersion(a.since)
-    const versionB = parseVersion(b.since)
-    return compareVersions(versionB, versionA) // Descending order
-  })
+  // Newest `since` first. On equal `since` the later entry wins, so a
+  // `requires` variant can follow its fallback.
+  const sortedSql = sqlDef
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => {
+      const byVersion = compareVersions(
+        parseVersion(b.entry.since),
+        parseVersion(a.entry.since)
+      )
+      return byVersion !== 0 ? byVersion : b.index - a.index
+    })
+    .map(({ entry }) => entry)
 
-  for (const entry of sortedSql) {
-    const sinceVersion = parseVersion(entry.since)
-    if (compareVersions(currentVersion, sinceVersion) >= 0) {
-      return entry.sql
-    }
-  }
+  const pick = (usable: (entry: VersionedSql) => boolean) =>
+    sortedSql.find(
+      (entry) =>
+        compareVersions(currentVersion, parseVersion(entry.since)) >= 0 &&
+        usable(entry)
+    )
 
-  return sqlDef[0].sql
+  // An entry with `requires` is only usable when every table is known to
+  // exist. Without table info it is skipped. If nothing qualifies, pick by
+  // version only, as before.
+  const picked =
+    pick(
+      (entry) =>
+        !entry.requires?.length ||
+        (availableTables !== undefined &&
+          entry.requires.every((table) => availableTables.has(table)))
+    ) ?? pick(() => true)
+
+  return (picked ?? sqlDef[0]).sql
+}
+
+/**
+ * Same as `selectVersionedSql`, but first checks the tables that entries
+ * list in `requires` (cached per host) so the newest entry whose tables all
+ * exist is picked. A probe failure counts as "not available".
+ */
+export async function selectVersionedSqlForHost(
+  sqlDef: string | VersionedSql[],
+  currentVersion: ClickHouseVersion | null,
+  hostId: number
+): Promise<string> {
+  if (typeof sqlDef === 'string') return sqlDef
+
+  const required = [...new Set(sqlDef.flatMap((entry) => entry.requires ?? []))]
+  if (required.length === 0) return selectVersionedSql(sqlDef, currentVersion)
+
+  const checks = await Promise.all(
+    required.map(async (fullName) => {
+      const [db, tbl] = fullName.split('.')
+      return {
+        fullName,
+        exists: db && tbl ? await checkTableExists(hostId, db, tbl) : false,
+      }
+    })
+  )
+  const available = new Set(
+    checks.filter((c) => c.exists === true).map((c) => c.fullName)
+  )
+  return selectVersionedSql(sqlDef, currentVersion, available)
 }

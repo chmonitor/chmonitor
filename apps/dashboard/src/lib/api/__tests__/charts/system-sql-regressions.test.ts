@@ -74,27 +74,49 @@ describe('memory-breakdown (#4332)', () => {
     expect(sql).toContain('USING (event_time)')
   }
 
+  const ASYNC_LOG = 'system.asynchronous_metric_log'
+
   test('before 23.8 neither merges nor cache gauges are read', () => {
-    const [oldest] = variants()
+    const [fallback, oldest] = variants()
     expect(oldest.since).toBe('1.0')
+    expect(oldest.requires).toEqual([ASYNC_LOG])
     expect(oldest.sql).not.toContain(
       'CurrentMetric_MergesMutationsMemoryTracking'
     )
     expect(oldest.sql).not.toMatch(CACHE)
     expect(oldest.sql).toContain('caches_memory')
     expectAsyncCaches(oldest.sql)
+    expect(fallback.since).toBe('1.0')
   })
 
   test('23.8 to 25.5 read merges, and caches from asynchronous_metric_log', () => {
-    const [, middle] = variants()
+    const [, , , middle] = variants()
     expect(middle.since).toBe('23.8')
+    expect(middle.requires).toEqual([ASYNC_LOG])
     expect(middle.sql).toContain('CurrentMetric_MergesMutationsMemoryTracking')
     expect(middle.sql).not.toMatch(CACHE)
     expectAsyncCaches(middle.sql)
   })
 
+  // Without system.asynchronous_metric_log the merge() over it fails with
+  // Code 636, so every async variant has a caches = 0 fallback before it (#4411).
+  test('each async variant has a caches = 0 fallback with the same since', () => {
+    const all = variants()
+    const asyncIdx = all.flatMap((v, i) => (v.requires ? [i] : []))
+    expect(asyncIdx).toEqual([1, 3])
+    for (const i of asyncIdx) {
+      const fallback = all[i - 1]
+      expect(fallback.since).toBe(all[i].since)
+      expect(fallback.requires).toBeUndefined()
+      expect(fallback.sql).not.toContain('asynchronous_metric_log')
+      expect(fallback.sql).not.toMatch(CACHE)
+      expect(fallback.sql).toContain('toFloat64(0) AS caches_memory')
+    }
+  })
+
   test('25.6 and later read the cache gauges', () => {
-    const [, , newest] = variants()
+    const newest = variants()[4]
+    expect(newest.requires).toBeUndefined()
     expect(newest.since).toBe('25.6')
     expect(newest.sql).toMatch(CACHE)
     expect(newest.sql).not.toContain('asynchronous_metric_log')

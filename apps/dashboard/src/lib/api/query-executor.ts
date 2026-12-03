@@ -12,7 +12,7 @@ import {
 } from '@chm/clickhouse-client'
 import {
   getClickHouseVersion,
-  selectVersionedSql,
+  selectVersionedSqlForHost,
 } from '@chm/clickhouse-client/clickhouse-version'
 import { error } from '@chm/logger'
 import { runWithQueryCache } from '@/lib/api/query-cache-settings'
@@ -112,7 +112,9 @@ async function selectSqlForHost(
 }> {
   const clickhouseVersion = await getClickHouseVersion(numericHostId)
   const selectedSql =
-    typeof sql === 'string' ? sql : selectVersionedSql(sql, clickhouseVersion)
+    typeof sql === 'string'
+      ? sql
+      : await selectVersionedSqlForHost(sql, clickhouseVersion, numericHostId)
   return {
     sql: selectedSql,
     version: clickhouseVersion?.raw,
