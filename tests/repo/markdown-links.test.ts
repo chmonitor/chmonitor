@@ -24,8 +24,9 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = resolve(import.meta.dir, '../..')
+const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..')
 
 /** Directories whose markdown is repo-owned and therefore gated. */
 const SCAN_ROOTS = [

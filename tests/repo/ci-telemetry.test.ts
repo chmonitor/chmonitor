@@ -13,8 +13,12 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const WORKFLOWS = resolve(import.meta.dir, '../../.github/workflows')
+const WORKFLOWS = resolve(
+  fileURLToPath(new URL('.', import.meta.url)),
+  '../../.github/workflows'
+)
 
 function workflowEnv(file: string): Record<string, unknown> | undefined {
   const parsed = Bun.YAML.parse(

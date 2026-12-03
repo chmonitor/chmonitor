@@ -18,9 +18,10 @@ import {
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const ALLOWLIST_FILE = resolve(
-  import.meta.dir,
+  fileURLToPath(new URL('.', import.meta.url)),
   'mock-module-restore.allowlist.txt'
 )
 

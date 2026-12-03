@@ -17,9 +17,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const INSTALL_SH = readFileSync(
-  resolve(import.meta.dir, '../../scripts/install.sh'),
+  resolve(
+    fileURLToPath(new URL('.', import.meta.url)),
+    '../../scripts/install.sh'
+  ),
   'utf8'
 )
 const FN = INSTALL_SH.match(/^send_install_ping\(\) \{\n[\s\S]*?\n\}$/m)?.[0]
