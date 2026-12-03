@@ -167,7 +167,11 @@ async function resolveSubjectDecision(
     const granting = orgPlans.find((p) => planAllowsCapability(p, cap))
     if (granting) decision = { allowed: true, planId: granting.id }
   }
-  cacheSubjectDecision(key, decision)
+  // Cache allowed decisions only. A denial is re-checked on the next call, so
+  // a user who just upgraded is not stuck on 402 until the TTL ends. Lookup
+  // errors throw before this line, so they are never cached either (the
+  // caller fails closed with 503).
+  if (decision.allowed) cacheSubjectDecision(key, decision)
   return decision
 }
 
@@ -190,7 +194,7 @@ function planLookupFailedError(): Response {
  *
  * Cloud: fails closed. A missing subject or a plan without `cap` returns 402;
  * a failed plan lookup returns 503 `plan_lookup_failed`. Decisions are cached
- * per subject in-isolate for ~60s. Self-hosted: always allowed.
+ * per subject in-isolate for ~60s, but only when allowed; denials are not cached. Self-hosted: always allowed.
  *
  * `deps` is injectable for tests.
  */

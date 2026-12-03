@@ -129,6 +129,22 @@ describe('requirePlanCapabilityForSubject', () => {
     expect(d.getOwnerPlan.mock.calls.length).toBe(calls)
   })
 
+  it('does not cache a denial: an upgrade is allowed on the next call', async () => {
+    const plans: Record<string, PlanId> = {}
+    const d = deps(plans)
+    const first = await requirePlanCapabilityForSubject(
+      'api_mcp_access',
+      'user_upgrade',
+      d
+    )
+    expect(first?.status).toBe(402)
+    // The plan store now returns a paid plan. No clock advance.
+    plans.user_upgrade = 'max'
+    expect(
+      await requirePlanCapabilityForSubject('api_mcp_access', 'user_upgrade', d)
+    ).toBeNull()
+  })
+
   it('fails closed with 402 when the subject is missing', async () => {
     const res = await requirePlanCapabilityForSubject(
       'api_mcp_access',
