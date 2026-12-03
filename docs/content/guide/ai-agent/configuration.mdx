@@ -374,7 +374,7 @@ For per-backend env vars and setup, see [Conversation history](/guide/ai-agent/c
 
 ## Where to set these
 
-- **Cloudflare Workers** — `wrangler secret put LLM_API_KEY` for secrets; `[vars]` in `wrangler.toml` for non-secret values in your own worker. (In this repo's hosted deploy, non-secret config lives in `apps/dashboard/.env.production` and there is no `[vars]` block.) See [Deploy to Cloudflare](/operate/deploy/cloudflare).
+- **Cloudflare Workers** — `wrangler secret put LLM_API_KEY` for secrets; Workers dashboard vars for non-secret values (the build does not carry `wrangler.toml [vars]` into the deployed Worker). In this repo's hosted deploy, non-secret config lives in `apps/dashboard/.env.production`. See [Deploy to Cloudflare](/operate/deploy/cloudflare).
 - **Docker** — `environment:` block in `docker-compose.yml` or `--env-file .env`. See [Deploy with Docker](/operate/deploy/docker).
 - **Kubernetes** — `Secret` for keys, `ConfigMap` for non-secret values. See [Deploy to Kubernetes](/operate/deploy/k8s).
 - **Vercel / self-hosted** — environment variables in the project dashboard or `.env.local`.
