@@ -6,6 +6,8 @@
 
 import { createFileRoute } from '@tanstack/react-router'
 
+import type { ConnectionCredentials } from '@/lib/connection-store/types'
+
 import { createErrorResponse as createApiErrorResponse } from '@/lib/api/error-handler'
 import { createSuccessResponse } from '@/lib/api/shared/response-builder'
 import { ApiErrorType } from '@/lib/api/types'
@@ -69,36 +71,61 @@ async function handlePatch(
     )
   }
 
-  if (body.host) {
-    const ssrfError = await validateHostUrl(body.host.trim())
-    if (ssrfError) {
-      return createApiErrorResponse(
-        { type: ApiErrorType.ValidationError, message: ssrfError },
-        400,
-        ROUTE_PATCH
-      )
-    }
-  }
-
   try {
     const store = await resolveConnectionStore()
-    const hasCredentialUpdate =
-      typeof body.password === 'string' &&
-      body.password.length > 0 &&
-      Boolean(body.host?.trim()) &&
-      Boolean(body.user?.trim())
+    const existing = await store.get(userId, connectionId)
+    const isPostgres = existing?.engine === 'postgres'
+    const bodyHost = body.host?.trim()
+
+    // Postgres hosts are not HTTP URLs: the stored display URL is
+    // postgres://host:port/db and the envelope holds the bare host. The HTTP
+    // host validation does not apply, and the endpoint cannot be changed.
+    if (isPostgres) {
+      const pgCredentials = await store.getCredentials(userId, connectionId)
+      const unchanged =
+        !bodyHost ||
+        bodyHost === existing.hostUrl ||
+        bodyHost === pgCredentials?.host
+      if (!unchanged) {
+        return createApiErrorResponse(
+          {
+            type: ApiErrorType.ValidationError,
+            message:
+              'host cannot be changed for Postgres connections; create a new connection',
+          },
+          400,
+          ROUTE_PATCH
+        )
+      }
+    } else if (bodyHost) {
+      const ssrfError = await validateHostUrl(bodyHost)
+      if (ssrfError) {
+        return createApiErrorResponse(
+          { type: ApiErrorType.ValidationError, message: ssrfError },
+          400,
+          ROUTE_PATCH
+        )
+      }
+    }
+
+    const hasPassword =
+      typeof body.password === 'string' && body.password.length > 0
+    const chUser = body.user?.trim()
+
+    // The store merges onto the stored envelope, so a Postgres password edit
+    // keeps kind/port/database/sslmode and the bare host.
+    let credentials: ConnectionCredentials | undefined
+    if (hasPassword) {
+      const host = isPostgres ? existing.hostUrl : bodyHost
+      const user = chUser || (isPostgres ? existing.chUser : undefined)
+      if (host && user) credentials = { host, user, password: body.password! }
+    }
 
     const updated = await store.update(userId, connectionId, {
       name: body.name?.trim(),
-      hostUrl: body.host?.trim(),
-      chUser: body.user?.trim(),
-      credentials: hasCredentialUpdate
-        ? {
-            host: body.host!.trim(),
-            user: body.user!.trim(),
-            password: body.password!,
-          }
-        : undefined,
+      hostUrl: isPostgres ? undefined : bodyHost,
+      chUser,
+      credentials,
     })
 
     await logSessionEvent({
