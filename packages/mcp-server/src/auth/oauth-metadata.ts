@@ -31,9 +31,10 @@ export function getClerkIssuer(): string | null {
   const explicit = process.env.CLERK_OAUTH_ISSUER
   if (explicit) return explicit.replace(/\/+$/, '')
 
+  // CHM_CLERK_PUBLISHABLE_KEY is the canonical name (the dashboard derives its
+  // VITE_ copy from it). CLERK_PUBLISHABLE_KEY is the plain Clerk name.
   const pk =
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ??
-    process.env.CLERK_PUBLISHABLE_KEY
+    process.env.CHM_CLERK_PUBLISHABLE_KEY ?? process.env.CLERK_PUBLISHABLE_KEY
   if (!pk) return null
 
   const encoded = pk.replace(/^pk_(test|live)_/, '')
