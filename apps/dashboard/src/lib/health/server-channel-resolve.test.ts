@@ -215,14 +215,10 @@ describe('resolveServerChannels — URL trust derivation (ntfyTrusted / webhookU
     dir = mkdtempSync(join(tmpdir(), 'chm-resolve-trust-'))
     writeFileSync(join(dir, 'channels.yaml'), yaml)
     process.env.SSR = 'true'
-    // An earlier file that does `process.env = {...}` detaches
-    // `import.meta.env` from `process.env`, so SSR must be set on both.
-    import.meta.env.SSR = 'true'
     process.env.CHM_HEALTH_CONFIG_DIRECTORY = dir
     _resetHealthConfigCache()
   }
   afterEach(() => {
-    delete import.meta.env.SSR
     if (dir) rmSync(dir, { recursive: true, force: true })
     dir = ''
   })
