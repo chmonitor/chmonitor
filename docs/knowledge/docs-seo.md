@@ -68,7 +68,23 @@ invented or stale names (`CLICKHOUSE_VERIFY_CERT`, `LLM_BASE_URL`,
 `background_merge_scheduling_pool_size`, `ExternalAggregationWrittenRows`) and
 wrong defaults (`parts_to_delay_insert` is 1000, not 150 or 3000).
 
-## Known gap
+## Worker and route rules
 
-Preview hosts still serve the production `robots.txt`: `/robots.txt` is excluded
-from `run_worker_first`, so the preview branch in `apps/docs/src/start.ts` never runs.
+- **`head()` runs in the browser too.** The `$` route's `head()` runs again on
+  client navigation, where `source` (the content collection) is not loaded.
+  Anything that needs `source.getPage` goes in the server loader and reaches
+  `head()` as plain data (for example `crumbPaths` for BreadcrumbList items).
+  Calling `source` in `head()` broke every page in #4413 (`FX.join is not a
+  function`); #4418 fixed it.
+- **Breadcrumb items** link only to path prefixes that have a page, so no
+  BreadcrumbList item points at a 404 (#4409).
+- **Markdown negotiation** only happens for requests that reach the Worker.
+  Prerendered pages are served from static assets, so `Accept: text/markdown`
+  on them returns HTML; crawlers find the `.md` copy through the
+  `rel="alternate"` link. Where no page exists, TanStack Start answers 406
+  (`Only HTML requests are supported here`), never 500 (#4408).
+- **Preview hosts** answer `/robots.txt` with `Disallow: /`: `/robots.txt` is in
+  `run_worker_first` and `src/lib/robots-response.ts` picks the body (#4392).
+- **The docs build is not a required check.** A docs change can merge with a
+  red `Docs` workflow. Wait for it (it runs the smoke crawl) before merging
+  anything under `apps/docs/`.
