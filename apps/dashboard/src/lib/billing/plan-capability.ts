@@ -19,6 +19,7 @@
 import type { Plan, PlanCapability } from './plans'
 
 import { hasCapability } from './entitlements'
+import { isCloudModeServer } from '@/lib/cloud/cloud-mode'
 
 /**
  * Pure helper: does `plan` grant `cap`? Unit-testable without async / Clerk.
@@ -80,4 +81,39 @@ export async function requirePlanCapability(
   if (planAllowsCapability(plan, cap)) return null
 
   return planCapabilityError(cap, plan.id)
+}
+
+/** Resolves the effective plan for a verified bearer subject (user id). */
+async function resolvePlanForSubject(subject: string): Promise<Plan> {
+  const { resolveRetentionPlanForUser } = await import('./retention-owner')
+  return resolveRetentionPlanForUser(subject)
+}
+
+/**
+ * Capability gate for callers that authenticate with a bearer credential (an
+ * API key or OAuth token) rather than a browser session. The owner is the
+ * verified credential subject, not the Clerk session.
+ *
+ * Cloud: fails closed. A missing subject, a failed plan lookup, or a plan
+ * without `cap` all return 402. Self-hosted: always allowed.
+ *
+ * `resolvePlan` is injectable for tests.
+ */
+export async function requirePlanCapabilityForSubject(
+  cap: PlanCapability,
+  subject: string | null,
+  resolvePlan: (subject: string) => Promise<Plan> = resolvePlanForSubject
+): Promise<Response | null> {
+  if (!isCloudModeServer()) return null
+  if (!subject) return planCapabilityError(cap, 'unresolved')
+
+  let plan: Plan
+  try {
+    plan = await resolvePlan(subject)
+  } catch {
+    return planCapabilityError(cap, 'unresolved')
+  }
+  return planAllowsCapability(plan, cap)
+    ? null
+    : planCapabilityError(cap, plan.id)
 }

@@ -20,6 +20,7 @@ import {
   handleMcp,
   handleMcpInfo,
   handleProtectedResourceMetadata,
+  type McpPlanCheck,
   normalizePath,
   withCors,
 } from '@chm/mcp-server/http'
@@ -33,6 +34,31 @@ const checkMcpRateLimit = createIpRateLimitCheck({
   bindingName: 'CHM_RATE_LIMIT_MCP',
 })
 
+// Cloud mode (CHM_CLOUD_MODE / CHM_DEPLOYMENT_MODE=cloud) gates MCP on the
+// caller's plan. This Worker has no billing store, so it cannot resolve a plan
+// and fails closed; self-hosted deployments are unaffected.
+const planCheck: McpPlanCheck = async () => {
+  const env = process.env
+  const flag = (env.CHM_CLOUD_MODE ?? '').trim().toLowerCase()
+  const cloud =
+    ['true', '1', 'yes', 'on', 'cloud'].includes(flag) ||
+    (flag === '' &&
+      (env.CHM_DEPLOYMENT_MODE ?? '').trim().toLowerCase() === 'cloud')
+  if (!cloud) return null
+  return withCors(
+    Response.json(
+      {
+        error: {
+          code: 'plan_capability_required',
+          message:
+            'MCP access could not be verified for this plan. Use the dashboard endpoint.',
+        },
+      },
+      { status: 402 }
+    )
+  )
+}
+
 export default {
   async fetch(request: Request): Promise<Response> {
     try {
@@ -45,7 +71,10 @@ export default {
       // before auth — parity with the dashboard route's #2704 guard, which this
       // Worker bypassed entirely (Workers Routes deliver /api/mcp* here first).
       if (pathname === '/api/mcp') {
-        return await handleMcp(request, { rateLimitCheck: checkMcpRateLimit })
+        return await handleMcp(request, {
+          rateLimitCheck: checkMcpRateLimit,
+          planCheck,
+        })
       }
       if (pathname === '/api/v1/mcp/info') {
         if (request.method !== 'GET') {

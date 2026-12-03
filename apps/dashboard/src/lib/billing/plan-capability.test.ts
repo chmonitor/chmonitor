@@ -1,6 +1,9 @@
-import { planAllowsCapability } from './plan-capability'
+import {
+  planAllowsCapability,
+  requirePlanCapabilityForSubject,
+} from './plan-capability'
 import { getPlan } from './plans'
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it } from 'bun:test'
 
 /**
  * Pure unit tests for planAllowsCapability.
@@ -64,5 +67,57 @@ describe('planAllowsCapability — api_mcp_access (gate applied at routes/api/mc
     expect(planAllowsCapability(getPlan('enterprise'), 'api_mcp_access')).toBe(
       true
     )
+  })
+})
+
+describe('requirePlanCapabilityForSubject', () => {
+  const saved = process.env.CHM_CLOUD_MODE
+  afterEach(() => {
+    if (saved === undefined) delete process.env.CHM_CLOUD_MODE
+    else process.env.CHM_CLOUD_MODE = saved
+  })
+
+  const free = async () => getPlan('free')
+  const max = async () => getPlan('max')
+
+  it('blocks a free-plan owner in cloud mode with 402', async () => {
+    process.env.CHM_CLOUD_MODE = 'true'
+    const res = await requirePlanCapabilityForSubject(
+      'api_mcp_access',
+      'user_1',
+      free
+    )
+    expect(res?.status).toBe(402)
+    const body = (await res?.json()) as { error: { code: string } }
+    expect(body.error.code).toBe('plan_capability_required')
+  })
+
+  it('allows a max-plan owner in cloud mode', async () => {
+    process.env.CHM_CLOUD_MODE = 'true'
+    expect(
+      await requirePlanCapabilityForSubject('api_mcp_access', 'user_1', max)
+    ).toBeNull()
+  })
+
+  it('fails closed in cloud mode when the owner is missing or the lookup throws', async () => {
+    process.env.CHM_CLOUD_MODE = 'true'
+    expect(
+      (await requirePlanCapabilityForSubject('api_mcp_access', null, max))
+        ?.status
+    ).toBe(402)
+    const boom = async () => {
+      throw new Error('lookup failed')
+    }
+    expect(
+      (await requirePlanCapabilityForSubject('api_mcp_access', 'user_1', boom))
+        ?.status
+    ).toBe(402)
+  })
+
+  it('never gates self-hosted', async () => {
+    process.env.CHM_CLOUD_MODE = 'false'
+    expect(
+      await requirePlanCapabilityForSubject('api_mcp_access', null, free)
+    ).toBeNull()
   })
 })

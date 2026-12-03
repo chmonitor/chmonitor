@@ -6,7 +6,12 @@
  */
 
 import pkg from '../package.json'
-import { apiKeyAuthEnabled, verifyApiKey } from './auth/api-key'
+import {
+  type ApiKeyVerificationResult,
+  apiKeyAuthEnabled,
+  apiKeyHasScope,
+  verifyApiKey,
+} from './auth/api-key'
 import { getBearerToken } from './auth/bearer-token'
 import { clerkOAuthEnabled, verifyClerkOAuthToken } from './auth/clerk-oauth'
 import {
@@ -70,14 +75,49 @@ function getRequestTokens(req: Request): {
   return { bearer, apiKey: req.headers.get('x-api-key') }
 }
 
-/** An API key may arrive via `x-api-key` or, by CLI convention, as a bearer. */
-async function anyApiKeyValid(
+/** Verified caller identity, recorded by the authenticators for later checks. */
+export interface McpIdentity {
+  kind: 'api-key' | 'oauth'
+  subject: string
+}
+
+const verifiedIdentities = new WeakMap<Request, McpIdentity>()
+
+/** The identity the authenticator verified for `req`, or null (anonymous/custom). */
+export function getVerifiedIdentity(req: Request): McpIdentity | null {
+  return verifiedIdentities.get(req) ?? null
+}
+
+function forbidden(): Response {
+  return withCors(new Response('Forbidden', { status: 403 }))
+}
+
+type ApiKeyOutcome = 'ok' | 'insufficient-scope' | 'invalid'
+
+/**
+ * An API key may arrive via `x-api-key` or, by CLI convention, as a bearer.
+ * A key that stamps an explicit scope list must include `mcp:access`; keys
+ * without a scope list keep working.
+ */
+async function checkApiKeys(
+  req: Request,
   ...candidates: (string | null)[]
-): Promise<boolean> {
+): Promise<ApiKeyOutcome> {
+  let outcome: ApiKeyOutcome = 'invalid'
   for (const candidate of candidates) {
-    if (candidate && (await verifyApiKey(candidate)).valid) return true
+    if (!candidate) continue
+    const result: ApiKeyVerificationResult = await verifyApiKey(candidate)
+    if (!result.valid) continue
+    if (!apiKeyHasScope(result, 'mcp:access')) {
+      outcome = 'insufficient-scope'
+      continue
+    }
+    if (result.sub) {
+      verifiedIdentities.set(req, { kind: 'api-key', subject: result.sub })
+    }
+    return 'ok'
   }
-  return false
+  return outcome
 }
 
 /** Returns a Response (denied) or null (allowed), so authenticators compose. */
@@ -87,7 +127,9 @@ type Authenticator = (req: Request) => Promise<Response | null>
 export const apiKeyAuthenticator: Authenticator = async (req) => {
   if (!apiKeyAuthEnabled()) return null
   const { bearer, apiKey } = getRequestTokens(req)
-  return (await anyApiKeyValid(apiKey, bearer)) ? null : unauthorized(req)
+  const outcome = await checkApiKeys(req, apiKey, bearer)
+  if (outcome === 'ok') return null
+  return outcome === 'insufficient-scope' ? forbidden() : unauthorized(req)
 }
 
 /**
@@ -127,14 +169,23 @@ export const defaultAuthenticator: Authenticator = async (req) => {
   const { bearer, apiKey } = getRequestTokens(req)
   if (!bearer && !apiKey) return unauthorized(req)
 
-  if (apiKeyOn && (await anyApiKeyValid(apiKey, bearer))) return null
+  let keyOutcome: ApiKeyOutcome = 'invalid'
+  if (apiKeyOn) {
+    keyOutcome = await checkApiKeys(req, apiKey, bearer)
+    if (keyOutcome === 'ok') return null
+  }
   // Only the Authorization bearer is ever forwarded to Clerk — an x-api-key is a
   // server-issued credential and must never be relayed to a third party.
   if (clerkOn && bearer) {
     const result = await verifyClerkOAuthToken(bearer)
-    if (result.valid) return null
+    if (result.valid) {
+      if (result.subject) {
+        verifiedIdentities.set(req, { kind: 'oauth', subject: result.subject })
+      }
+      return null
+    }
   }
-  return unauthorized(req)
+  return keyOutcome === 'insufficient-scope' ? forbidden() : unauthorized(req)
 }
 
 /**
@@ -143,8 +194,19 @@ export const defaultAuthenticator: Authenticator = async (req) => {
  */
 type RateLimitCheck = (req: Request) => Promise<Response | null>
 
+/**
+ * Runs after `authenticate` with the verified identity (null when the caller is
+ * anonymous or a custom authenticator recorded none). Injected like
+ * `rateLimitCheck` because plan data lives in the app, not in this package.
+ */
+export type McpPlanCheck = (
+  req: Request,
+  identity: McpIdentity | null
+) => Promise<Response | null>
+
 interface HandleMcpOptions {
   authenticate?: Authenticator
+  planCheck?: McpPlanCheck
   /** Runs before `authenticate`: cheap counter first, Clerk REST second. */
   rateLimitCheck?: RateLimitCheck
 }
@@ -164,7 +226,11 @@ const mcpHandler = createMcpHandler(() => createMcpServer(), {
  */
 export async function handleMcp(
   req: Request,
-  { authenticate = defaultAuthenticator, rateLimitCheck }: HandleMcpOptions = {}
+  {
+    authenticate = defaultAuthenticator,
+    rateLimitCheck,
+    planCheck,
+  }: HandleMcpOptions = {}
 ): Promise<Response> {
   try {
     if (rateLimitCheck) {
@@ -175,6 +241,11 @@ export async function handleMcp(
     // bare Response, and browser MCP clients need the CORS headers to read it.
     const fail = await authenticate(req)
     if (fail) return withCors(fail)
+
+    if (planCheck) {
+      const denied = await planCheck(req, getVerifiedIdentity(req))
+      if (denied) return withCors(denied)
+    }
 
     const res = await mcpHandler.fetch(req)
     return withCors(res)

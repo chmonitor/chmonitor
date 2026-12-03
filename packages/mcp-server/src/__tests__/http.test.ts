@@ -276,4 +276,56 @@ describe('mcp http', () => {
       expect(body.name).toBe('chmonitor')
     })
   })
+
+  describe('key scopes and plan check', () => {
+    it('rejects a key whose explicit scopes omit mcp:access', async () => {
+      process.env.CHM_API_KEY_SECRET = TEST_SECRET
+      const key = await issueApiKey('user_1', 1, ['read:metrics'])
+      const res = await defaultAuthenticator(req({ 'x-api-key': key }))
+      expect(res?.status).toBe(403)
+      const viaBearer = await apiKeyAuthenticator(
+        req({ authorization: `Bearer ${key}` })
+      )
+      expect(viaBearer?.status).toBe(403)
+    })
+
+    it('accepts keys with mcp:access or with no scopes', async () => {
+      process.env.CHM_API_KEY_SECRET = TEST_SECRET
+      const scoped = await issueApiKey('user_1', 1, ['mcp:access'])
+      const unscoped = await issueApiKey('user_1', 1)
+      expect(
+        await defaultAuthenticator(req({ 'x-api-key': scoped }))
+      ).toBeNull()
+      expect(
+        await defaultAuthenticator(req({ 'x-api-key': unscoped }))
+      ).toBeNull()
+    })
+
+    it('passes the verified key subject to planCheck and blocks on denial', async () => {
+      process.env.CHM_API_KEY_SECRET = TEST_SECRET
+      const key = await issueApiKey('user_free', 1)
+      const seen: (string | null)[] = []
+      const res = await handleMcp(req({ 'x-api-key': key }), {
+        planCheck: async (_req, identity) => {
+          seen.push(identity?.subject ?? null)
+          return new Response('plan', { status: 402 })
+        },
+      })
+      expect(res.status).toBe(402)
+      expect(seen).toEqual(['user_free'])
+    })
+
+    it('does not run planCheck for an unauthenticated request', async () => {
+      process.env.CHM_API_KEY_SECRET = TEST_SECRET
+      let called = false
+      const res = await handleMcp(req(), {
+        planCheck: async () => {
+          called = true
+          return null
+        },
+      })
+      expect(res.status).toBe(401)
+      expect(called).toBe(false)
+    })
+  })
 })
