@@ -1,10 +1,11 @@
 ---
-title: Troubleshooting
-description: Diagnose and fix common chmonitor issues — connection failures, auth errors, performance problems, and Kubernetes probe failures.
+title: 'Troubleshooting'
+seoTitle: 'Troubleshoot ClickHouse monitoring issues'
+description: 'Fix common chmonitor problems fast: ClickHouse connection errors, 401 auth failures, slow charts, AI agent errors and Kubernetes probe failures.'
 icon: Wrench
 ---
 
-Common issues and how to diagnose them, grouped by symptom. Expand the entry that matches what you're seeing.
+Most chmonitor problems are a wrong ClickHouse URL or credentials, a missing auth setting, or an unreachable host. This page groups the common failures by symptom, with a check and a fix for each; expand the entry that matches what you see.
 
 <Cards>
 <Card title="Connection" href="#connection-failures" description="Blank charts, 503 health, query timeout." />
@@ -44,7 +45,7 @@ If host count differs from user/password count, the second host silently falls b
 **TLS / certificate errors:**
 
 <Callout type="warn" title="Self-signed certificates">
-If ClickHouse uses a self-signed cert, set `CLICKHOUSE_VERIFY_CERT=false` or pass `?verify=false` in the URL. In production, install the CA cert instead.
+chmonitor has no setting to skip TLS certificate verification. If ClickHouse uses a self-signed certificate, use a certificate from a trusted CA, or use an `http://` URL on the HTTP port (`8123`) inside a trusted network. On a Node or Docker deployment you can also trust your own CA with Node's `NODE_EXTRA_CA_CERTS`.
 </Callout>
 
 </Accordion>
@@ -190,10 +191,10 @@ Set `LLM_API_KEY` to your OpenRouter, Anthropic, or OpenAI key:
 LLM_API_KEY=sk-...
 ```
 
-The agent uses OpenRouter by default. To switch provider:
+The agent uses OpenRouter by default. To switch provider, set the base URL and model:
 
 ```bash
-LLM_BASE_URL=https://api.anthropic.com/v1
+LLM_API_BASE=https://api.anthropic.com/v1
 LLM_MODEL=claude-opus-4-5
 ```
 
@@ -202,7 +203,7 @@ LLM_MODEL=claude-opus-4-5
 
 Check:
 
-1. `LLM_API_KEY` is a server-side variable (not `VITE_LLM_API_KEY`).
+1. `LLM_API_KEY` is set as a server-side variable. Never put an API key in a `VITE_*` variable, because those are inlined into the browser bundle.
 2. The provider endpoint is reachable from the Worker / container.
 3. The model name is correct for the provider — OpenRouter uses `provider/model` format (e.g. `anthropic/claude-3-5-sonnet`).
 
@@ -298,16 +299,34 @@ The chart creates a `ConfigMap` for env vars. Confirm the values are correct:
 kubectl get configmap chmonitor -o yaml | grep CLICKHOUSE
 ```
 
-If the host uses `https://`, confirm TLS is allowed or `CLICKHOUSE_VERIFY_CERT=false` is set.
+If the host uses `https://`, confirm the container trusts its certificate (see the TLS note under Connection failures).
 
 </Accordion>
 </Accordions>
+
+## FAQ
+
+### Why is my chmonitor dashboard blank or showing "Connection error"?
+The ClickHouse URL, port or credentials are usually wrong. Test the URL with `curl` as shown under Connection failures, and check the kind of failure in [Connection errors](/guide/guides/connection-errors).
+
+### What is the difference between /healthz and /api/healthz?
+`/healthz` is a static liveness probe that always returns 200. `/api/healthz` is the readiness probe and returns 503 when the ClickHouse connection fails.
+
+### Why does every page return 401?
+`CHM_AUTH_PROVIDER` is set to a provider that is not fully configured, so chmonitor denies every request. Check the secret or domain variables for your provider, then call `/api/v1/auth/me`.
+
+### Can chmonitor connect to ClickHouse with a self-signed certificate?
+There is no option to skip certificate verification. Use a trusted CA certificate, or an HTTP URL inside a trusted network.
+
+### Can I reach a firewalled ClickHouse from chmonitor Cloud?
+Yes, with a Cloudflare Tunnel or a jump host. See [Connect a firewalled ClickHouse](/guide/guides/connect-firewalled-clickhouse). More questions are in the [FAQ](/reference/faq).
 
 ## Related
 
 <Cards>
 <Card title="ClickHouse User & Grants" href="/guide/getting-started/clickhouse-requirements" description="The least-privilege monitoring user and grants the dashboard needs." />
 <Card title="Connection errors" href="/guide/guides/connection-errors" description="Diagnose 'Test connection' failures kind by kind." />
+<Card title="Connect a firewalled ClickHouse" href="/guide/guides/connect-firewalled-clickhouse" description="Reach a firewalled cluster from Cloud with a tunnel or a jump host." />
 <Card title="MCP Server — Permissions" href="/guide/features/mcp#permissions--access" description="Open and secure the MCP endpoint." />
 <Card title="Authentication" href="/operate/authentication" description="Compare and configure chmonitor auth providers." />
 <Card title="Upgrading ClickHouse" href="/guide/guides/upgrade-clickhouse" description="Upgrade safely while chmonitor stays connected." />

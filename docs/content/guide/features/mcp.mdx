@@ -1,10 +1,11 @@
 ---
-description: Expose your chmonitor instance as a Model Context Protocol server so AI assistants like Claude and Cursor can query ClickHouse directly.
-icon: Plug
 title: MCP Server
+seoTitle: Enable the chmonitor MCP server for ClickHouse
+description: Run chmonitor as a Model Context Protocol server so Claude, Cursor, and other AI assistants can query ClickHouse through /api/mcp.
+icon: Plug
 ---
 
-Turn your chmonitor instance into a remote Model Context Protocol server so AI assistants — Claude Desktop, Cursor, or any MCP client — can run tools against your ClickHouse cluster without direct database access.
+chmonitor runs as a remote Model Context Protocol (MCP) server at `/api/mcp`. AI assistants such as Claude Desktop and Cursor can then run read-only tools against your ClickHouse cluster without direct database access.
 
 <TypeTable
   type={{
@@ -144,7 +145,7 @@ CHM_FEATURE_MCP_ENABLED=false
 ```toml
 # CHM_CONFIG_FILE (TOML)
 [features.mcp]
-enabled = true
+enabled = false
 ```
 
 </Tab>
@@ -169,6 +170,28 @@ The MCP endpoint is secure by default: it returns `401` when no auth is configur
 - All queries executed via MCP run as the ClickHouse user configured in `CLICKHOUSE_USER`. Grant that user only the permissions it needs.
 - Tool availability via MCP mirrors the dashboard's query capabilities. MCP does not expose write operations by default; the agent's control tools (`AGENT_ENABLE_CONTROL_TOOLS`) cover kill/optimize in the dashboard chat, but those are not exposed via MCP.
 - The `/mcp` UI page is purely informational. The protocol endpoint is `/api/mcp`.
+
+## FAQ
+
+### Why does /api/mcp return 401?
+
+The endpoint is closed by default. Set `CHM_API_KEY_SECRET` (recommended) or `CLERK_SECRET_KEY`, or set `CHM_MCP_PUBLIC=true` on a trusted private network. Without one of these, every request is rejected.
+
+### How do I connect Claude Code or Cursor?
+
+Add `https://<your-host>/api/mcp` as an HTTP MCP server and send an `Authorization: Bearer` header with an API key. See the Quickstart above and [MCP Client Setup](/reference/mcp-clients).
+
+### Can an MCP client change data on my cluster?
+
+No. MCP exposes read-only tools, and queries run as the ClickHouse user set in `CLICKHOUSE_USER`. The agent's control tools (`kill_query`, `optimize_table`) are not exposed through MCP.
+
+### How do I turn the MCP server off?
+
+Set `CHM_FEATURE_MCP_ENABLED=false`. This removes it from the navigation and blocks `/api/mcp`. See [Permissions & access](#permissions--access).
+
+### Is MCP the same as the in-app AI agent?
+
+No. The in-app [AI Agent](/guide/ai-agent) has the full toolset; MCP exposes a smaller read-only subset. More answers are in the [FAQ](/reference/faq).
 
 ## Related
 

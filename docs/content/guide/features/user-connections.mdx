@@ -1,10 +1,11 @@
 ---
-description: Save personal ClickHouse connections to the server so they sync across devices when signed in with Clerk — encrypted at rest with AES-256-GCM.
+description: Save personal ClickHouse connections on the server so they sync across devices for signed-in Clerk users, encrypted at rest with AES-256-GCM.
 icon: Users
 title: User Connections (Server Storage)
+seoTitle: Save ClickHouse connections to the server
 ---
 
-Save personal ClickHouse hosts to the server so they sync across devices when signed in with Clerk — encrypted at rest with AES-256-GCM.
+User connections let signed-in Clerk users save ClickHouse hosts on the server so they sync across devices. Credentials are encrypted at rest with AES-256-GCM and are never returned to the client after save.
 
 <TypeTable
   type={{
@@ -17,17 +18,17 @@ Save personal ClickHouse hosts to the server so they sync across devices when si
 
 ## What it does
 
-When enabled, users can choose **Save to server** in the Add Host dialog. Credentials are encrypted at rest with `CHM_USER_CONNECTIONS_ENCRYPTION_KEY` and never returned to the client after save.
+When enabled, users can choose **Save to server** in the Add Host dialog. Credentials are encrypted at rest and never returned to the client after save.
 
 Browser-only storage remains available when server storage is disabled or the user prefers a local connection.
 
 ## Using it
 
-Server storage needs **four** things present together. If any one is missing the server returns *"User connections database storage is not enabled"* and the **Save to server** toggle stays hidden.
+Server storage needs **four** things present together (`CHM_DEPLOYMENT_MODE=cloud` turns the feature flag on by default). If any one is missing the server returns *"User connections database storage is not enabled"* and the **Save to server** toggle stays hidden.
 
 1. **`CHM_FEATURE_USER_CONNECTIONS_DB=true`** — the feature flag.
 2. **Clerk auth** (`CHM_AUTH_PROVIDER=clerk`) — connections are keyed by the signed-in Clerk `userId`.
-3. **`CHM_USER_CONNECTIONS_ENCRYPTION_KEY`** — a 32-byte base64 key used to encrypt credentials at rest (AES-256-GCM).
+3. **An encryption key** — `CLERK_SECRET_KEY` is already set for Clerk auth, and the AES-256-GCM key is derived from it. Set `CHM_USER_CONNECTIONS_ENCRYPTION_KEY` (32 bytes, base64) only if you want a dedicated key that rotates separately.
 4. **A database backend** — `CHM_CLOUD_D1` on Cloudflare, or `DATABASE_URL` / `POSTGRES_URL` on Docker / Kubernetes.
 
 <Callout type="info" title="One canonical name">
@@ -56,9 +57,9 @@ Set `DATABASE_URL` or `POSTGRES_URL`.
 </Tabs>
 </Step>
 <Step>
-### Set the encryption key
+### Set a dedicated encryption key (optional)
 
-32-byte key, base64-encoded (a secret — never commit it):
+By default the key is derived from `CLERK_SECRET_KEY`, so rotating that secret re-keys stored connections. To keep the data key independent, set a 32-byte, base64-encoded key (a secret — never commit it):
 
 ```bash
 # Cloudflare
@@ -69,7 +70,7 @@ wrangler secret put CHM_USER_CONNECTIONS_ENCRYPTION_KEY
 <Step>
 ### Redeploy the dashboard
 
-The Add Host dialog shows an enabled **Save to server** toggle when all four requirements are met. Otherwise it displays a note with a link to this page.
+The Add Host dialog shows an enabled **Save to server** toggle when the requirements are met. Otherwise it displays a note with a link to this page.
 </Step>
 </Steps>
 
@@ -90,6 +91,7 @@ Each connection row is keyed by the signed-in Clerk `userId`. List, read, update
 
 <Cards>
   <Card title="Browser Connections" href="/guide/features/browser-connections" description="Add personal connections stored in the browser." />
+  <Card title="Connection errors" href="/guide/guides/connection-errors" description="Fix failed Test connection results." />
   <Card title="Authentication" href="/operate/authentication" description="Configure sign-in and access control." />
   <Card title="Environment variables" href="/reference/environment-variables" description="Every env var chmonitor reads." />
 </Cards>

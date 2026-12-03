@@ -1,8 +1,11 @@
 ---
-title: "ch-ui vs chmonitor: ClickHouse UI vs monitoring"
-description: ch-ui is a ClickHouse workspace (SQL editor, pipelines). chmonitor is an operational monitoring dashboard over system tables. How they differ — and why search mixes the names.
+title: ch-ui vs chmonitor
+seoTitle: "ch-ui vs chmonitor: workspace or monitoring?"
+description: ch-ui is a ClickHouse SQL workspace; chmonitor is a read-only monitoring dashboard over system tables. See how they differ and when to run both.
 icon: AppWindow
 ---
+
+ch-ui is a ClickHouse workspace for writing SQL and building pipelines, while chmonitor is a read-only monitoring dashboard over `system.*` tables. They do different jobs and can run side by side against one cluster.
 
 If you searched **ch-ui**, **ch ui**, **chouse ui**, or **ch-ui docker**, you might have meant three different projects:
 
@@ -12,7 +15,7 @@ If you searched **ch-ui**, **ch ui**, **chouse ui**, or **ch-ui docker**, you mi
 <Card title="CHouse UI" href="https://chouse-ui.com/" description="Another GUI — not related to either product above." />
 </Cards>
 
-Short names, different jobs. This page compares ch-ui and chmonitor honestly.
+Short names, different jobs. The sections below compare ch-ui and chmonitor.
 
 ## What ch-ui is
 

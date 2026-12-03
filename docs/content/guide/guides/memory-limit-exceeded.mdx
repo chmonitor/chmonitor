@@ -1,12 +1,15 @@
 ---
 title: Fix "Memory limit (for query) exceeded"
-description: Diagnose ClickHouse MEMORY_LIMIT_EXCEEDED errors — find the offending query in system.query_log, tune max_memory_usage, and enable external aggregation.
+seoTitle: "ClickHouse MEMORY_LIMIT_EXCEEDED (Code 241) Fix"
+description: "Fix ClickHouse 'Memory limit (for query) exceeded' (Code 241): find the query in system.query_log, then rewrite it, spill to disk, or change the JOIN."
 icon: Gauge
 ---
 
-`Code: 241. DB::Exception: Memory limit (for query) exceeded: would use X GiB (attempt to allocate chunk of Y bytes), maximum: Z GiB` is ClickHouse killing a single query because it crossed its **per-query** memory cap (`max_memory_usage`, applied per user profile). This is the most common `MEMORY_LIMIT_EXCEEDED` variant — for the server-wide version (message says `(total)` instead of `(for query)`), see [Fix "Memory limit (total) exceeded"](/guide/guides/memory-limit-total-exceeded).
+`Memory limit (for query) exceeded` (`Code: 241`, `MEMORY_LIMIT_EXCEEDED`) means one query crossed its own memory cap, `max_memory_usage`. Fix it by rewriting the query, spilling to disk, or switching the JOIN algorithm, and raise the limit only last.
 
-## Why it happens
+The full message reads `DB::Exception: Memory limit (for query) exceeded: would use X GiB (attempt to allocate chunk of Y bytes), maximum: Z GiB`. This is the most common `MEMORY_LIMIT_EXCEEDED` variant. If the message says `(total)` instead, the server-wide cap was hit; see [Fix "Memory limit (total) exceeded"](/guide/guides/memory-limit-total-exceeded).
+
+## What makes a query hit the per-query limit?
 
 A query's memory use is dominated by state it has to hold, not the size of the table it scans:
 
@@ -33,7 +36,7 @@ Wide partitions buffer rows per partition.
 </Accordion>
 </Accordions>
 
-## Diagnose
+## How do I find the query that failed?
 
 Find which queries actually hit the limit, and who's running the current heaviest ones:
 
@@ -65,7 +68,7 @@ ORDER BY memory_usage DESC
 LIMIT 20;
 ```
 
-## Fix
+## How do I fix it?
 
 <Tabs items={["Rewrite the query", "Spill to disk", "Change the JOIN algorithm", "Raise the limit"]}>
 <Tab value="Rewrite the query">
@@ -105,9 +108,23 @@ If the box has real headroom, raise the per-user cap in the user profile (`max_m
 ClickHouse's own [memory-limit-exceeded knowledge base entry](https://clickhouse.com/docs/knowledgebase/memory-limit-exceeded-for-query) has more on the per-query accounting model.
 </Callout>
 
-## See it in chmonitor
+## How do I see it in chmonitor?
 
 The [Queries](/guide/features/queries) feature's expensive-queries view ranks running and historical queries by memory, so you can catch the culprit before it fails again. Try it on the [live demo](https://dash.chmonitor.dev/expensive-queries-by-memory).
+
+## FAQ
+
+### What is the difference between "(for query)" and "(total)"?
+`(for query)` means a single query passed `max_memory_usage`. `(total)` means all queries, merges and caches together passed the server-wide `max_server_memory_usage`; see [Memory limit (total) exceeded](/guide/guides/memory-limit-total-exceeded).
+
+### Should I just raise max_memory_usage?
+Not first. Raise it only if the server has spare RAM, and check that the combined limit across concurrent queries still fits. Rewriting the query or spilling to disk is safer.
+
+### Does spilling to disk make the query fail less?
+Yes, but slower. Setting `max_bytes_before_external_group_by` and `max_bytes_before_external_sort` lets ClickHouse write intermediate state to disk instead of exceeding the limit. See [External GROUP BY](/guide/guides/external-group-by).
+
+### Which JOIN setting reduces memory?
+The default hash join keeps the right-hand table in memory. Set `join_algorithm` to `partial_merge` or `grace_hash` for a large right-hand table.
 
 ## Related
 

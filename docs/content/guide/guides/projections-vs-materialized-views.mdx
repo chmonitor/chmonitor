@@ -1,10 +1,11 @@
 ---
-title: "ClickHouse projections vs materialized views"
-description: A decision guide for choosing between a projection and a materialized view in ClickHouse — storage, query rewriting, JOIN support, lifecycle coupling, and diagnostic SQL.
+title: Projections vs materialized views
+seoTitle: "ClickHouse Projections vs Materialized Views"
+description: "Choose between a ClickHouse projection and a materialized view: compare storage, query rewrite, JOINs, lifecycle and write cost, with diagnostic SQL."
 icon: Boxes
 ---
 
-Part of the [ClickHouse query optimization guide](/guide/guides/clickhouse-query-optimization).
+Use a projection to speed up a few query shapes on one table without changing the SQL. Use a materialized view when you need JOINs, a different engine or retention, or a separate target table. For the plain `VIEW` case, see [VIEW vs materialized view vs projection](/guide/guides/view-vs-materialized-view).
 
 Both projections and materialized views pre-compute data so a query doesn't have
 to scan and aggregate raw rows every time. They solve overlapping problems with
@@ -119,6 +120,7 @@ automatically.
 
 <Cards>
 <Card title="ClickHouse query optimization (pillar)" href="/guide/guides/clickhouse-query-optimization" description="The full map of six optimization areas." />
+<Card title="VIEW vs materialized view vs projection" href="/guide/guides/view-vs-materialized-view" description="The vocabulary page: why an ordinary VIEW does not speed anything up." />
 <Card title="Skip indices guide" href="/guide/guides/skip-indices-guide" description="A lighter-weight alternative when you just need granule pruning, not pre-aggregation." />
 <Card title="External GROUP BY" href="/guide/guides/external-group-by" description="What to do before the rollup is built, when the raw aggregation still runs out of memory." />
 <Card title="Tables" href="/guide/features/tables" description="Storage and replication across every database, including the Projections view." />

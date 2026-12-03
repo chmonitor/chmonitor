@@ -1,9 +1,9 @@
 ---
-description: The AI Agent turns natural language into ClickHouse insights using read-only tools, expert skills, and plan-and-verify reasoning.
+title: AI Agent
+seoTitle: ClickHouse AI agent for natural-language queries
+description: Ask questions about your ClickHouse cluster in plain language. The AI agent runs read-only tools, loads expert skills, and plans before it answers.
 icon: Bot
 ---
-
-# AI Agent
 
 The AI Agent turns natural language into ClickHouse insights. Ask a question and the agent plans a series of read-only tool calls — querying system tables, inspecting schema, comparing hosts, spotting anomalies — then streams back a concise answer with optional inline charts.
 
@@ -155,7 +155,7 @@ demo-host and MCP restrictions still apply. See
   <Card
     title="Store Backends"
     href="/guide/ai-agent/conversation-history/backends"
-    description="Per-backend setup: D1, ClickHouse, Postgres, AgentState, and more."
+    description="Per-backend setup: AgentState, D1, Postgres, and memory."
   />
 </Cards>
 
@@ -525,3 +525,25 @@ options:
    the dashboard's own query-monitoring pages, and gate access accordingly
    (`CHM_FEATURE_AGENT_ACCESS=authenticated`, MCP auth via `CHM_API_KEY_SECRET`
    / Clerk — see [MCP Server](#mcp-server)).
+
+## FAQ
+
+### How do I enable the AI agent?
+
+Set `LLM_API_KEY` to a provider key, then open `/agents` in the dashboard, pick a host, and ask a question. Other settings are optional. See [Configuration](/guide/ai-agent/configuration).
+
+### Can the agent change or delete data?
+
+No. It runs read-only queries as the same ClickHouse user as the dashboard. The control tools (`kill_query`, `kill_mutation`, `optimize_table`) are on for self-hosted and off in cloud. Set `AGENT_ENABLE_CONTROL_TOOLS=false` to turn them off.
+
+### Which ClickHouse user does the agent use?
+
+The one configured as `CLICKHOUSE_USER`, so it can only see what that user can see. Create a restricted read-only user for the connection. See [Least-privilege ClickHouse user](#least-privilege-clickhouse-user-for-the-agentmcp).
+
+### How do I require sign-in to use the agent?
+
+Set `CHM_FEATURE_AGENT_ACCESS=authenticated`. The default is `public`.
+
+### Where do LLM API keys go?
+
+Keep them in server-side variables such as `LLM_API_KEY`, never in `VITE_*` variables, which are baked into browser JavaScript. A BYOK key sent on a request is used for that request only and is never stored. For more answers, see the [FAQ](/reference/faq).

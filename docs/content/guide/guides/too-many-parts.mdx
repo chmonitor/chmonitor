@@ -1,12 +1,15 @@
 ---
 title: Fix "Too many parts"
-description: Diagnose and fix ClickHouse's "Too many parts" error — why inserts get throttled, system.parts diagnostic queries, insert batching, and merge-tree tuning.
+seoTitle: 'ClickHouse "Too many parts" error: causes and fix'
+description: "Fix ClickHouse 'Too many parts' (Code 252): why inserts get throttled, how to find the partition near the limit, and how to batch inserts and partition."
 icon: Layers
 ---
 
-`Code: 252. DB::Exception: Too many parts (N). Merges are processing significantly slower than inserts` means ClickHouse has stopped accepting new `INSERT`s into a table because the background merge process can't combine data parts as fast as they're being created. It hits everyone from small side projects to large production clusters — it's the single most common MergeTree failure.
+`Too many parts` (`Code: 252`) means one partition has more active data parts than ClickHouse allows, so it first delays and then rejects `INSERT`s into that table. The usual fix is to send fewer, larger inserts and use a coarser partition key.
 
-## Why it happens
+The full message reads `DB::Exception: Too many parts (N). Merges are processing significantly slower than inserts`. This page covers the insert side (batching and partitioning). If your inserts are already batched, the merges are the bottleneck: see [Merges slower than inserts](/guide/guides/merges-slower-than-inserts).
+
+## What causes "Too many parts"?
 
 Every `INSERT` creates at least one new data part per partition. Background merges continuously combine small parts into larger ones so reads stay fast. When inserts outpace merges, the part count climbs until ClickHouse protects itself:
 
@@ -21,24 +24,25 @@ Every `INSERT` creates at least one new data part per partition. Background merg
 - **Over-partitioned tables.** A partition key with too many distinct values (for example `PARTITION BY (toDate(ts), user_id)` instead of just `toDate(ts)`) multiplies the number of parts per insert.
 - **Merges genuinely falling behind.** Slow disks, an undersized merge pool, or a burst of large mutations can make merges the bottleneck even with a sane insert pattern — see [Merges slower than inserts](/guide/guides/merges-slower-than-inserts) for that root cause.
 
-## Diagnose
+## How do I find the table that is close to the limit?
 
-Find which tables are closest to the throttle. ClickHouse starts delaying inserts at `parts_to_delay_insert` (default 3000 active parts in one partition) and rejects them outright at `parts_to_throw_insert` (default 3000 as well on recent versions, historically higher):
+Both limits apply to active parts in a single partition. On recent ClickHouse versions, inserts start being delayed at `parts_to_delay_insert` (default 1000) and are rejected at `parts_to_throw_insert` (default 3000). Older versions used much lower defaults (150 and 300). Rank partitions by active parts:
 
 ```sql
 SELECT
     database,
     table,
+    partition,
     count() AS active_parts,
     max(modification_time) AS last_part_created
 FROM system.parts
 WHERE active
-GROUP BY database, table
+GROUP BY database, table, partition
 ORDER BY active_parts DESC
 LIMIT 20;
 ```
 
-`active_parts` above 1,000–2,000 for any single table is worth investigating before it becomes an outage. To see whether merges are keeping pace, compare recent insert volume against merge volume from `system.part_log`:
+An `active_parts` count that approaches `parts_to_delay_insert` for any partition is worth investigating before it becomes an outage. To see whether merges are keeping pace, compare recent insert volume against merge volume from `system.part_log`:
 
 ```sql
 SELECT
@@ -52,13 +56,13 @@ GROUP BY event_type;
 
 A `NewPart` count far higher than `MergeParts` over the same window confirms inserts are outrunning merges.
 
-## Fix
+## How do I fix it?
 
 <Steps>
 <Step>
 ### Batch inserts
 
-Send fewer, larger inserts instead of one row (or a handful of rows) at a time — ClickHouse is built for batches of thousands to tens of thousands of rows. If your producers can't batch client-side, enable [async inserts](https://clickhouse.com/docs/optimize/asynchronous-inserts) (`async_insert=1`) so the server batches for you.
+Send fewer, larger inserts instead of one row (or a handful of rows) at a time — ClickHouse is built for batches of thousands to tens of thousands of rows. If your producers can't batch client-side, enable [async inserts](https://clickhouse.com/docs/optimize/asynchronous-inserts) (`async_insert=1`) so the server batches for you (recent ClickHouse releases enable it by default; check `async_insert` in `system.settings`).
 </Step>
 <Step>
 ### Reduce partition cardinality
@@ -68,7 +72,7 @@ Re-check the partition key. `PARTITION BY toYYYYMM(date)` (monthly) or `toDate(d
 <Step>
 ### Give merges more headroom
 
-If the insert pattern is already sane, the merge pool may be undersized for your write rate — raise `background_pool_size` / `background_merge_scheduling_pool_size` (requires a restart). See [Merges slower than inserts](/guide/guides/merges-slower-than-inserts) for the full diagnostic.
+If the insert pattern is already sane, the merge pool may be undersized for your write rate — raise `background_pool_size` and `background_merges_mutations_concurrency_ratio` in the server config. See [Merges slower than inserts](/guide/guides/merges-slower-than-inserts) for the full diagnostic.
 </Step>
 </Steps>
 
@@ -76,9 +80,23 @@ If the insert pattern is already sane, the merge pool may be undersized for your
 Increasing `parts_to_throw_insert` / `parts_to_delay_insert` makes the error message go away without fixing the underlying imbalance — merges keep falling further behind until queries slow down anyway. Treat it as a temporary buffer while you fix the insert pattern or merge capacity, not the fix itself.
 </Callout>
 
-## See it in chmonitor
+## How do I see it in chmonitor?
 
 The [Tables](/guide/features/tables) page shows live active-part counts per table, sorted so the tables closest to the throttle surface first — no need to run the query above by hand. Try it on the [live demo](https://dash.chmonitor.dev/tables-overview).
+
+## FAQ
+
+### What does "Too many parts" (Code 252) mean?
+ClickHouse rejected an `INSERT` because a partition holds more active parts than `parts_to_throw_insert` allows. Background merges are not combining parts as fast as inserts create them.
+
+### What are the default limits?
+On recent versions `parts_to_delay_insert` is 1000 and `parts_to_throw_insert` is 3000, counted per partition. Check `system.merge_tree_settings` on your server, because older versions used 150 and 300.
+
+### Should I raise parts_to_throw_insert?
+Only as a short buffer while you fix the cause. A higher limit hides the error but merges keep falling behind, and queries slow down as the part count grows.
+
+### How is this different from "Merges are processing significantly slower than inserts"?
+It is the same error. This page fixes the insert pattern; [Merges slower than inserts](/guide/guides/merges-slower-than-inserts) finds the merge-side bottleneck.
 
 ## Related
 

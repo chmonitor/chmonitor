@@ -1,10 +1,11 @@
 ---
-description: Ingest Alertmanager, Datadog, and generic webhook events into chmonitor — normalized, de-duplicated, retained ~30 days, and optionally re-emitted to your outbound alert routes.
-icon: Inbox
 title: Inbound Events
+seoTitle: Alertmanager and Datadog webhook ingest
+description: Send Alertmanager, Datadog or generic webhook events to chmonitor. They are normalized, de-duplicated, kept about 30 days, and can be re-sent.
+icon: Inbox
 ---
 
-Point Alertmanager, Datadog, or any generic webhook at chmonitor and see the events on one page — normalized into a common shape, de-duplicated, and optionally re-emitted to your existing outbound alert channels. This lets chmonitor sit inside your existing alerting mesh instead of replacing it.
+To see Alertmanager, Datadog, or generic webhook events in chmonitor, POST them to `/api/events/ingest` with a bearer token. Events are normalized into one shape, de-duplicated, shown on the `/inbound-events` page, and optionally re-emitted to your outbound alert channels.
 
 <TypeTable
   type={{
@@ -113,3 +114,8 @@ receivers:
 | `401` | Missing or wrong bearer token. |
 | `413` | Body larger than 256 KB. |
 | `503` | `CHM_EVENTS_INGEST_TOKEN` is not configured. |
+
+## Related
+
+- [Health](/guide/features/health): outbound alert channels and routes that inbound events can be re-emitted to.
+- [Alerting to Slack and Discord](/guide/guides/alerting-slack-discord): webhook formats for outbound alerts.

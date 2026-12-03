@@ -1,10 +1,11 @@
 ---
 title: Store backends
-description: Per-backend setup for conversation history — AgentState, Cloudflare D1, Postgres, Memory, and Browser defaults.
+seoTitle: Agent conversation store: D1, Postgres, AgentState
+description: Set up the store for agent conversation history: AgentState, Cloudflare D1, Postgres, memory, or browser storage, with the auto-selection order.
 icon: Database
 ---
 
-Pick the conversation store that fits your platform. Each backend uses the same build-time flag and a runtime backend selector.
+Choose AgentState, Cloudflare D1, Postgres, or memory for agent conversation history. Each backend uses the same build-time flag, `CHM_FEATURE_CONVERSATION_DB`, and a runtime selector, `CONVERSATION_STORE_BACKEND`.
 
 <Callout type="info" title="Build-time flag required">
 All server-side backends require `CHM_FEATURE_CONVERSATION_DB=true` set **before** `pnpm run build`. Its client `VITE_FEATURE_CONVERSATION_DB` is derived from it at build time and baked into the bundle, so it cannot be changed without a rebuild. `CONVERSATION_STORE_BACKEND` is a runtime variable and can be set or changed without rebuilding.
@@ -98,7 +99,7 @@ Use only in development or tests.
 
 <Tab value="Browser">
 
-Default when `VITE_FEATURE_CONVERSATION_DB` is not `true` or when the user is unauthenticated. No server config needed. History is stored in browser localStorage. Clearing browser data loses history.
+Default when `CHM_FEATURE_CONVERSATION_DB` is not `true` or when the user is unauthenticated. No server config needed. History is stored in browser localStorage. Clearing browser data loses history.
 
 </Tab>
 

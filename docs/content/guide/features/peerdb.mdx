@@ -1,11 +1,12 @@
 ---
 updated: 2026-10-11
-description: Monitor PeerDB replication mirrors and peers from within chmonitor — read-only, proxied, no direct database access required.
+description: "Monitor PeerDB mirrors, peers, replication slot lag, and CDC batches from chmonitor. Read-only: the PeerDB API is proxied server-side, nothing is mutated."
 icon: Replace
 title: PeerDB
+seoTitle: PeerDB replication monitoring dashboard
 ---
 
-Monitor PeerDB replication mirrors and peers without leaving chmonitor — an optional, read-only integration that proxies the PeerDB API server-side.
+chmonitor can monitor PeerDB replication mirrors and peers: set `PEERDB_API_URL` and a read-only PeerDB section appears in the navigation. The integration is optional and proxies the PeerDB API server-side.
 
 <TypeTable
   type={{
@@ -214,6 +215,9 @@ Any PeerDB API call that would mutate state (create/delete/pause/resume mirrors 
 ## Related
 
 <Cards>
+  <Card title="Postgres" href="/guide/features/postgres" description="Monitor the Postgres source behind your PeerDB mirrors." />
+  <Card title="User connections" href="/guide/features/user-connections" description="Attach a PeerDB deployment to a saved connection." />
+  <Card title="AI agent" href="/guide/ai-agent" description="The get_peerdb_mirror_status tool and PeerDB insights." />
   <Card title="Feature permissions" href="/operate/advanced/feature-permissions" description="Gate or disable features per section." />
   <Card title="PeerDB documentation" href="https://docs.peerdb.io" description="Upstream reference for PeerDB mirrors and peers." />
 </Cards>

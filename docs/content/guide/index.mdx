@@ -1,10 +1,13 @@
 ---
 title: Introduction
-description: A read-only ClickHouse monitoring dashboard with an AI agent and MCP server — deploy on Docker, Kubernetes, or Cloudflare Workers.
+seoTitle: "chmonitor: open-source ClickHouse monitoring"
+description: chmonitor is an open-source, read-only ClickHouse monitoring dashboard with an AI agent and MCP server. Run it on Docker, Kubernetes, or Workers.
 icon: BookOpen
 ---
 
-chmonitor is a client-rendered ClickHouse monitoring dashboard. It reads from your ClickHouse `system.*` tables and renders query performance, storage, cluster health, and operational metrics directly in the browser. It does not SSR your ClickHouse data and writes nothing to the database except optional self-tracking events. An AI agent answers natural-language questions about your cluster, and an MCP server exposes the same monitoring tools to external AI clients.
+chmonitor is an open-source ClickHouse monitoring dashboard. It reads your `system.*` tables and shows query performance, storage, cluster health, and operational metrics. It is read-only by default, and an AI agent and an MCP server answer questions about your cluster.
+
+The dashboard is client-rendered: it does not server-render your ClickHouse data, and it writes nothing to the database except optional self-tracking events.
 
 <Mermaid chart={`graph LR
   A[Browser] -->|fetch| B[chmonitor]
@@ -81,5 +84,20 @@ chmonitor does not manage schema, run DDL, or modify ClickHouse configuration. O
     title="Local development"
     href="/guide/getting-started/local"
     description="Run the dashboard from source with hot reload."
+  />
+  <Card
+    title="chmonitor Cloud"
+    href="/guide/getting-started/cloud-signup"
+    description="Skip the install and use the hosted dashboard."
+  />
+  <Card
+    title="Troubleshooting"
+    href="/guide/guides/troubleshooting"
+    description="Fix connection, auth, and empty-page problems."
+  />
+  <Card
+    title="FAQ"
+    href="/reference/faq"
+    description="Short answers to common questions."
   />
 </Cards>

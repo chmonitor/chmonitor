@@ -1,10 +1,11 @@
 ---
-description: Monitor a Postgres database alongside your ClickHouse clusters — read-only query insights, running queries, and AI agent tools. Beta, free on every plan.
+description: "Monitor a Postgres database alongside ClickHouse: read-only query insights, live running queries, and AI agent tools. Beta, free on every plan."
 icon: Database
 title: Postgres
+seoTitle: Monitor PostgreSQL queries next to ClickHouse
 ---
 
-chmonitor can monitor a Postgres database the same way it monitors ClickHouse: read-only, no agent to install, from the same dashboard. This is a **beta** feature — off by default, free on every plan (including self-hosted) while it stabilizes.
+To monitor Postgres with chmonitor, set `CHM_FEATURE_POSTGRES_SOURCE=true` and add a Postgres connection. You get read-only Query Insights and Running Queries in the same dashboard as ClickHouse, with no agent to install. This is a **beta** feature, off by default and free on every plan (including self-hosted) while it stabilizes.
 
 <Callout type="warn" title="Beta">
 Postgres support is new. Expect rough edges, and treat the feature flag as "on for evaluation," not "on for every production cluster" just yet.

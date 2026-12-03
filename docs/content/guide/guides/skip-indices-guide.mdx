@@ -1,10 +1,11 @@
 ---
-title: "ClickHouse skip indices: the complete secondary index guide"
-description: minmax, set, bloom_filter, and tokenbf_v1 skip indices explained — what each is for, how GRANULARITY works, and the diagnostic SQL to verify one is actually firing.
+title: Skip indices guide
+seoTitle: "ClickHouse Skip Indices: Secondary Index Guide"
+description: "Pick a ClickHouse skip index (minmax, set, bloom_filter, tokenbf_v1), tune GRANULARITY, and confirm with EXPLAIN that the index prunes granules."
 icon: ListChecks
 ---
 
-Part of the [ClickHouse query optimization guide](/guide/guides/clickhouse-query-optimization).
+A ClickHouse skip index stores a small summary per block of granules (a min/max range, a set of values, or a bloom filter) so queries can skip blocks that cannot match. Confirm it works with `EXPLAIN indexes = 1`.
 
 ClickHouse "secondary indices" don't work like a B-tree in Postgres or MySQL.
 They're **data-skipping indices**: for each block of granules, ClickHouse stores

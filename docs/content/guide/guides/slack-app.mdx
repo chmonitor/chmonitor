@@ -1,12 +1,13 @@
 ---
 title: Slack app
-description: Install the native chmonitor Slack app — OAuth setup, the /chmonitor slash command (status, read-only query, alerts), a Home tab, and Acknowledge buttons on alert messages.
+seoTitle: ClickHouse Slack app and /chmonitor command
+description: Install the chmonitor Slack app for ClickHouse: OAuth setup, the /chmonitor slash command, a Home tab, and Acknowledge buttons on alerts.
 icon: MessageSquare
 ---
 
-The **native Slack app** brings chmonitor into Slack: a `/chmonitor` slash
-command, a Home tab summary, and an **Acknowledge** button on alert messages —
-so on-call can triage from where they already are.
+The chmonitor Slack app lets you check ClickHouse from Slack. Install it from a
+manifest, set the `SLACK_*` variables, and you get a `/chmonitor` slash command,
+a Home tab summary, and an **Acknowledge** button on alert messages.
 
 The app is **optional** and **off by default**. With no Slack credentials set,
 every `/api/v1/slack/*` route is disabled and nothing else changes — self-hosted
@@ -94,9 +95,9 @@ the message**. So the **Acknowledge** button only reaches
 `HEALTH_ALERT_WEBHOOK_URL` belongs to **this** chmonitor Slack app (the one whose
 interactivity URL you set in step 1). If the webhook was created by a different
 or legacy Slack app, the button still renders but the click is routed elsewhere
-and the acknowledgement is never recorded. A future release will post alerts via
-the stored bot token to a chosen channel so ACK works regardless of which app
-owns the webhook.
+and the acknowledgement is never recorded. To avoid this, add a Slack channel id
+to the alert route so alerts post through this app's stored bot token. See
+[Slack app: one standing message](/guide/guides/alerting-slack-discord#slack-app-one-standing-message-changes-in-its-thread).
 </Callout>
 
 ## Security notes
@@ -110,3 +111,9 @@ owns the webhook.
 - `/chmonitor query` is read-only (`readonly=2` — write queries blocked while
   per-query caps still apply — plus SELECT-only validation) and row/time capped,
   so it can never mutate your cluster.
+
+## Related
+
+- [Alerting to Slack and Discord](/guide/guides/alerting-slack-discord): plain incoming-webhook alerts and the channel id route.
+- [Health alerts on Kubernetes](/guide/guides/health-alerts-kubernetes): Helm CronJob setup for the health sweep.
+- [Health](/guide/features/health): the checks and thresholds that trigger alerts.

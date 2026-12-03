@@ -1,10 +1,11 @@
 ---
-title: Capabilities
-description: Full reference for the agent's 32+ tools, 18 expert skills, plan-and-verify mode, and worked example questions.
+title: Agent capabilities
+seoTitle: ClickHouse AI agent tools and skills
+description: Every tool and expert skill the ClickHouse AI agent can use, how plan-and-verify works, and example questions to ask it.
 icon: Sparkles
 ---
 
-The agent exposes a small set of **powerful primitives** (36 tools, plus 3 env-gated control tools, 4 env-gated cross-source Postgres tools, and 2 env-gated PeerDB tools). Anything without a dedicated tool is done by writing SQL with the `query` tool, guided by a **skill** recipe — or by asking `search_tools` which tool fits. You never call tools directly — the agent picks and chains them automatically.
+The ClickHouse AI agent works through a small set of tools and 20 expert skills, and picks and chains them for you. It exposes a small set of **powerful primitives** (36 tools, plus 3 env-gated control tools, 4 env-gated cross-source Postgres tools, and 2 env-gated PeerDB tools). Anything without a dedicated tool is done by writing SQL with the `query` tool, guided by a **skill** recipe — or by asking `search_tools` which tool fits. You never call tools directly — the agent picks and chains them automatically.
 
 ## Tools
 

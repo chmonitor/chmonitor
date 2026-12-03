@@ -1,13 +1,14 @@
 ---
-title: Proxy auth — Cloudflare Access + Tunnel
-description: Put chmonitor behind Cloudflare Access with a Cloudflare Tunnel — Zero Trust login, signed JWT verification, no shared secret needed.
+title: 'Proxy auth — Cloudflare Access + Tunnel'
+seoTitle: 'ClickHouse dashboard SSO with Cloudflare Access'
+description: 'Put chmonitor behind Cloudflare Access and a Cloudflare Tunnel for Zero Trust login, using the proxy auth provider with signed JWT verification.'
 icon: Cloud
 ---
 
 Cloudflare Access sits in front of chmonitor and does the real login (SSO, email OTP, GitHub/Google, etc.). It signs every authenticated request with a `Cf-Access-Jwt-Assertion` JWT. chmonitor's `proxy` auth provider verifies that JWT cryptographically against your team's JWKS — there is no shared secret to manage, the signature itself is the proof.
 
 <Callout type="info" title="When to pick this path">
-Use this when you already run (or want) Cloudflare Zero Trust, don't want to run your own OIDC/ForwardAuth service, and are fine exposing chmonitor to the internet only through a Cloudflare Tunnel (no inbound ports opened).
+Use this when you already run (or want) Cloudflare Zero Trust, don't want to run your own OIDC/ForwardAuth service, and are fine exposing chmonitor to the internet only through a Cloudflare Tunnel (no inbound ports opened). Compare this setup with the other two in [Proxy & SSO auth setup](/guide/guides/proxy-auth-setup).
 </Callout>
 
 <Mermaid chart={`flowchart LR
@@ -165,7 +166,7 @@ The whole security model rests on `Cf-Access-Jwt-Assertion` only ever arriving f
 The agent chat streams its response as a long-lived HTTP request (SSE-style, not a websocket upgrade). Cloudflare Tunnel and Access both pass through streaming responses transparently — Access checks the JWT once, at the start of the request, not per chunk. No special `ingress` config is required beyond the standard `service: http://...` entry above. If you see the chat stall or truncate, check chmonitor's own request timeout config rather than the tunnel.
 </Accordion>
 <Accordion title="No sign-in button appears in the chmonitor header">
-That's expected — `VITE_AUTH_PROVIDER` does not need to be set for the `proxy` provider. Access handles the login page entirely outside chmonitor's UI, so chmonitor never renders its own sign-in button for this path.
+That's expected. With `CHM_AUTH_PROVIDER=proxy` there is nothing else to set for the browser, and Access handles the login page entirely outside chmonitor's UI, so chmonitor never renders its own sign-in button for this path.
 </Accordion>
 </Accordions>
 

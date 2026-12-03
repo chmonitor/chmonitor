@@ -1,10 +1,11 @@
 ---
-description: Add personal ClickHouse connections in the browser with AES-256-GCM encrypted credentials and server-side proxy — no config changes needed.
+description: Add personal ClickHouse connections in the browser with AES-256-GCM encrypted credentials and a server-side proxy. No server config changes needed.
 icon: Globe
 title: Browser Connections
+seoTitle: Add ClickHouse connections in the browser
 ---
 
-Add personal ClickHouse connections directly in your browser and query them through the chmonitor proxy — without touching server config.
+Browser Connections let you add a personal ClickHouse host from the header connection selector. Credentials stay AES-256-GCM encrypted in your browser's localStorage, and every query goes through the chmonitor proxy, so no server config changes are needed.
 
 <TypeTable
   type={{
@@ -91,6 +92,7 @@ Credentials are encrypted in browser localStorage, but XSS on the dashboard coul
 
 <Cards>
   <Card title="User Connections (Server Storage)" href="/guide/features/user-connections" description="Sync personal connections across devices with Clerk." />
+  <Card title="Connection errors" href="/guide/guides/connection-errors" description="Fix failed Test connection results." />
   <Card title="Getting started" href="/guide/getting-started" description="Install and connect chmonitor to ClickHouse." />
   <Card title="Authentication" href="/operate/authentication" description="Configure sign-in and access control." />
   <Card title="Settings reference" href="/reference/settings" description="Every configuration setting in one place." />

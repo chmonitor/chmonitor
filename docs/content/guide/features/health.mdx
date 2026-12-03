@@ -1,11 +1,12 @@
 ---
 updated: 2026-10-11
-description: At-a-glance cluster health dashboard with automated headless health-sweep alerts via webhook and Cloudflare Cron.
-icon: HeartPulse
 title: Health
+seoTitle: ClickHouse cluster health checks and alerts
+description: Check ClickHouse cluster health in one grid (replication, merges, disks, errors) and send webhook alerts from a scheduled health sweep.
+icon: HeartPulse
 ---
 
-Get a single status grid of cluster health across replication, merges, errors, disks, load, and parts — plus a headless sweep endpoint that fires webhook alerts on a schedule.
+The Health page shows one status grid for ClickHouse replication, merges, errors, disks, load, and parts. A headless sweep endpoint runs the same checks on a schedule and sends webhook alerts.
 
 <TypeTable
   type={{
@@ -251,7 +252,7 @@ peerdbRules:
     muteUntil: 2026-10-12T06:00:00Z
 ```
 
-**`routing.yaml`** declares routes. `provider` is `webhook`, `pagerduty`,
+**`routing.yaml`** declares routes. Names such as `CHM_ROUTE_PAGERDUTY_KEY` and `CHM_WEBHOOK_OPS_CHAT_URL` in the examples below are placeholders you choose; `secretEnv`, `urlEnv` and `headersEnv` can point at any variable you set. `provider` is `webhook`, `pagerduty`,
 `telegram`, `ntfy`, `pushover` or `matrix`; `matchRule` and `matchHost` default
 to `*` and accept globs. `secretEnv` names the variable holding the webhook URL,
 PagerDuty routing key, Telegram bot token, ntfy token (optional), Pushover app
@@ -649,6 +650,9 @@ Subscriptions live in the `report_subscriptions` D1 table (owner-scoped, like al
 ## Related
 
 <Cards>
+  <Card title="Alerting to Slack and Discord" href="/guide/guides/alerting-slack-discord" description="Create the webhook and tune noise control." />
+  <Card title="Health alerts on Kubernetes" href="/guide/guides/health-alerts-kubernetes" description="Helm CronJob setup for the health sweep." />
+  <Card title="Slack app" href="/guide/guides/slack-app" description="The /chmonitor slash command and Acknowledge buttons." />
   <Card title="Metrics" href="/guide/features/metrics" description="Live counters, async metrics, and CPU profiling." />
   <Card title="Tables" href="/guide/features/tables" description="TTL & Partitions inventory and storage pages." />
   <Card title="DBA workflows" href="/guide/guides/dba-workflows" description="TTL inventory, schema compare, and recommend-only advisor." />

@@ -1,10 +1,11 @@
 ---
 title: Conversation history
-description: How agent chat history works, how to enable server-side persistence, and which authentication is required.
+seoTitle: ClickHouse AI agent chat history storage
+description: Agent chat history is stored in the browser by default. Enable server-side persistence with CHM_FEATURE_CONVERSATION_DB and sign-in.
 icon: MessagesSquare
 ---
 
-Agent chat history is stored in **browser localStorage** by default — no server setup needed. Enable server-side persistence when you want history shared across devices, preserved after a browser clear, or visible to multiple users.
+Agent chat history is stored in **browser localStorage** by default, with no server setup. To share history across devices or keep it after a browser clear, set `CHM_FEATURE_CONVERSATION_DB=true` before the build and sign in with Clerk.
 
 ## How persistence works
 
@@ -105,7 +106,7 @@ Get an API key at [agentstate.app](https://agentstate.app).
 
 ### Set build-time variables
 
-The client `VITE_*` values are derived from these:
+These are the canonical `CHM_*` names. The client `VITE_*` values are derived from them at build time:
 
 ```bash
 CHM_FEATURE_CONVERSATION_DB=true

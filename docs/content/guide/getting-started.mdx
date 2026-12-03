@@ -1,10 +1,11 @@
 ---
 title: Getting started
-description: Run chmonitor against your ClickHouse instance in minutes — three environment variables and one command, via Docker or from source.
+seoTitle: "Get started: ClickHouse monitoring with Docker"
+description: "Run chmonitor against your ClickHouse instance in minutes: set CLICKHOUSE_HOST, USER and PASSWORD, then start it with Docker or from source."
 icon: Rocket
 ---
 
-Point chmonitor at an existing ClickHouse instance and you have a dashboard. You need three environment variables and one command. Pick Docker for the fastest path, or run from source to develop against it.
+To monitor ClickHouse with chmonitor, set `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, and `CLICKHOUSE_PASSWORD`, then run one Docker command. You can also run it from source with `pnpm run dev`.
 
 ## Prerequisites
 
@@ -92,7 +93,7 @@ CLICKHOUSE_PASSWORD=your-password
 pnpm run dev
 ```
 
-Open [http://localhost:3001](http://localhost:3001).
+Open [http://localhost:3000](http://localhost:3000).
 
 </Step>
 
@@ -117,6 +118,26 @@ The overview page should render metrics right away. If pages are empty or show e
 <Callout type="warn" title="Empty pages or connection errors">
 An empty overview usually means the dashboard reached ClickHouse but the user lacks grants, or the connection itself failed. Verify the user has `SELECT` on `system.*` ([ClickHouse user & grants](/guide/getting-started/clickhouse-requirements)), then confirm `CLICKHOUSE_HOST` is reachable from the container or process.
 </Callout>
+
+## FAQ
+
+### Do I need to install anything on my ClickHouse server?
+
+No. chmonitor connects over the HTTP interface and runs `SELECT` queries on `system.*`, so there is no agent or plugin to install. Create a read-only user as described in [ClickHouse user & grants](/guide/getting-started/clickhouse-requirements).
+
+### Can I monitor more than one ClickHouse host?
+
+Yes. Set `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, and `CLICKHOUSE_PASSWORD` to comma-separated lists, and pick the host with `?host=0`, `?host=1`, and so on. See [Local development](/guide/getting-started/local#configure-clickhouse-hosts) for the full variable list.
+
+### Why are some pages empty?
+
+Usually the user lacks `SELECT` on `system.*`, or a system log table such as `query_log` is disabled. Check the grants first, then [enable the system tables](/guide/getting-started/clickhouse-enable-system-tables).
+
+### Is there a hosted version?
+
+Yes. [chmonitor Cloud](/guide/getting-started/cloud-signup) runs the same dashboard with a free read-only demo cluster and your own connections after sign-in.
+
+More answers are in the [FAQ](/reference/faq).
 
 ## Related
 

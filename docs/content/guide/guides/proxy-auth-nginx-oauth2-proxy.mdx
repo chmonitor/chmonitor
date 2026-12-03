@@ -1,13 +1,14 @@
 ---
-title: Proxy auth — nginx + oauth2-proxy
-description: Run oauth2-proxy alongside nginx for a self-hosted OIDC login in front of chmonitor, using nginx's auth_request to gate every request.
+title: 'Proxy auth — nginx + oauth2-proxy'
+seoTitle: 'ClickHouse dashboard SSO with nginx oauth2-proxy'
+description: 'Add a self-hosted OIDC login in front of chmonitor with nginx auth_request and oauth2-proxy, using the trusted provider for full user profiles.'
 icon: Server
 ---
 
 [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) handles the OIDC login flow (Google, GitHub, Okta, Dex, Keycloak, any OIDC provider) and, once a session cookie is valid, emits identity headers on an internal auth-check endpoint. nginx uses `auth_request` to call that endpoint on every request; if it returns `200`, nginx copies the identity headers onto the real request to chmonitor along with a shared secret. chmonitor's `trusted` auth provider reads those headers into a full user profile (name, email, avatar, groups) and gates access on the shared secret.
 
 <Callout type="info" title="When to pick this path">
-Use this when you're already running nginx (or nginx-ingress) and want a self-hosted OIDC login without Cloudflare, and you want more than a bare identity — group-based access gating, display name, and avatar in the chmonitor UI.
+Use this when you're already running nginx (or nginx-ingress) and want a self-hosted OIDC login without Cloudflare, and you want more than a bare identity — group-based access gating, display name, and avatar in the chmonitor UI. Compare this setup with the other two in [Proxy & SSO auth setup](/guide/guides/proxy-auth-setup).
 </Callout>
 
 <Mermaid chart={`sequenceDiagram

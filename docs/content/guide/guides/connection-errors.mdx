@@ -1,10 +1,11 @@
 ---
-title: Connection errors
-description: Fix "Test connection" failures in chmonitor — host not allowed, invalid URL, authentication failed, missing permissions, DNS, refused, TLS, and timeout errors.
+title: 'Connection errors'
+seoTitle: 'Fix ClickHouse connection errors in chmonitor'
+description: 'Fix ClickHouse "Test connection" failures in chmonitor: host not allowed, invalid URL, auth failed, missing grants, DNS, refused, TLS and timeout.'
 icon: PlugZap
 ---
 
-When you add a ClickHouse host and click **Test connection**, the dashboard classifies any failure into one of the kinds below and links you straight here. Find your error and follow the fix.
+A **Test connection** failure in chmonitor means the dashboard could not reach your ClickHouse host, log in, or read the system tables. Find the message you saw below; each one has a cause and a fix. The dashboard classifies every failure into one of these kinds and links you straight here.
 
 <Mermaid chart={`flowchart TD
   Test["Test connection"] --> Reach{"Host reachable?"}
@@ -172,6 +173,22 @@ echo 'SELECT version()' | curl "https://host:8443/?user=monitoring&password=…"
 </Callout>
 
 For **private** clusters, [self-host chmonitor](/operate/deploy/self-host) — the same dashboard, with no public-network requirement.
+
+## FAQ
+
+### Why does Test connection fail for localhost or a private IP on chmonitor Cloud?
+The hosted Cloud blocks private, internal and loopback addresses to prevent SSRF, so it can only reach public endpoints. To monitor a private cluster, [self-host chmonitor](/operate/deploy/self-host) inside your network.
+
+### Which ClickHouse port and URL should I use?
+Use a full URL with the scheme and port: `https://host:8443` for HTTPS or `http://host:8123` for plain HTTP. See [Connection presets](/reference/connection-presets).
+
+### What permissions does the chmonitor user need?
+At minimum `SELECT` on `system.*`. A missing grant shows as "Not enough permissions" (Code 497); the grants are in [ClickHouse requirements](/guide/getting-started/clickhouse-requirements).
+
+### How do I connect a cluster behind a firewall?
+Use a Cloudflare Tunnel, because Cloud has no single IP to allowlist. Setup steps are in [Connect a firewalled ClickHouse](/guide/guides/connect-firewalled-clickhouse).
+
+More answers are in the [FAQ](/reference/faq) and [Troubleshooting](/guide/guides/troubleshooting).
 
 ## Related
 
