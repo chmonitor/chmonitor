@@ -91,7 +91,6 @@ src/lib/billing/retention-owner.test.ts
 src/lib/billing/subscription-store.test.ts
 src/lib/billing/user-subscription.test.ts
 src/lib/clickhouse-helpers.test.ts
-src/lib/cloud/reject-demo-host.test.ts
 src/lib/cloud/use-cloud-access-clerk.test.tsx
 src/lib/cloud/use-cloud-access.test.tsx
 src/lib/config/__tests__/resolver-consistency.test.ts
