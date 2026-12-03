@@ -111,6 +111,28 @@ describe('doc builders', () => {
     expect(withDate.dateModified).toBe('2026-11-02T10:00:00.000Z')
   })
 
+  test('TechArticle names author and publisher inline, not by @id', () => {
+    // Doc pages must not point at the home-page @id nodes: a validator cannot
+    // resolve them from a doc page. The project is spelled out in full.
+    const article = buildTechArticle({
+      title: 'Getting started',
+      url: 'https://docs.chmonitor.dev/guide/getting-started',
+    })
+    const project = {
+      '@type': 'Organization',
+      name: 'chmonitor',
+      url: 'https://chmonitor.dev',
+    }
+    expect(article.author).toEqual(project)
+    expect(article.publisher).toEqual(project)
+    expect(article.isPartOf).toEqual({
+      '@type': 'WebSite',
+      name: 'chmonitor docs',
+      url: 'https://docs.chmonitor.dev',
+    })
+    expect(JSON.stringify(article)).not.toContain('"@id"')
+  })
+
   test('sectionLabel mirrors the hero eyebrow', () => {
     expect(sectionLabel('guide')).toBe('Guide')
     expect(sectionLabel('release-notes')).toBe('Release notes')
