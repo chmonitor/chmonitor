@@ -55,11 +55,25 @@ describe('memory-breakdown (#4332)', () => {
     if (!('sql' in result) || !Array.isArray(result.sql)) {
       throw new Error('expected versioned sql')
     }
-    const [oldest, newest] = result.sql
-    expect(oldest.sql).not.toContain(
-      'CurrentMetric_MergesMutationsMemoryTracking'
-    )
+    const [oldest, middle, newest] = result.sql
+    for (const v of [oldest, middle]) {
+      expect(v.sql).not.toContain('CurrentMetric_MergesMutationsMemoryTracking')
+    }
     expect(newest.sql).toContain('CurrentMetric_MergesMutationsMemoryTracking')
+  })
+
+  test('servers before 23.8 reference no cache gauge columns (23.3 lacks them)', () => {
+    const result = systemCharts['memory-breakdown']({} as never)
+    if (!('sql' in result) || !Array.isArray(result.sql)) {
+      throw new Error('expected versioned sql')
+    }
+    const [oldest, middle] = result.sql
+    expect(oldest.since).toBe('1.0')
+    expect(oldest.sql).not.toMatch(
+      /CurrentMetric_(Mark|Uncompressed|Query)CacheBytes/
+    )
+    expect(oldest.sql).toContain('AS caches_memory')
+    expect(middle.sql).toContain('CurrentMetric_MarkCacheBytes')
   })
 })
 

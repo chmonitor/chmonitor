@@ -2,214 +2,378 @@
   "configs": [
     {
       "name": "access-grants",
-      "since": ["23.8", "26.7"]
+      "since": [
+        "23.8",
+        "26.7"
+      ]
     },
     {
       "name": "access-quota-limits",
-      "since": ["23.8", "24.8", "26.5"]
+      "since": [
+        "23.8",
+        "24.8",
+        "26.5"
+      ]
     },
     {
       "name": "access-quotas-usage",
-      "since": ["23.8", "24.8", "26.5"]
+      "since": [
+        "23.8",
+        "24.8",
+        "26.5"
+      ]
     },
     {
       "name": "access-replica-grants",
-      "since": ["23.8", "26.7"]
+      "since": [
+        "23.8",
+        "26.7"
+      ]
     },
     {
       "name": "background-schedule-pool",
-      "since": ["25.12"]
+      "since": [
+        "25.12"
+      ]
     },
     {
       "name": "background-schedule-pool-log",
-      "since": ["25.12"]
+      "since": [
+        "25.12"
+      ]
     },
     {
       "name": "blob-storage-log",
-      "since": ["23.11"]
+      "since": [
+        "23.11"
+      ]
     },
     {
       "name": "clusters-topology",
-      "since": ["23.3", "23.8", "24.3", "24.10"]
+      "since": [
+        "23.3",
+        "23.8",
+        "24.3",
+        "24.10"
+      ]
     },
     {
       "name": "detached-parts-triage",
-      "since": ["23.3", "24.3"]
+      "since": [
+        "23.3",
+        "24.3"
+      ]
     },
     {
       "name": "errors",
-      "since": ["23.8"]
+      "since": [
+        "23.8"
+      ]
     },
     {
       "name": "expensive-queries",
-      "since": ["23.8", "24.1", "26.6"]
+      "since": [
+        "23.8",
+        "24.1",
+        "26.6"
+      ]
     },
     {
       "name": "expensive-queries-by-memory",
-      "since": ["23.8", "24.1"]
+      "since": [
+        "23.8",
+        "24.1"
+      ]
     },
     {
       "name": "explorer-table-usage",
-      "since": ["22.8"]
+      "since": [
+        "22.8"
+      ]
     },
     {
       "name": "failed-queries",
-      "since": ["23.8", "24.1"]
+      "since": [
+        "23.8",
+        "24.1"
+      ]
     },
     {
       "name": "histogram-metrics",
-      "since": ["25.1"]
+      "since": [
+        "25.1"
+      ]
     },
     {
       "name": "history-queries",
-      "since": ["23.8", "24.1", "26.6"]
+      "since": [
+        "23.8",
+        "24.1",
+        "26.6"
+      ]
     },
     {
       "name": "kafka-consumers",
-      "since": ["22.8", "25.12"]
+      "since": [
+        "22.8",
+        "25.12"
+      ]
     },
     {
       "name": "keeper-changelogs",
-      "since": ["26.6"]
+      "since": [
+        "26.6"
+      ]
     },
     {
       "name": "keeper-cluster",
-      "since": ["26.6"]
+      "since": [
+        "26.6"
+      ]
     },
     {
       "name": "keeper-connection-log",
-      "since": ["25.8"]
+      "since": [
+        "25.8"
+      ]
     },
     {
       "name": "keeper-connections",
-      "since": ["22.11", "24.3", "24.8", "25.8", "26.3"]
+      "since": [
+        "22.11",
+        "24.3",
+        "24.8",
+        "25.8",
+        "26.3"
+      ]
     },
     {
       "name": "keeper-info",
-      "since": ["26.1"]
+      "since": [
+        "26.1"
+      ]
     },
     {
       "name": "keeper-log",
-      "since": ["23.3", "23.11"]
+      "since": [
+        "23.3",
+        "23.11"
+      ]
     },
     {
       "name": "keeper-overview",
-      "since": ["26.1"]
+      "since": [
+        "26.1"
+      ]
     },
     {
       "name": "keeper-snapshots",
-      "since": ["26.6"]
+      "since": [
+        "26.6"
+      ]
     },
     {
       "name": "latency-log",
-      "since": ["25.3"]
+      "since": [
+        "25.3"
+      ]
     },
     {
       "name": "memory-usage-baseline",
-      "since": ["23.8", "24.1"]
+      "since": [
+        "23.8",
+        "24.1"
+      ]
     },
     {
       "name": "merge-performance",
-      "since": ["19.1", "24.3"]
+      "since": [
+        "19.1",
+        "24.3"
+      ]
     },
     {
       "name": "merges",
-      "since": ["19.1", "21.11", "26.6"]
+      "since": [
+        "19.1",
+        "21.11",
+        "26.6"
+      ]
     },
     {
       "name": "mergetree-settings",
-      "since": ["23.3", "23.8"]
+      "since": [
+        "23.3",
+        "23.8"
+      ]
     },
     {
       "name": "mutations",
-      "since": ["19.1", "25.12", "26.2"]
+      "since": [
+        "19.1",
+        "25.12",
+        "26.2"
+      ]
     },
     {
       "name": "opentelemetry-spans",
-      "since": ["21.1"]
+      "since": [
+        "21.1"
+      ]
     },
     {
       "name": "part-info",
-      "since": ["19.1", "21.8", "26.1"]
+      "since": [
+        "19.1",
+        "21.8",
+        "26.1"
+      ]
     },
     {
       "name": "query-cache",
-      "since": ["23.3", "23.8"]
+      "since": [
+        "23.3",
+        "23.8"
+      ]
     },
     {
       "name": "query-condition-cache",
-      "since": ["25.3", "26.2"]
+      "since": [
+        "25.3",
+        "26.2"
+      ]
     },
     {
       "name": "query-detail",
-      "since": ["23.8", "24.1"]
+      "since": [
+        "23.8",
+        "24.1"
+      ]
     },
     {
       "name": "query-metric-log",
-      "since": ["24.5"]
+      "since": [
+        "24.5"
+      ]
     },
     {
       "name": "query-views-log",
-      "since": ["22.8", "23.2"]
+      "since": [
+        "22.8",
+        "23.2"
+      ]
     },
     {
       "name": "readonly-tables",
-      "since": ["19.1"]
+      "since": [
+        "19.1"
+      ]
     },
     {
       "name": "recent-merges",
-      "since": ["19.1", "23.8", "24.3"]
+      "since": [
+        "19.1",
+        "23.8",
+        "24.3"
+      ]
     },
     {
       "name": "running-queries",
-      "since": ["23.8", "26.6"]
+      "since": [
+        "23.8",
+        "26.6"
+      ]
     },
     {
       "name": "scheduler",
-      "since": ["25.4"]
+      "since": [
+        "25.4"
+      ]
     },
     {
       "name": "slow-queries",
-      "since": ["23.8", "24.1", "26.6"]
+      "since": [
+        "23.8",
+        "24.1",
+        "26.6"
+      ]
     },
     {
       "name": "slow-query-patterns",
-      "since": ["19.1", "24.1"]
+      "since": [
+        "19.1",
+        "24.1"
+      ]
     },
     {
       "name": "storage-policies",
-      "since": ["23.3", "23.8"]
+      "since": [
+        "23.3",
+        "23.8"
+      ]
     },
     {
       "name": "top-usage-columns",
-      "since": ["23.8", "24.1"]
+      "since": [
+        "23.8",
+        "24.1"
+      ]
     },
     {
       "name": "top-usage-tables",
-      "since": ["23.8", "24.1"]
+      "since": [
+        "23.8",
+        "24.1"
+      ]
     },
     {
       "name": "unused-projections",
-      "since": ["23.8"]
+      "since": [
+        "23.8"
+      ]
     },
     {
       "name": "users",
-      "since": ["23.8", "26.2"]
+      "since": [
+        "23.8",
+        "26.2"
+      ]
     },
     {
       "name": "users-basic",
-      "since": ["23.8", "26.2"]
+      "since": [
+        "23.8",
+        "26.2"
+      ]
     },
     {
       "name": "users-with-login",
-      "since": ["23.8", "26.2"]
+      "since": [
+        "23.8",
+        "26.2"
+      ]
     },
     {
       "name": "workloads",
-      "since": ["25.4"]
+      "since": [
+        "25.4"
+      ]
     }
   ],
-  "ltsVersions": ["23.3", "23.8", "24.3", "24.8", "25.8", "26.3", "26.8"],
+  "ltsVersions": [
+    "23.3",
+    "23.8",
+    "24.3",
+    "24.8",
+    "25.8",
+    "26.3",
+    "26.8"
+  ],
   "minimumSupportedVersion": "23.3",
-  "supportedMajorVersions": [23, 24, 25, 26]
+  "supportedMajorVersions": [
+    23,
+    24,
+    25,
+    26
+  ]
 }

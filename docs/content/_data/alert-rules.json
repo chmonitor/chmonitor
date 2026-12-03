@@ -2,14 +2,20 @@
   "compound": [
     {
       "category": "compound",
-      "depends": ["replication-lag", "readonly-replicas"],
+      "depends": [
+        "replication-lag",
+        "readonly-replicas"
+      ],
       "description": "Replication lag AND readonly replicas both firing at once — a stronger signal of a stuck/diverging replica than either metric alone.",
       "id": "replica-split-brain",
       "title": "Replica Split-Brain Risk"
     },
     {
       "category": "compound",
-      "depends": ["stuck-merges", "disk-usage"],
+      "depends": [
+        "stuck-merges",
+        "disk-usage"
+      ],
       "description": "Stuck merges AND high disk usage both firing at once — merges are likely stalled fighting for disk headroom rather than transient load.",
       "id": "merge-pressure",
       "title": "Merge Pressure"
@@ -156,7 +162,7 @@
       "link": null,
       "optional": true,
       "sampleLabel": "5 exceptions",
-      "sql": "SELECT coalesce(max(value) - min(value), 0) AS exception_count\nFROM merge('system', '^error_log')\nWHERE error = 'KEEPER_EXCEPTION'\n  AND event_time > now() - INTERVAL 1 HOUR",
+      "sql": "SELECT coalesce(sum(value), 0) AS exception_count\nFROM merge('system', '^error_log')\nWHERE error = 'KEEPER_EXCEPTION'\n  AND event_time > now() - INTERVAL 1 HOUR",
       "tableCheck": "system.error_log",
       "thresholds": {
         "critical": 20,
