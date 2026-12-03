@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.6](https://github.com/chmonitor/chmonitor/compare/chm-v0.1.5...chm-v0.1.6) (2026-12-03)
+
+
+### Bug Fixes
+
+* **cli:** keep logins stored before origin binding and warn once ([#4415](https://github.com/chmonitor/chmonitor/issues/4415)) ([a9d0292](https://github.com/chmonitor/chmonitor/commit/a9d029283c0d137331fec586464d00bbc2ecbd4d))
+* **cli:** print only text-delta events as answer text ([#4432](https://github.com/chmonitor/chmonitor/issues/4432)) ([f3d81ab](https://github.com/chmonitor/chmonitor/commit/f3d81ab839642b109a79a9b2f34a3e68939f9e84))
+* **cli:** report skipped doctor checks, fix audit export and SSE parsing, scope stored credentials ([#4365](https://github.com/chmonitor/chmonitor/issues/4365)) ([70284d8](https://github.com/chmonitor/chmonitor/commit/70284d858a3ca8bdbe254dee6da24ff32874a935))
+* **cli:** show how many diagnose checks ran when some were skipped ([#4433](https://github.com/chmonitor/chmonitor/issues/4433)) ([4b4863a](https://github.com/chmonitor/chmonitor/commit/4b4863a3e0e1afdc3809faab1890c2de05c948ea))
+* **cli:** strip userinfo from URLs that diagnose prints ([#4439](https://github.com/chmonitor/chmonitor/issues/4439)) ([79186ac](https://github.com/chmonitor/chmonitor/commit/79186acff4a988041613f6efad34cb1794f90c92))
+
 ## [0.1.5](https://github.com/chmonitor/chmonitor/compare/chm-v0.1.4...chm-v0.1.5) (2026-10-24)
 
 
