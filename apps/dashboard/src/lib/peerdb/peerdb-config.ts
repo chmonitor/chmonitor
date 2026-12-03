@@ -336,6 +336,8 @@ export async function peerdbFetch<T = unknown>(
     response = await fetch(url, {
       ...init,
       signal: controller.signal,
+      // Never follow redirects: the target was validated, a redirect hop is not.
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...init?.headers,

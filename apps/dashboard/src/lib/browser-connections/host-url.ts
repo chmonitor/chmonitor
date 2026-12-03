@@ -202,6 +202,9 @@ export function createHostValidationFetch(
     const pinningError = workerHostPinningError(fetchUrl)
     if (pinningError) throw new Error(pinningError)
 
+    // Only `fetchUrl` is validated below, so a redirect hop must never be followed.
+    init = { ...init, redirect: 'error' }
+
     const result = await resolveValidatedHostUrl(fetchUrl, resolveHostAddresses)
 
     if (typeof result === 'string') {

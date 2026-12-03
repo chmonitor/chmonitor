@@ -251,3 +251,24 @@ describe('validatePostgresHost — TCP SSRF guard', () => {
     ).not.toBeNull()
   })
 })
+
+describe('createHostValidationFetch — redirects are not followed', () => {
+  test('forces redirect: error on the dispatched request', async () => {
+    const originalFetch = globalThis.fetch
+    let seen: RequestInit | undefined
+    globalThis.fetch = (async (_i: unknown, init?: RequestInit) => {
+      seen = init
+      return new Response('ok')
+    }) as typeof fetch
+    // IP literal under the Workers branch: validated, then passed through.
+    process.env.CLOUDFLARE_WORKERS = '1'
+    try {
+      const fetchFn = createHostValidationFetch(async () => ['93.184.216.34'])
+      await fetchFn('http://93.184.216.34:8123/', { redirect: 'follow' })
+    } finally {
+      delete process.env.CLOUDFLARE_WORKERS
+      globalThis.fetch = originalFetch
+    }
+    expect(seen?.redirect).toBe('error')
+  })
+})

@@ -113,6 +113,8 @@ async function handlePost(request: Request): Promise<Response> {
   try {
     const response = await fetch(`${baseUrl}/v1/version`, {
       signal: controller.signal,
+      // Never follow redirects: only the submitted URL was validated.
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...buildPeerDBAuthHeader({ authScheme, secret }),

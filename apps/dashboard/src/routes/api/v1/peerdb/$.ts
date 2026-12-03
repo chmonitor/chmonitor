@@ -62,6 +62,8 @@ async function peerdbFetch(
       method: init?.method ?? 'GET',
       body: init?.body,
       signal: controller.signal,
+      // Never follow redirects: the target was validated, a redirect hop is not.
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...buildPeerDBAuthHeader(config),
