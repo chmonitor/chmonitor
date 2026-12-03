@@ -23,6 +23,7 @@ export function useConnectionFormActions({
   onEngineChange,
   resetTestStatus,
   peerdb,
+  initialHost,
 }: {
   form: ConnectionFormData
   setForm: Dispatch<SetStateAction<ConnectionFormData>>
@@ -35,6 +36,8 @@ export function useConnectionFormActions({
   onEngineChange?: (preset: ConnectionPreset) => void
   resetTestStatus: () => void
   peerdb: ReturnType<typeof usePeerdbConnection>
+  /** Host the form was opened with when editing; unset when adding. */
+  initialHost?: string
 }) {
   const handleChange =
     (field: keyof ConnectionFormData) =>
@@ -80,7 +83,12 @@ export function useConnectionFormActions({
   }
 
   const handleSave = async () => {
-    if (!isFormValid(form, isPostgres) || !peerdb.peerdbValid || saving) return
+    if (
+      !isFormValid(form, isPostgres, initialHost) ||
+      !peerdb.peerdbValid ||
+      saving
+    )
+      return
     setSaving(true)
     try {
       await onSave(
@@ -110,7 +118,7 @@ export function useConnectionFormActions({
     }
   }
 
-  const chFormValid = isFormValid(form, isPostgres)
+  const chFormValid = isFormValid(form, isPostgres, initialHost)
   const valid = chFormValid && peerdb.peerdbValid
 
   return {

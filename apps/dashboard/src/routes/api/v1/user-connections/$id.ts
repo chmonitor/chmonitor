@@ -28,6 +28,11 @@ const ROUTE_DELETE = {
   method: 'DELETE',
 }
 
+// Same form the store keeps: trimmed, without trailing slashes.
+function normalizeStoredHost(host: string | undefined): string {
+  return (host ?? '').trim().replace(/\/+$/, '')
+}
+
 async function handlePatch(
   request: Request,
   connectionId: string
@@ -76,6 +81,8 @@ async function handlePatch(
     const existing = await store.get(userId, connectionId)
     const isPostgres = existing?.engine === 'postgres'
     const bodyHost = body.host?.trim()
+    const hasPassword =
+      typeof body.password === 'string' && body.password.length > 0
 
     // Postgres hosts are not HTTP URLs: the stored display URL is
     // postgres://host:port/db and the envelope holds the bare host. The HTTP
@@ -106,18 +113,34 @@ async function handlePatch(
           ROUTE_PATCH
         )
       }
-    }
 
-    const hasPassword =
-      typeof body.password === 'string' && body.password.length > 0
+      // A stored password belongs to the stored host. Moving the connection
+      // to another host needs the password to be entered again.
+      const stored = await store.getCredentials(userId, connectionId)
+      const next = normalizeStoredHost(bodyHost)
+      const hostChanged =
+        next !== normalizeStoredHost(existing?.hostUrl) ||
+        next !== normalizeStoredHost(stored?.host)
+      if (hostChanged && !hasPassword) {
+        return createApiErrorResponse(
+          {
+            type: ApiErrorType.ValidationError,
+            message: 'Re-enter the password when changing the host',
+          },
+          400,
+          ROUTE_PATCH
+        )
+      }
+    }
     const chUser = body.user?.trim()
 
     // The store merges onto the stored envelope, so a Postgres password edit
     // keeps kind/port/database/sslmode and the bare host.
     let credentials: ConnectionCredentials | undefined
     if (hasPassword) {
-      const host = isPostgres ? existing.hostUrl : bodyHost
-      const user = chUser || (isPostgres ? existing.chUser : undefined)
+      // A password-only edit keeps the stored host and user.
+      const host = isPostgres ? existing.hostUrl : bodyHost || existing?.hostUrl
+      const user = chUser || existing?.chUser
       if (host && user) credentials = { host, user, password: body.password! }
     }
 
