@@ -156,7 +156,7 @@
       "link": null,
       "optional": true,
       "sampleLabel": "5 exceptions",
-      "sql": "SELECT coalesce(max(value) - min(value), 0) AS exception_count\nFROM merge('system', '^error_log')\nWHERE error = 'KEEPER_EXCEPTION'\n  AND event_time > now() - INTERVAL 1 HOUR",
+      "sql": "SELECT coalesce(sum(value), 0) AS exception_count\nFROM merge('system', '^error_log')\nWHERE error = 'KEEPER_EXCEPTION'\n  AND event_time > now() - INTERVAL 1 HOUR",
       "tableCheck": "system.error_log",
       "thresholds": {
         "critical": 20,

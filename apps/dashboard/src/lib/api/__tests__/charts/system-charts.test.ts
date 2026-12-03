@@ -141,10 +141,9 @@ describe('systemCharts', () => {
           expect(result.query).toContain('caches_memory')
           expect(result.query).toContain('merges_memory')
           expect(result.query).toContain('primary_key_memory')
-          // Row-based metric source: version-tolerant, no per-column errors.
-          expect(result.query).toContain(
-            "metric = 'CurrentMetric_MemoryTracking'"
-          )
+          // CurrentMetric_* are metric_log columns, not async metric names.
+          expect(result.query).toContain('avg(CurrentMetric_MemoryTracking)')
+          expect(result.query).toContain("merge('system', '^metric_log')")
           expect(result.query).toContain('system.parts')
         }
       })
@@ -193,10 +192,8 @@ describe('systemCharts', () => {
     }
 
     if (name === 'disks-usage') {
-      // Regression: the chart used to sumMap() over every async metric for
-      // 30 days, materializing a hundreds-of-keys map per group and OOMing
-      // small instances (MEMORY_LIMIT_EXCEEDED). The query must pre-filter to
-      // only the two disk metrics it actually reads, before aggregation.
+      // Regression: the chart used to scan every async metric for 30 days.
+      // The query must pre-filter to only the two disk metrics it reads.
       test('pre-filters to the two disk metrics before aggregating', () => {
         const result = builder({ interval: 'toStartOfDay', lastHours: 720 })
         if ('query' in result) {

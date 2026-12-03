@@ -23,19 +23,9 @@ export const cpuCharts: Record<string, ChartQueryBuilder> = {
     }
   },
 
-  // Memory breakdown (RSS decomposition): approximates where the root memory
-  // tracker's bytes are going by subtracting the two biggest known background
-  // consumers (mark/uncompressed/query caches, background merges/mutations)
-  // from the total tracked memory; the remainder is attributed to
-  // queries/other. Primary-key/index memory has no historical time series in
-  // ClickHouse (system.parts is a live snapshot only), so it rides along as a
-  // constant "current" value repeated across every bucket via a scalar
-  // subquery wrapped in any() (required so it's valid alongside the GROUP BY).
-  // Row-based (metric, value) source ⇒ a metric name absent on an older
-  // ClickHouse version just yields no matching rows (ifNotFinite guards the
-  // resulting NaN from an empty avgIf) instead of a SQL error, so this needs
-  // no per-column `sql: VersionedSql[]` branching — only the table-existence
-  // check below.
+  // Load average (1m/5m/15m) vs core count. Core count is derived (not a
+  // single dedicated async metric) by counting the distinct per-core
+  // `OSUserTimeCPU{N}` gauges ClickHouse emits — one per logical core.
   'cpu-load-average': ({
     interval = 'toStartOfTenMinutes',
     lastHours = 24,
@@ -50,8 +40,8 @@ export const cpuCharts: Record<string, ChartQueryBuilder> = {
       ifNotFinite(avgIf(value, metric = 'LoadAverage15'), 0) AS load_average_15m,
       uniqExactIf(metric, metric LIKE 'OSUserTimeCPU%') AS cpu_cores
     FROM merge('system', '^asynchronous_metric_log')
-    WHERE metric IN ('LoadAverage1', 'LoadAverage5', 'LoadAverage15')
-       OR metric LIKE 'OSUserTimeCPU%'
+    WHERE (metric IN ('LoadAverage1', 'LoadAverage5', 'LoadAverage15')
+       OR metric LIKE 'OSUserTimeCPU%')
     ${timeFilter ? `AND ${timeFilter}` : ''}
     GROUP BY 1
     ORDER BY 1 ASC`,
