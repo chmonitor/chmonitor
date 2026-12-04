@@ -3,8 +3,8 @@
  * alerts, and the count at which one pattern escalates to a critical spike.
  *
  * Pure and client-safe (the rules panel imports it). Precedence, highest
- * first: the value saved in Alert Settings, then the environment, then the
- * built-in default. A junk env value falls through to the default instead of
+ * first: the value saved in Alert Settings, then `alerts.yaml` (level only),
+ * then the environment, then the built-in default. A junk env value falls through to the default instead of
  * disabling alerts.
  */
 
@@ -24,7 +24,7 @@ export interface PeerDBLogAlertSettings {
 }
 
 /** Where each effective value came from. */
-export type PeerDBLogAlertSource = 'saved' | 'env' | 'default'
+export type PeerDBLogAlertSource = 'saved' | 'file' | 'env' | 'default'
 
 export interface ResolvedPeerDBLogAlertSettings extends PeerDBLogAlertSettings {
   sources: { logLevel: PeerDBLogAlertSource; spikeCount: PeerDBLogAlertSource }
@@ -50,19 +50,30 @@ export function parsePeerDBSpikeCount(raw: string | undefined): number | null {
   return n >= 1 && n <= MAX_PEERDB_LOG_PATTERN_SPIKE_COUNT ? n : null
 }
 
-/** Saved value, else env, else default. Pure. */
+/** Saved value, else `alerts.yaml`, else env, else default. Pure. */
 export function resolvePeerDBLogAlertSettings(
   saved: PeerDBLogAlertSettings | null,
-  env: Record<string, string | undefined>
+  env: Record<string, string | undefined>,
+  fileLevel?: PeerDBLogAlertLevel
 ): ResolvedPeerDBLogAlertSettings {
   const envLevel = parsePeerDBLogAlertLevel(env.PEERDB_LOG_ALERT_LEVEL)
   const envSpike = parsePeerDBSpikeCount(env.PEERDB_LOG_PATTERN_SPIKE_COUNT)
   return {
-    logLevel: saved?.logLevel ?? envLevel ?? DEFAULT_PEERDB_LOG_ALERT_LEVEL,
+    logLevel:
+      saved?.logLevel ??
+      fileLevel ??
+      envLevel ??
+      DEFAULT_PEERDB_LOG_ALERT_LEVEL,
     spikeCount:
       saved?.spikeCount ?? envSpike ?? DEFAULT_PEERDB_LOG_PATTERN_SPIKE_COUNT,
     sources: {
-      logLevel: saved ? 'saved' : envLevel ? 'env' : 'default',
+      logLevel: saved
+        ? 'saved'
+        : fileLevel
+          ? 'file'
+          : envLevel
+            ? 'env'
+            : 'default',
       spikeCount: saved ? 'saved' : envSpike !== null ? 'env' : 'default',
     },
   }

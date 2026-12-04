@@ -164,7 +164,7 @@ other names are skipped with a warning.
 
 | File | Top-level keys | Entry key |
 |---|---|---|
-| `alerts.yaml` | `rules`, `thresholds`, `peerdbRules`, `repeat` | `id` (rules, peerdbRules), rule name (thresholds) |
+| `alerts.yaml` | `rules`, `thresholds`, `peerdbRules`, `repeat`, `logAlerts` | `id` (rules, peerdbRules), rule name (thresholds) |
 | `routing.yaml` | `routes` | `id` |
 | `channels.yaml` | `channels`, `webhookTargets` | `channel`, `id` |
 | `quiet-hours.yaml` | `windows` | `id` |
@@ -238,6 +238,20 @@ repeat:
   backoffMaxMinutes: 240
   maxPerDestination: 10
   longFiringDigestHours: 24
+```
+
+`alerts.yaml` also accepts a `logAlerts:` block that sets which log levels
+alert. `minLevel` is the minimum `system.text_log` level (`Fatal`, `Critical`,
+`Error` or `Warning`), the file form of `HEALTH_LOG_ALERT_MIN_LEVEL`.
+`peerdbMinLevel` is the lowest PeerDB log level (`error` or `warn`), the file
+form of `PEERDB_LOG_ALERT_LEVEL`. Case does not matter. Both keys are optional.
+A level saved in Alert Settings wins over the file, and the file wins over env.
+An invalid block is skipped with a warning and env keeps applying.
+
+```yaml
+logAlerts:
+  minLevel: Error
+  peerdbMinLevel: warn
 ```
 
 `alerts.yaml` also accepts `peerdbRules:`, per-mirror PeerDB thresholds and

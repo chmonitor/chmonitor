@@ -6,7 +6,7 @@
  * under `channel = '__log_alert_level__'` (never in `ALERT_CONFIG_CHANNELS`),
  * with the level in `target_json`. No migration is needed. All access is
  * best-effort: no D1 binding (the self-hosted default) or any D1 error
- * resolves to `null`, never throws, and the env value then applies.
+ * resolves to `null`, never throws, and `alerts.yaml` or env then applies.
  */
 
 import type { LogAlertLevel } from '../alerting/log-alert-level'
@@ -17,6 +17,7 @@ import {
   getEnvLogAlertLevel,
   parseLogAlertLevel,
 } from '../alerting/log-alert-level'
+import { readDeclaredLogAlerts } from './declarative/log-alerts'
 import { getHealthDb } from './resolve-store'
 import { ErrorLogger } from '@chm/logger'
 
@@ -28,7 +29,7 @@ const TABLE = 'alert_channel_config'
 /** Reserved, non-public `channel` value that holds the level row. */
 const LEVEL_KEY = '__log_alert_level__'
 
-export type LogAlertLevelSource = 'd1' | 'env' | 'default'
+export type LogAlertLevelSource = 'd1' | 'file' | 'env' | 'default'
 
 export interface EffectiveLogAlertLevel {
   level: LogAlertLevel
@@ -101,12 +102,14 @@ export async function setLogAlertLevel(
   }
 }
 
-/** The effective level and where it came from: saved > env > default. */
+/** The effective level and where it came from: saved > file > env > default. */
 export async function resolveLogAlertLevel(
   ownerId = ''
 ): Promise<EffectiveLogAlertLevel> {
   const saved = await getLogAlertLevel(ownerId)
   if (saved) return { level: saved, source: 'd1' }
+  const declared = (await readDeclaredLogAlerts()).minLevel
+  if (declared) return { level: declared, source: 'file' }
   const env = getEnvLogAlertLevel()
   if (env) return { level: env, source: 'env' }
   return { level: DEFAULT_LOG_ALERT_LEVEL, source: 'default' }

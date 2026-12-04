@@ -4,7 +4,11 @@
  */
 
 import { installHealthPlatformMock } from './__tests__/platform-mock'
+import { _resetHealthConfigCache } from './declarative/loader'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 interface Row {
   owner_id: string
@@ -60,6 +64,11 @@ const { getLogAlertLevel, resolveLogAlertLevel, setLogAlertLevel } =
 
 const ENV = 'HEALTH_LOG_ALERT_MIN_LEVEL'
 
+function restore(key: string, value: string | undefined) {
+  if (value === undefined) delete process.env[key]
+  else process.env[key] = value
+}
+
 beforeEach(() => {
   currentDb = makeFakeD1()
   delete process.env[ENV]
@@ -89,6 +98,35 @@ describe('log-alert-level-store', () => {
       level: 'Warning',
       source: 'd1',
     })
+  })
+
+  test('resolve: saved row beats alerts.yaml, which beats env', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'chm-log-level-'))
+    const previous = {
+      directory: process.env.CHM_HEALTH_CONFIG_DIRECTORY,
+      ssr: process.env.SSR,
+    }
+    writeFileSync(join(dir, 'alerts.yaml'), 'logAlerts:\n  minLevel: Error\n')
+    process.env.CHM_HEALTH_CONFIG_DIRECTORY = dir
+    process.env.SSR = 'true'
+    process.env[ENV] = 'Critical'
+    _resetHealthConfigCache()
+    try {
+      expect(await resolveLogAlertLevel('')).toEqual({
+        level: 'Error',
+        source: 'file',
+      })
+      await setLogAlertLevel('', 'Warning')
+      expect(await resolveLogAlertLevel('')).toEqual({
+        level: 'Warning',
+        source: 'd1',
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      restore('CHM_HEALTH_CONFIG_DIRECTORY', previous.directory)
+      restore('SSR', previous.ssr)
+      _resetHealthConfigCache()
+    }
   })
 
   test('owners are isolated', async () => {

@@ -34,6 +34,7 @@ import { loadHealthConfigEnv } from './env-layer'
 import {
   declarativeChannelSchema,
   declarativeCustomRuleSchema,
+  declarativeLogAlertsSchema,
   declarativeMaintenanceWindowSchema,
   declarativePeerDBRuleSchema,
   declarativeQuietHoursSchema,
@@ -136,16 +137,22 @@ function applyConcern(
   const v = envelope.data
   switch (concern) {
     case 'alerts': {
-      const { rules, peerdbRules, thresholds, repeat } = v as {
+      const { rules, peerdbRules, thresholds, repeat, logAlerts } = v as {
         rules: unknown[]
         peerdbRules: unknown[]
         thresholds: Record<string, unknown>
         repeat?: unknown
+        logAlerts?: unknown
       }
       if (repeat !== undefined) {
         const result = declarativeRepeatSchema.safeParse(repeat)
         if (result.success) data.repeat = result.data
         else skip(skipped, file, formatIssues(result.error), 'repeat')
+      }
+      if (logAlerts !== undefined) {
+        const result = declarativeLogAlertsSchema.safeParse(logAlerts)
+        if (result.success) data.logAlerts = result.data
+        else skip(skipped, file, formatIssues(result.error), 'logAlerts')
       }
       data.customRules = collect(
         rules,

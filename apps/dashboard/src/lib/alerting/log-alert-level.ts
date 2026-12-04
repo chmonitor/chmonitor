@@ -8,7 +8,8 @@
  * analyzer setting. The names come from the fixed list below, never from user
  * text, so the list is safe to inline.
  *
- * Precedence: saved value (D1) > env `HEALTH_LOG_ALERT_MIN_LEVEL` > Fatal.
+ * Precedence: saved value (D1) > `alerts.yaml` `logAlerts.minLevel` > env
+ * `HEALTH_LOG_ALERT_MIN_LEVEL` > Fatal.
  * This file is pure and holds no state, so the built-in rule list can use it
  * on the client and in docs generation. The saved value is resolved per sweep by
  * the store and passed to the rule as an input.
