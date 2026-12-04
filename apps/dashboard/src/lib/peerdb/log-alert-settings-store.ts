@@ -20,6 +20,7 @@ import {
   resolvePeerDBLogAlertSettings,
 } from './log-alert-settings'
 import { ErrorLogger } from '@chm/logger'
+import { readDeclaredLogAlerts } from '@/lib/health/declarative/log-alerts'
 import { getHealthDb } from '@/lib/health/resolve-store'
 
 const TABLE = 'alert_channel_config'
@@ -64,9 +65,17 @@ async function readSaved(
   return parseStored((result.results ?? [])[0]?.target_json ?? null)
 }
 
+async function resolveEffective(
+  saved: PeerDBLogAlertSettings | null
+): Promise<ResolvedPeerDBLogAlertSettings> {
+  const { peerdbMinLevel } = await readDeclaredLogAlerts()
+  return resolvePeerDBLogAlertSettings(saved, process.env, peerdbMinLevel)
+}
+
 /**
- * Effective settings: saved value, else `PEERDB_LOG_ALERT_LEVEL` /
- * `PEERDB_LOG_PATTERN_SPIKE_COUNT`, else the defaults. Never throws.
+ * Effective settings: saved value, else `alerts.yaml` (level only), else
+ * `PEERDB_LOG_ALERT_LEVEL` / `PEERDB_LOG_PATTERN_SPIKE_COUNT`, else the
+ * defaults. Never throws.
  */
 export async function getPeerDBLogAlertSettings(
   ownerId: string
@@ -78,7 +87,7 @@ export async function getPeerDBLogAlertSettings(
   } catch (err) {
     warn(`failed to read settings for owner ${ownerId}: ${err}`)
   }
-  return resolvePeerDBLogAlertSettings(saved, process.env)
+  return resolveEffective(saved)
 }
 
 /** Save the settings. Returns the effective values, or `null` on failure. */
@@ -107,7 +116,7 @@ export async function savePeerDBLogAlertSettings(
         Date.now()
       )
       .run()
-    return resolvePeerDBLogAlertSettings(settings, process.env)
+    return resolveEffective(settings)
   } catch (err) {
     warn(`failed to save settings for owner ${ownerId}: ${err}`)
     return null
