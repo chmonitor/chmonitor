@@ -30,8 +30,13 @@ export function usePeerDBRules(enabled = true) {
       const json = (await response.json()) as {
         rules?: PeerDBRuleInfo[]
         logSettings?: ResolvedPeerDBLogAlertSettings
+        logSettingsEditable?: boolean
       }
-      return { rules: json.rules ?? [], logSettings: json.logSettings ?? null }
+      return {
+        rules: json.rules ?? [],
+        logSettings: json.logSettings ?? null,
+        logSettingsEditable: json.logSettingsEditable ?? true,
+      }
     },
     enabled: enabled && canRead,
     staleTime: 15_000,
@@ -39,6 +44,7 @@ export function usePeerDBRules(enabled = true) {
   return {
     rules: query.data?.rules ?? [],
     logSettings: query.data?.logSettings ?? null,
+    logSettingsEditable: query.data?.logSettingsEditable ?? true,
     isLoading: query.isLoading,
     error: query.error,
     refetch: query.refetch,

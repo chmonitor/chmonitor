@@ -2,12 +2,13 @@
  * Log alert level: the minimum `system.text_log` level that raises the log
  * entries alert (#4445). Persisted via `/api/v1/health/log-alert-level`; with
  * no alert backend Save is disabled and the operator sets
- * `HEALTH_LOG_ALERT_MIN_LEVEL` instead.
+ * `HEALTH_LOG_ALERT_MIN_LEVEL` instead. In cloud the panel is read-only.
  */
 
 import { toast } from 'sonner'
 
 import { canWriteHealthStore, HealthStoreNotice } from './health-store-notice'
+import { OperatorManagedNotice } from './operator-managed-notice'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -35,6 +36,7 @@ export function LogAlertLevelPanel() {
   const { config, isLoading, error } = useLogAlertLevelConfig()
   const availability = useHealthStoreAvailability({ probeError: error })
   const canWrite = canWriteHealthStore(availability)
+  const editable = config?.editable ?? true
   const { saveLevel } = useLogAlertLevelMutation()
 
   const [level, setLevel] = useState<LogAlertLevel>('Fatal')
@@ -64,7 +66,7 @@ export function LogAlertLevelPanel() {
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <Label className="text-sm font-medium">Minimum log level</Label>
-          {config && !config.hasRow && config.source === 'env' && (
+          {editable && config && !config.hasRow && config.source === 'env' && (
             <Badge variant="secondary">Configured via server env</Badge>
           )}
         </div>
@@ -81,7 +83,7 @@ export function LogAlertLevelPanel() {
           const next = parseLogAlertLevel(value)
           if (next) setLevel(next)
         }}
-        disabled={isLoading}
+        disabled={isLoading || !editable}
       >
         <SelectTrigger className="max-w-[12rem]" aria-label="Minimum log level">
           <SelectValue />
@@ -95,21 +97,27 @@ export function LogAlertLevelPanel() {
         </SelectContent>
       </Select>
 
-      <HealthStoreNotice
-        availability={availability}
-        feature="Log alert level"
-        className="text-xs"
-      />
+      {editable ? (
+        <>
+          <HealthStoreNotice
+            availability={availability}
+            feature="Log alert level"
+            className="text-xs"
+          />
 
-      <div className="flex justify-end">
-        <Button
-          size="sm"
-          onClick={() => void handleSave()}
-          disabled={saving || !canWrite}
-        >
-          Save
-        </Button>
-      </div>
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              onClick={() => void handleSave()}
+              disabled={saving || !canWrite}
+            >
+              Save
+            </Button>
+          </div>
+        </>
+      ) : (
+        <OperatorManagedNotice />
+      )}
     </div>
   )
 }

@@ -9,11 +9,14 @@
  *                                             / defaults
  * GET also returns `logSettings`: the effective values and where each came from.
  *
- * Auth and owner resolution mirror `maint-windows.ts`: GET rides the global
- * /api/v1 gate (signed-in only in cloud mode), writes self-enforce the `settings` write permission, and a
- * deployment without Clerk is the OSS single-tenant owner (`''`) — the same
- * owner the health sweep reads. Declarative (`alerts.yaml`/env) rules are
+ * Rule auth and owner resolution mirror `maint-windows.ts`: GET rides the
+ * global /api/v1 gate (signed-in only in cloud mode), writes self-enforce the
+ * `settings` write permission, and a deployment without Clerk is the OSS
+ * single-tenant owner (`''`). Declarative (`alerts.yaml`/env) rules are
  * read-only here: edit the file instead.
+ *
+ * The log-alert settings are not per owner: they are an instance setting
+ * (`lib/health/instance-settings.ts`), read-only in cloud.
  */
 
 import { z } from 'zod'
@@ -21,9 +24,13 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { authorizeFeatureRequest } from '@/lib/feature-permissions/server'
 import {
-  requiresSignInForWrite,
   resolveConfigOwner,
+  SINGLE_TENANT_OWNER_ID,
 } from '@/lib/health/alert-routing-auth'
+import {
+  instanceSettingsEditable,
+  refuseInstanceSettingsWrite,
+} from '@/lib/health/instance-settings'
 import { noBackendOrWriteFailedMessage } from '@/lib/health/no-backend-message'
 import { peerDBRuleFieldsSchema } from '@/lib/peerdb/alert-rules'
 import {
@@ -71,14 +78,24 @@ async function handleGet(request: Request): Promise<Response> {
   if (ownerId instanceof Response) return ownerId
   const [rules, logSettings] = await Promise.all([
     listPeerDBRules(ownerId),
-    getPeerDBLogAlertSettings(ownerId),
+    getPeerDBLogAlertSettings(SINGLE_TENANT_OWNER_ID),
   ])
-  return Response.json({ success: true, rules, logSettings })
+  return Response.json({
+    success: true,
+    rules,
+    logSettings,
+    logSettingsEditable: instanceSettingsEditable(),
+  })
 }
 
 async function handlePutSettings(request: Request): Promise<Response> {
   const denied = await authorizeWrite(request)
   if (denied) return denied
+  const refused = await refuseInstanceSettingsWrite(
+    request,
+    'PeerDB log alert settings'
+  )
+  if (refused) return refused
 
   let body: unknown
   try {
@@ -93,12 +110,10 @@ async function handlePutSettings(request: Request): Promise<Response> {
       400
     )
   }
-  const ownerId = await resolveConfigOwner(request, 'billing')
-  if (ownerId instanceof Response) return ownerId
-  if (requiresSignInForWrite(ownerId)) {
-    return jsonError('Sign in to edit log alert settings.', 401)
-  }
-  const logSettings = await savePeerDBLogAlertSettings(ownerId, parsed.data)
+  const logSettings = await savePeerDBLogAlertSettings(
+    SINGLE_TENANT_OWNER_ID,
+    parsed.data
+  )
   if (!logSettings) {
     return jsonError(
       noBackendOrWriteFailedMessage('PeerDB log alert settings storage'),
@@ -156,13 +171,13 @@ async function handleDelete(request: Request): Promise<Response> {
   if (!id && !resetSettings)
     return jsonError('Missing "id" query parameter', 400)
 
-  const ownerId = await resolveConfigOwner(request, 'billing')
-  if (ownerId instanceof Response) return ownerId
   if (resetSettings) {
-    if (requiresSignInForWrite(ownerId)) {
-      return jsonError('Sign in to edit log alert settings.', 401)
-    }
-    if (!(await resetPeerDBLogAlertSettings(ownerId))) {
+    const refused = await refuseInstanceSettingsWrite(
+      request,
+      'PeerDB log alert settings'
+    )
+    if (refused) return refused
+    if (!(await resetPeerDBLogAlertSettings(SINGLE_TENANT_OWNER_ID))) {
       return jsonError(
         noBackendOrWriteFailedMessage('PeerDB log alert settings storage'),
         501
@@ -170,10 +185,12 @@ async function handleDelete(request: Request): Promise<Response> {
     }
     return Response.json({
       success: true,
-      logSettings: await getPeerDBLogAlertSettings(ownerId),
+      logSettings: await getPeerDBLogAlertSettings(SINGLE_TENANT_OWNER_ID),
     })
   }
   if (!id) return jsonError('Missing "id" query parameter', 400)
+  const ownerId = await resolveConfigOwner(request, 'billing')
+  if (ownerId instanceof Response) return ownerId
   if (await isDeclarative(ownerId, id)) {
     return jsonError('This rule is defined in alerts.yaml; edit the file', 409)
   }

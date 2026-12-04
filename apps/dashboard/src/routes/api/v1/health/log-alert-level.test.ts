@@ -1,8 +1,8 @@
 /**
  * Auth and validation for the log alert level API (#4445). Store and owner
  * resolution are mocked so the test covers only the route contract: writes go
- * through the `settings` gate, cloud-anon writes are refused, a bad level is
- * a 400, a missing backend is a 501.
+ * through the `settings` gate, a Clerk caller with no session is refused, a
+ * bad level is a 400, a missing backend is a 501.
  */
 
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
@@ -68,10 +68,7 @@ describe('GET /api/v1/health/log-alert-level', () => {
   test('reports the effective level and whether a row is saved', async () => {
     row = 'Error'
     effective = { level: 'Error', source: 'd1' }
-    const json = (await (await handleGet(new Request(url))).json()) as Record<
-      string,
-      unknown
-    >
+    const json = (await (await handleGet()).json()) as Record<string, unknown>
     expect(json).toMatchObject({
       success: true,
       level: 'Error',
@@ -83,10 +80,7 @@ describe('GET /api/v1/health/log-alert-level', () => {
   })
 
   test('no row => hasRow false', async () => {
-    const json = (await (await handleGet(new Request(url))).json()) as Record<
-      string,
-      unknown
-    >
+    const json = (await (await handleGet()).json()) as Record<string, unknown>
     expect(json).toMatchObject({ level: 'Fatal', hasRow: false })
   })
 })
@@ -111,7 +105,7 @@ describe('PUT /api/v1/health/log-alert-level', () => {
     })
   })
 
-  test('cloud-anon writes are 401', async () => {
+  test('a Clerk caller with no session gets 401', async () => {
     requiresSignIn = true
     const res = await handlePut(put({ level: 'Error' }))
     expect(res.status).toBe(401)

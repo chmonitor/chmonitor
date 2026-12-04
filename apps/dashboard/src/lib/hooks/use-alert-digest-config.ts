@@ -1,7 +1,7 @@
 /**
- * Not Clerk-gated: the API resolves an OSS single-tenant owner when no Clerk
- * session exists. In-pass grouping is always on; these settings only govern the
- * optional time-window mode (buffer non-critical findings, flush after N minutes).
+ * Instance setting, readable without a session. In-pass grouping is always on;
+ * these settings only govern the optional time-window mode (buffer non-critical
+ * findings, flush after N minutes).
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,6 +16,8 @@ export interface AlertDigestConfig {
   hasRow: boolean
   /** The `HEALTH_ALERT_DIGEST_MINUTES` env fallback value. */
   envWindowMinutes: number
+  /** False when only the operator can set it (cloud). */
+  editable: boolean
 }
 
 export const ALERT_DIGEST_CONFIG_QUERY_KEY = [
@@ -33,12 +35,14 @@ export function useAlertDigestConfig(enabled = true) {
         windowMinutes?: number
         hasRow?: boolean
         envWindowMinutes?: number
+        editable?: boolean
       }
       return {
         enabled: json.enabled ?? false,
         windowMinutes: json.windowMinutes ?? 0,
         hasRow: json.hasRow ?? false,
         envWindowMinutes: json.envWindowMinutes ?? 0,
+        editable: json.editable ?? true,
       }
     },
     enabled,
