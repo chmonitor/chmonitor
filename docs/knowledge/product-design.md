@@ -723,7 +723,7 @@ unchanged panel inside a `Dialog`. `/alert-settings` collapsed ten tabs into
 The seven alert sections are split into three `AlertSectionGroup`s placed by
 `ADVANCED_SECTION_PLACEMENT` (`lib/health/health-settings-tabs.ts`):
 `define` (Suggested alerts, Custom rules) under the built-in `CheckAlertList`,
-`delivery` (Routing, Webhook subscriptions, Digest) under the channels, and
+`delivery` (Routing, Webhook subscriptions, Digest, Notification limits) under the channels, and
 `silencing` (Quiet hours, Maintenance windows) as the whole Advanced tab. Each
 group owns its own dialog and only opens a deep-linked section that it owns, so
 the same resolved `advancedSection` can be passed to every group on a tab.
@@ -736,7 +736,7 @@ so an old link lands on the right tab with the right dialog already open
 (`health-settings-panel.tsx`).
 
 **A setting only the operator can change stays visible.** In cloud, an instance
-alert setting (digest, log alert level, PeerDB log alerts) shows its effective
+alert setting (digest, notification limits, log alert level, PeerDB log alerts) shows its effective
 value with the controls disabled, no Save or Reset, and
 `OperatorManagedNotice` (`components/health/operator-managed-notice.tsx`) in
 place of `HealthStoreNotice`. Drive it from the API's `editable` flag, so the

@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 import {
+  BellMinus,
   Braces,
   Cable,
   ChevronRight,
@@ -25,6 +26,7 @@ import { AlertSuggestionsPanel } from './alert-suggestions-panel'
 import { DigestSettingsPanel } from './digest-settings-panel'
 import { LogAlertLevelPanel } from './log-alert-level-panel'
 import { MaintenanceWindowsPanel } from './maintenance-windows-panel'
+import { NotificationLimitsPanel } from './notification-limits-panel'
 import { PeerDBRulesPanel } from './peerdb-rules-panel'
 import { QuietHoursPanel } from './quiet-hours-panel'
 import { RuleBuilderPanel } from './rule-builder'
@@ -103,6 +105,15 @@ export const ADVANCED_SECTIONS: readonly AdvancedSection[] = [
       'Batch alerts into a periodic summary instead of one message per event.',
     icon: Mails,
     render: () => <DigestSettingsPanel />,
+  },
+  {
+    id: 'notification-limits',
+    group: 'delivery',
+    title: 'Notification limits',
+    description:
+      'Cap the messages one destination gets and space out reminders for alerts that stay open.',
+    icon: BellMinus,
+    render: () => <NotificationLimitsPanel />,
   },
   {
     id: 'suggested',

@@ -52,6 +52,7 @@ const ADVANCED_SECTION_IDS = [
   'custom-rules',
   'peerdb-rules',
   'log-level',
+  'notification-limits',
 ] as const
 
 describe('resolveHealthSettingsTab', () => {
@@ -86,6 +87,7 @@ describe('resolveHealthSettingsTab', () => {
       routing: { tab: 'alerts', section: 'routing' },
       webhooks: { tab: 'alerts', section: 'webhooks' },
       digest: { tab: 'alerts', section: 'digest' },
+      'notification-limits': { tab: 'alerts', section: 'notification-limits' },
       maintenance: { tab: 'advanced', section: 'maintenance' },
       'quiet-hours': { tab: 'advanced', section: 'quiet-hours' },
     }

@@ -1,6 +1,6 @@
 /**
- * Instance settings the health sweep reads (#4446): digest window, log alert
- * level and PeerDB log alert settings. Real routes, permission gate, owner
+ * Instance settings the health sweep reads (#4446, #4444): digest window, log
+ * alert level, PeerDB log alert settings and notification limits. Real routes, permission gate, owner
  * resolution, stores (in-memory SQLite) and sweep context; only the Clerk
  * session and the D1 binding are faked.
  */
@@ -80,6 +80,8 @@ const ENV = {
   HEALTH_ALERT_DIGEST_MINUTES: '5',
   HEALTH_LOG_ALERT_MIN_LEVEL: 'Critical',
   PEERDB_LOG_ALERT_LEVEL: 'error',
+  HEALTH_ALERT_MAX_PER_DESTINATION: '25',
+  HEALTH_ALERT_BACKOFF_MAX_MINUTES: '',
 }
 const savedEnv = Object.fromEntries(
   Object.keys(ENV).map((k) => [k, process.env[k]])
@@ -91,6 +93,7 @@ const { _resetAppConfigCache } = await import(
 const digest = await import('../alert-digest')
 const logLevel = await import('../log-alert-level')
 const peerdb = await import('../peerdb-rules')
+const limits = await import('../notification-limits')
 const { registerBuiltinRules } = await import('@/lib/alerting/builtin-rules')
 // As the sweep's own entry point does.
 registerBuiltinRules()
@@ -142,7 +145,10 @@ const resetPeerDB = () =>
   peerdb.__handleDeleteForTests(
     req('peerdb-rules?settings=log-alert', 'DELETE')
   )
-const writes = [putDigest, putLevel, putPeerDB, resetPeerDB]
+const putLimits = (
+  body: unknown = { maxPerDestination: 3, backoffMaxMinutes: 120 }
+) => limits.__handlePutForTests(req('notification-limits', 'PUT', body))
+const writes = [putDigest, putLevel, putPeerDB, resetPeerDB, () => putLimits()]
 
 const getDigest = async () =>
   (await (await digest.__handleGetForTests()).json()) as Record<string, unknown>
@@ -155,6 +161,18 @@ const getPeerDB = async () =>
   (await (
     await peerdb.__handleGetForTests(req('peerdb-rules', 'GET'))
   ).json()) as Record<string, unknown>
+
+const getLimits = async () =>
+  (await (await limits.__handleGetForTests()).json()) as Record<string, unknown>
+
+async function sweepLimits() {
+  const ctx = await resolveSweepContext()
+  return {
+    maxPerDestination: ctx.maxPerDestination,
+    repeatBackoffMaxMs: ctx.repeatBackoffMaxMs,
+    repeatBackoffExplicit: ctx.repeatBackoffExplicit,
+  }
+}
 
 async function sweepSees() {
   const ctx = await resolveSweepContext()
@@ -231,6 +249,74 @@ describe('self-hosted with Clerk', () => {
       delete process.env.CHM_DISABLED_FEATURES
     }
     expect(rowCount()).toBe(0)
+  })
+})
+
+describe('notification limits (#4444)', () => {
+  const inherited = {
+    maxPerDestination: 25,
+    repeatBackoffMaxMs: 1440 * 60_000,
+    repeatBackoffExplicit: false,
+  }
+
+  test('saved limits replace the env and default values in the sweep', async () => {
+    expect(await sweepLimits()).toEqual(inherited)
+    expect((await putLimits()).status).toBe(200)
+    expect(await sweepLimits()).toEqual({
+      maxPerDestination: 3,
+      repeatBackoffMaxMs: 120 * 60_000,
+      repeatBackoffExplicit: true,
+    })
+  })
+
+  test('a blank back-off stays the warnings-only default', async () => {
+    await putLimits({ maxPerDestination: 4, backoffMaxMinutes: null })
+    expect(await sweepLimits()).toEqual({ ...inherited, maxPerDestination: 4 })
+  })
+
+  test('0 turns the cap and the back-off off', async () => {
+    await putLimits({ maxPerDestination: 0, backoffMaxMinutes: 0 })
+    expect(await sweepLimits()).toEqual({
+      maxPerDestination: 0,
+      repeatBackoffMaxMs: null,
+      repeatBackoffExplicit: true,
+    })
+  })
+
+  test('saving both blank goes back to the server values', async () => {
+    await putLimits()
+    await putLimits({ maxPerDestination: null, backoffMaxMinutes: null })
+    expect(await sweepLimits()).toEqual(inherited)
+  })
+
+  test('GET reports saved, inherited and effective values', async () => {
+    await putLimits({ maxPerDestination: 3, backoffMaxMinutes: null })
+    expect(await getLimits()).toMatchObject({
+      saved: { maxPerDestination: 3, backoffMaxMinutes: null },
+      inherited: { maxPerDestination: 25, backoffMaxMinutes: 1440 },
+      effective: { maxPerDestination: 3, backoffExplicit: false },
+      editable: true,
+    })
+  })
+
+  test('rejects a value the sweep could not use', async () => {
+    for (const body of [
+      { maxPerDestination: -1, backoffMaxMinutes: null },
+      { maxPerDestination: 1.5, backoffMaxMinutes: null },
+      { maxPerDestination: null, backoffMaxMinutes: '60' },
+      { maxPerDestination: 3 },
+    ]) {
+      expect((await putLimits(body)).status).toBe(400)
+    }
+    expect(rowCount()).toBe(0)
+  })
+
+  test('cloud shows the operator values as read-only', async () => {
+    process.env.CHM_CLOUD_MODE = 'true'
+    expect(await getLimits()).toMatchObject({
+      effective: { maxPerDestination: 25, backoffMaxMinutes: 1440 },
+      editable: false,
+    })
   })
 })
 

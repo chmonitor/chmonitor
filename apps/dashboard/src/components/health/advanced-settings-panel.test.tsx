@@ -27,6 +27,9 @@ mock.module('./log-alert-level-panel', () => ({
 mock.module('./maintenance-windows-panel', () => ({
   MaintenanceWindowsPanel: stub('maintenance'),
 }))
+mock.module('./notification-limits-panel', () => ({
+  NotificationLimitsPanel: stub('notification-limits'),
+}))
 mock.module('./peerdb-rules-panel', () => ({
   PeerDBRulesPanel: stub('peerdb-rules'),
 }))
@@ -50,7 +53,12 @@ const TITLES: Record<string, string[]> = {
     'PeerDB mirror rules',
     'Log alert level',
   ],
-  delivery: ['Routing rules', 'Webhook subscriptions', 'Digest'],
+  delivery: [
+    'Routing rules',
+    'Webhook subscriptions',
+    'Digest',
+    'Notification limits',
+  ],
   silencing: ['Quiet hours', 'Maintenance windows'],
 }
 
@@ -74,7 +82,7 @@ async function mount(element: unknown) {
 }
 
 describe('AlertSectionGroup', () => {
-  test('all nine sections are reachable, each in one group', async () => {
+  test('all ten sections are reachable, each in one group', async () => {
     const { AlertSectionGroup } = await import('./advanced-settings-panel')
     const seen: string[] = []
     for (const [group, titles] of Object.entries(TITLES)) {
@@ -87,7 +95,7 @@ describe('AlertSectionGroup', () => {
       seen.push(...titles)
       await view.unmount()
     }
-    expect(new Set(seen).size).toBe(9)
+    expect(new Set(seen).size).toBe(10)
   })
 
   test('a deep link opens its dialog only in the owning group', async () => {
@@ -133,7 +141,7 @@ describe('cloud signed-out visitor (#3957)', () => {
       expect(has(define.buttons(), 'PeerDB mirror rules')).toBe(false)
       await define.unmount()
       const delivery = await mount(<AlertSectionGroup group="delivery" />)
-      expect(delivery.buttons()).toHaveLength(2)
+      expect(delivery.buttons()).toHaveLength(3)
       expect(has(delivery.buttons(), 'Routing rules')).toBe(false)
       await delivery.unmount()
     })

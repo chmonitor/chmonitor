@@ -14,14 +14,26 @@ beforeAll(() => GlobalRegistrator.register())
 afterAll(() => GlobalRegistrator.unregister())
 
 let editable = false
+const limits = {
+  maxPerDestination: 25,
+  backoffMaxMinutes: 1440,
+  backoffExplicit: false,
+}
 const realApiFetch = { ...(await import('@/lib/swr/api-fetch')) }
 mock.module('@/lib/swr/api-fetch', () => ({
   ...realApiFetch,
   apiFetch: async (url: string) =>
     Response.json(
-      url.includes('alert-digest')
-        ? { enabled: true, windowMinutes: 15, hasRow: false, editable }
-        : { level: 'Error', source: 'env', hasRow: false, editable }
+      url.includes('notification-limits')
+        ? {
+            saved: { maxPerDestination: null, backoffMaxMinutes: null },
+            inherited: limits,
+            effective: limits,
+            editable,
+          }
+        : url.includes('alert-digest')
+          ? { enabled: true, windowMinutes: 15, hasRow: false, editable }
+          : { level: 'Error', source: 'env', hasRow: false, editable }
     ),
 }))
 afterAll(() => {
@@ -60,11 +72,18 @@ async function mount(element: ReactNode) {
 }
 
 describe('instance alert settings panels', () => {
-  test('digest and log level are read-only when not editable', async () => {
+  test('they are read-only when not editable', async () => {
     editable = false
     const { DigestSettingsPanel } = await import('./digest-settings-panel')
     const { LogAlertLevelPanel } = await import('./log-alert-level-panel')
-    for (const panel of [<DigestSettingsPanel />, <LogAlertLevelPanel />]) {
+    const { NotificationLimitsPanel } = await import(
+      './notification-limits-panel'
+    )
+    for (const panel of [
+      <DigestSettingsPanel />,
+      <LogAlertLevelPanel />,
+      <NotificationLimitsPanel />,
+    ]) {
       const view = await mount(panel)
       expect(view.operatorNotice()).toBe(true)
       expect(view.text()).toContain('Set by the operator')
@@ -77,7 +96,14 @@ describe('instance alert settings panels', () => {
     editable = true
     const { DigestSettingsPanel } = await import('./digest-settings-panel')
     const { LogAlertLevelPanel } = await import('./log-alert-level-panel')
-    for (const panel of [<DigestSettingsPanel />, <LogAlertLevelPanel />]) {
+    const { NotificationLimitsPanel } = await import(
+      './notification-limits-panel'
+    )
+    for (const panel of [
+      <DigestSettingsPanel />,
+      <LogAlertLevelPanel />,
+      <NotificationLimitsPanel />,
+    ]) {
       const view = await mount(panel)
       expect(view.operatorNotice()).toBe(false)
       expect(view.saveButtons()).toBe(1)
