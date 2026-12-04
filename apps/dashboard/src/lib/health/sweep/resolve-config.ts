@@ -33,6 +33,8 @@ import { resolveRepeatConfig } from './../declarative/repeat'
 import { resolveThresholdOverrides } from './../declarative/thresholds'
 import { resolveLogAlertLevel } from './../log-alert-level-store'
 import { listWindows } from './../maintenance-windows'
+import { applySavedLimits } from './../notification-limits'
+import { getNotificationLimits } from './../notification-limits-store'
 import { getPagerDutyFallbackRoutingKey } from './../pagerduty-config'
 import { listQuietHours } from './../quiet-hours'
 import {
@@ -171,8 +173,12 @@ export async function resolveSweepContext(): Promise<SweepContext> {
   ]
   const hysteresis = getServerHysteresisConfig(ruleIds)
   // Re-notify cooldown (#3869): same resolution shape as hysteresis.
-  // Reminder pacing (#4049): `alerts.yaml` `repeat:` over env, per key.
-  const repeat = await resolveRepeatConfig(ruleIds)
+  // Reminder pacing (#4049): `alerts.yaml` `repeat:` over env, per key, with the
+  // saved delivery limits (#4444) over both.
+  const repeat = applySavedLimits(
+    await resolveRepeatConfig(ruleIds),
+    await getNotificationLimits(SWEEP_ROUTING_OWNER_ID)
+  )
   const cooldown = {
     ...getServerAlertCooldownConfig(ruleIds),
     bySeverity: repeat.bySeverity,

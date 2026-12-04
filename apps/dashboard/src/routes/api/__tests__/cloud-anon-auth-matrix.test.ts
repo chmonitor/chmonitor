@@ -122,6 +122,7 @@ const PUBLIC: Record<string, string> = {
   'GET /api/v1/hosts': 'demo hosts, credentials stripped',
   'GET /api/v1/health/alert-digest': 'enabled flag and window minutes only',
   'GET /api/v1/health/log-alert-level': 'level name only',
+  'GET /api/v1/health/notification-limits': 'two delivery limits only',
   'GET /api/v1/health/alert-state': 'env-host state, no owner column',
   'GET /api/v1/health/history': 'env-host alert history, no owner column',
   'GET /api/v1/health/findings': DEMO,

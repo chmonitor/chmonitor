@@ -27,6 +27,7 @@ export type AdvancedSectionId =
   | 'maintenance'
   | 'quiet-hours'
   | 'digest'
+  | 'notification-limits'
   | 'suggested'
   | 'custom-rules'
   | 'peerdb-rules'
@@ -52,6 +53,7 @@ export const ADVANCED_SECTION_PLACEMENT: Readonly<
   routing: { tab: 'alerts', group: 'delivery' },
   webhooks: { tab: 'alerts', group: 'delivery' },
   digest: { tab: 'alerts', group: 'delivery' },
+  'notification-limits': { tab: 'alerts', group: 'delivery' },
   maintenance: { tab: 'advanced', group: 'silencing' },
   'quiet-hours': { tab: 'advanced', group: 'silencing' },
 }
@@ -89,6 +91,7 @@ export const LEGACY_TAB_MAP: Readonly<
   maintenance: section('maintenance'),
   'quiet-hours': section('quiet-hours'),
   digest: section('digest'),
+  'notification-limits': section('notification-limits'),
   suggested: section('suggested'),
   'custom-rules': section('custom-rules'),
   'peerdb-rules': section('peerdb-rules'),

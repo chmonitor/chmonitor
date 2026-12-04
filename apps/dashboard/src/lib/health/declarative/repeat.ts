@@ -58,9 +58,12 @@ export async function resolveRepeatConfig(
     if (repeat.minDelta !== undefined) globalDelta = repeat.minDelta
     for (const [rule, delta] of Object.entries(repeat.minDeltaByRule ?? {})) {
       if (!known.has(rule)) {
-        warnOnce(
-          `[health-config] Skipping repeat.minDeltaByRule.${rule}: no registered alert rule with that id`
-        )
+        // A caller that passes no ids reads only the instance-wide keys.
+        if (known.size > 0) {
+          warnOnce(
+            `[health-config] Skipping repeat.minDeltaByRule.${rule}: no registered alert rule with that id`
+          )
+        }
         continue
       }
       ruleDelta[rule] = delta
