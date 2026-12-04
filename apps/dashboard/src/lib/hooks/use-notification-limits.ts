@@ -22,14 +22,14 @@ export interface NotificationLimitsConfig {
   editable: boolean
 }
 
-const URL = '/api/v1/health/notification-limits'
-export const NOTIFICATION_LIMITS_QUERY_KEY = [URL] as const
+const ENDPOINT = '/api/v1/health/notification-limits'
+export const NOTIFICATION_LIMITS_QUERY_KEY = [ENDPOINT] as const
 
 export function useNotificationLimits() {
   const query = useQuery({
     queryKey: NOTIFICATION_LIMITS_QUERY_KEY,
     queryFn: async (): Promise<NotificationLimitsConfig> => {
-      const response = await apiFetch(URL)
+      const response = await apiFetch(ENDPOINT)
       await throwIfNotOk(response, 'Failed to load notification limits')
       return (await response.json()) as NotificationLimitsConfig
     },
@@ -46,7 +46,7 @@ export function useNotificationLimitsMutation() {
   const queryClient = useQueryClient()
 
   const saveLimits = async (limits: NotificationLimits): Promise<void> => {
-    const response = await apiFetch(URL, {
+    const response = await apiFetch(ENDPOINT, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(limits),
