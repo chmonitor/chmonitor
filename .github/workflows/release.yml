@@ -427,6 +427,10 @@ jobs:
             --date "$(date -u +%F)" \
             --release-notes /tmp/release-assets/release-notes.md
 
+      # unit-tests requires the bundled JSON to list every docs/whats-new file.
+      - name: Rebuild bundled friendly notes
+        run: bun apps/dashboard/scripts/build-whats-new-snapshot.ts
+
       # main is protected (GH006 on a direct push), so land the file through a
       # PR. A PR opened with GITHUB_TOKEN does not trigger workflows: required
       # checks (dashboard, unit-tests, lint) stay pending until someone pushes
@@ -437,7 +441,7 @@ jobs:
           TAG: ${{ needs.assets.outputs.tag }}
         run: |
           set -euo pipefail
-          git add docs/whats-new/*.md
+          git add docs/whats-new/*.md apps/dashboard/src/lib/whats-new/friendly-notes.json
           if git diff --cached --quiet; then
             echo "No What's new changes"
             exit 0

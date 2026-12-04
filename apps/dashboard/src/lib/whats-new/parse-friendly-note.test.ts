@@ -146,20 +146,23 @@ describe('docs/whats-new catalog', () => {
   test('seeded 0.3.x files parse as friendly notes', () => {
     const notes = loadFriendlyNotesFromDir()
     const versions = notes.map((note) => note.version).sort()
-    expect(versions).toEqual([
-      '0.3.0',
-      '0.3.1',
-      '0.3.10',
-      '0.3.11',
-      '0.3.2',
-      '0.3.3',
-      '0.3.4',
-      '0.3.5',
-      '0.3.6',
-      '0.3.7',
-      '0.3.8',
-      '0.3.9',
-    ])
+    // Every release adds a file, so pin the seeded set as a subset.
+    expect(versions).toEqual(
+      expect.arrayContaining([
+        '0.3.0',
+        '0.3.1',
+        '0.3.10',
+        '0.3.11',
+        '0.3.2',
+        '0.3.3',
+        '0.3.4',
+        '0.3.5',
+        '0.3.6',
+        '0.3.7',
+        '0.3.8',
+        '0.3.9',
+      ])
+    )
     for (const note of notes) {
       expect(note.summary.length).toBeGreaterThan(10)
       expect(note.bullets.length).toBeGreaterThanOrEqual(4)
