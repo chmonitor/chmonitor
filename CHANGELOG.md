@@ -5,6 +5,20 @@ entries are generated automatically by [release-please](.github/workflows/releas
 from conventional commits; the `## [Unreleased]` section (when present) is a
 human-curated preview of the next release.
 
+## [0.3.13](https://github.com/chmonitor/chmonitor/compare/v0.3.12...v0.3.13) (2026-12-04)
+
+
+### ✨ Features
+
+* **alerts:** set the log alert levels in alerts.yaml ([#4453](https://github.com/chmonitor/chmonitor/issues/4453)) ([73725e4](https://github.com/chmonitor/chmonitor/commit/73725e4840eca490c27354fbe161817d217c62ce))
+* **alerts:** set the notification limits in alert settings ([#4455](https://github.com/chmonitor/chmonitor/issues/4455)) ([3e7e48d](https://github.com/chmonitor/chmonitor/commit/3e7e48dda54e6fbf0337217055f613aee2346555))
+
+
+### 🐛 Bug Fixes
+
+* **alerts:** save digest and log alert settings as instance settings ([#4454](https://github.com/chmonitor/chmonitor/issues/4454)) ([6049d78](https://github.com/chmonitor/chmonitor/commit/6049d78429ac94bc11e65eb83c6c2def4b88bf67))
+* **ci:** keep the What's new release PR green ([#4451](https://github.com/chmonitor/chmonitor/issues/4451)) ([3e2b30c](https://github.com/chmonitor/chmonitor/commit/3e2b30cdf35a5edebb2ca7e632bd0a3b1f415bfb))
+
 ## [0.3.12](https://github.com/chmonitor/chmonitor/compare/v0.3.11...v0.3.12) (2026-12-03)
 
 
