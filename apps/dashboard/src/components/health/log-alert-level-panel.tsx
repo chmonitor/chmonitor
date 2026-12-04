@@ -2,7 +2,7 @@
  * Log alert level: the minimum `system.text_log` level that raises the log
  * entries alert (#4445). Persisted via `/api/v1/health/log-alert-level`; with
  * no alert backend Save is disabled and the operator sets
- * `HEALTH_LOG_ALERT_MIN_LEVEL` instead. In cloud the panel is read-only.
+ * `HEALTH_LOG_ALERT_MIN_LEVEL` instead.
  */
 
 import { toast } from 'sonner'
@@ -66,7 +66,7 @@ export function LogAlertLevelPanel() {
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <Label className="text-sm font-medium">Minimum log level</Label>
-          {editable && config && !config.hasRow && config.source === 'env' && (
+          {config && !config.hasRow && config.source === 'env' && (
             <Badge variant="secondary">Configured via server env</Badge>
           )}
         </div>

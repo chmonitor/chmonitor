@@ -67,12 +67,9 @@ export function DigestSettingsPanel() {
         <div className="flex flex-col">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Digest batching</Label>
-            {editable &&
-              config &&
-              !config.hasRow &&
-              config.envWindowMinutes > 0 && (
-                <Badge variant="secondary">Configured via server env</Badge>
-              )}
+            {config && !config.hasRow && config.envWindowMinutes > 0 && (
+              <Badge variant="secondary">Configured via server env</Badge>
+            )}
           </div>
           <span className="text-xs text-muted-foreground">
             Group a burst of alerts into one message per channel. A time window
