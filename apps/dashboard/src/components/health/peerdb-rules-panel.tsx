@@ -67,6 +67,7 @@ const LOG_LEVEL_LABEL: Record<PeerDBLogAlertLevel, string> = {
 
 const SOURCE_LABEL = {
   saved: 'Saved here',
+  file: 'From alerts.yaml',
   env: 'From environment',
   default: 'Default',
 } as const

@@ -7,7 +7,7 @@
  * Same owner and auth model as `alert-digest.ts`: GET is public (a level name,
  * nothing secret), PUT needs the `settings` write permission and, in cloud, a
  * signed-in owner. With no alert state backend a PUT returns 501 and the
- * `HEALTH_LOG_ALERT_MIN_LEVEL` env value keeps applying.
+ * `alerts.yaml` or `HEALTH_LOG_ALERT_MIN_LEVEL` value keeps applying.
  */
 
 import { createFileRoute } from '@tanstack/react-router'
