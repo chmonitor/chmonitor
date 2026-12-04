@@ -13,7 +13,7 @@ import { throwIfNotOk } from '@/lib/swr/fetch-error'
 
 export interface LogAlertLevelConfig {
   level: LogAlertLevel
-  source: 'd1' | 'env' | 'default'
+  source: 'd1' | 'file' | 'env' | 'default'
   /** Whether a saved row exists (vs. reflecting env or the default). */
   hasRow: boolean
   envLevel: LogAlertLevel | null

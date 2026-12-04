@@ -6,6 +6,7 @@
  *   alerts.yaml       custom rules (`id`) + threshold overrides (rule name)
  *                     + PeerDB mirror rules (`peerdbRules`, `id`)
  *                     + reminder pacing (`repeat`, single value)
+ *                     + log alert levels (`logAlerts`, single value)
  *   routing.yaml      alert routes (`id`)
  *   channels.yaml     channel config (`channel`) + custom webhook targets (`id`)
  *   quiet-hours.yaml  quiet-hours windows (`id`)
@@ -27,6 +28,7 @@ import { z } from 'zod'
 
 import type { CustomWebhookTarget } from '../custom-webhook-targets'
 
+import { parseLogAlertLevel } from '../../alerting/log-alert-level'
 import { ALERT_CONFIG_CHANNELS } from '../alert-config-channels'
 import {
   CUSTOM_WEBHOOK_FORMATS,
@@ -43,6 +45,7 @@ import {
   PEERDB_RULE_SEVERITIES,
   peerDBRuleFieldsSchema,
 } from '@/lib/peerdb/alert-rules'
+import { parsePeerDBLogAlertLevel } from '@/lib/peerdb/log-alert-settings'
 
 /** The six concerns, in load order. The file name is `<concern>.yaml`. */
 export const HEALTH_CONFIG_CONCERNS = [
@@ -242,6 +245,27 @@ export const declarativeRepeatSchema = z.strictObject({
   longFiringDigestHours: z.number().finite().positive().optional(),
 })
 
+/** A level name, spelled as the matching env var accepts it. */
+function levelSchema<T extends string>(parse: (raw: string) => T | null) {
+  return z.string().transform((raw, ctx) => {
+    const level = parse(raw)
+    if (level) return level
+    ctx.addIssue({ code: 'custom', message: 'unknown log level' })
+    return z.NEVER
+  })
+}
+
+/**
+ * Log alert levels (#4445), the declarative form of
+ * `HEALTH_LOG_ALERT_MIN_LEVEL` and `PEERDB_LOG_ALERT_LEVEL`.
+ */
+export const declarativeLogAlertsSchema = z.strictObject({
+  /** Minimum `system.text_log` level that raises the log entries alert. */
+  minLevel: levelSchema(parseLogAlertLevel).optional(),
+  /** Lowest PeerDB log level that feeds log-pattern alerts. */
+  peerdbMinLevel: levelSchema(parsePeerDBLogAlertLevel).optional(),
+})
+
 export const declarativeQuietHoursSchema = z.strictObject({
   id: idSchema,
   days: z.array(z.number().int().min(0).max(6)).min(1),
@@ -284,6 +308,7 @@ export type DeclarativeWebhookTarget = z.infer<
   typeof declarativeWebhookTargetSchema
 >
 export type DeclarativeRepeat = z.infer<typeof declarativeRepeatSchema>
+export type DeclarativeLogAlerts = z.infer<typeof declarativeLogAlertsSchema>
 export type DeclarativeQuietHours = z.infer<typeof declarativeQuietHoursSchema>
 export type DeclarativeMaintenanceWindow = z.infer<
   typeof declarativeMaintenanceWindowSchema
@@ -302,6 +327,8 @@ export const HEALTH_CONFIG_FILE_SCHEMAS = {
     thresholds: z.record(z.string(), z.unknown()).default({}),
     /** Validated by the loader (`declarativeRepeatSchema`), not here. */
     repeat: z.unknown().optional(),
+    /** Validated by the loader (`declarativeLogAlertsSchema`), not here. */
+    logAlerts: z.unknown().optional(),
   }),
   routing: z.strictObject({ routes: list }),
   channels: z.strictObject({ channels: list, webhookTargets: list }),
@@ -330,6 +357,8 @@ export interface HealthConfigData {
   digest?: DeclarativeDigest
   /** Reminder pacing (#4049); `undefined` = not set here. */
   repeat?: DeclarativeRepeat
+  /** Log alert levels (#4445); `undefined` = not set here. */
+  logAlerts?: DeclarativeLogAlerts
 }
 
 /**

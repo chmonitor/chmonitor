@@ -262,6 +262,18 @@ mirror starts a fresh window when it resumes. A quiet source table with no
 changes also reads as zero throughput: raise the threshold or mute it with a
 `throughput-zero` rule.
 
+### Log alert level
+
+`PEERDB_LOG_ALERT_LEVEL`, `logAlerts.peerdbMinLevel` in `alerts.yaml`, and the
+**Log level** setting in Alert Settings choose the lowest PeerDB log level that
+feeds log-pattern alerts: `error` (default) or `warn`. The saved setting wins
+over the file, and the file wins over env.
+
+```yaml
+logAlerts:
+  peerdbMinLevel: warn
+```
+
 ### Configure thresholds and mutes
 
 Add **PeerDB mirror rules** to change the thresholds for some mirrors, or to
