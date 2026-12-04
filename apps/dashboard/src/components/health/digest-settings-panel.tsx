@@ -4,12 +4,13 @@
  * window and flushed together; criticals always send immediately. Persisted via
  * `/api/v1/health/alert-digest`; with no alert backend (or while the capability
  * is `unknown`) Save is disabled and the operator sets
- * `HEALTH_ALERT_DIGEST_MINUTES` instead.
+ * `HEALTH_ALERT_DIGEST_MINUTES` instead. In cloud the panel is read-only.
  */
 
 import { toast } from 'sonner'
 
 import { canWriteHealthStore, HealthStoreNotice } from './health-store-notice'
+import { OperatorManagedNotice } from './operator-managed-notice'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,6 +28,7 @@ export function DigestSettingsPanel() {
   const { config, isLoading, error } = useAlertDigestConfig()
   const availability = useHealthStoreAvailability({ probeError: error })
   const canWrite = canWriteHealthStore(availability)
+  const editable = config?.editable ?? true
   const { saveDigest } = useAlertDigestConfigMutation()
 
   const [enabled, setEnabled] = useState(false)
@@ -78,7 +80,7 @@ export function DigestSettingsPanel() {
         <Switch
           checked={enabled}
           onCheckedChange={setEnabled}
-          disabled={isLoading}
+          disabled={isLoading || !editable}
         />
       </div>
 
@@ -92,27 +94,34 @@ export function DigestSettingsPanel() {
             min={1}
             inputMode="numeric"
             value={windowMinutes}
+            disabled={!editable}
             onChange={(e) => setWindowMinutes(e.target.value)}
             className="max-w-[8rem]"
           />
         </div>
       )}
 
-      <HealthStoreNotice
-        availability={availability}
-        feature="Digest settings"
-        className="text-xs"
-      />
+      {editable ? (
+        <>
+          <HealthStoreNotice
+            availability={availability}
+            feature="Digest settings"
+            className="text-xs"
+          />
 
-      <div className="flex justify-end">
-        <Button
-          size="sm"
-          onClick={() => void handleSave()}
-          disabled={saving || !canWrite}
-        >
-          Save
-        </Button>
-      </div>
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              onClick={() => void handleSave()}
+              disabled={saving || !canWrite}
+            >
+              Save
+            </Button>
+          </div>
+        </>
+      ) : (
+        <OperatorManagedNotice />
+      )}
     </div>
   )
 }

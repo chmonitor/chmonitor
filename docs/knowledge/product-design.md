@@ -3,7 +3,7 @@ id: product-design
 title: Product design system & UX conventions
 type: reference
 status: active
-updated: 2026-11-05
+updated: 2026-12-04
 tags:
   - design-system
   - ui
@@ -734,6 +734,13 @@ source badges.
 `LEGACY_TAB_MAP` from every retired `?tab=` id to `{ tab, advancedSection? }`,
 so an old link lands on the right tab with the right dialog already open
 (`health-settings-panel.tsx`).
+
+**A setting only the operator can change stays visible.** In cloud, an instance
+alert setting (digest, log alert level, PeerDB log alerts) shows its effective
+value with the controls disabled, no Save or Reset, and
+`OperatorManagedNotice` (`components/health/operator-managed-notice.tsx`) in
+place of `HealthStoreNotice`. Drive it from the API's `editable` flag, so the
+panel agrees with the server that refuses the write.
 
 ### Name the offender; say when alerts cannot be delivered
 

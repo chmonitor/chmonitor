@@ -1,6 +1,6 @@
 /**
- * Client hooks for the log alert level setting (#4445). Not Clerk-gated: the
- * API resolves the OSS single-tenant owner when there is no session.
+ * Client hooks for the log alert level setting (#4445), an instance setting
+ * readable without a session.
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -17,6 +17,8 @@ export interface LogAlertLevelConfig {
   /** Whether a saved row exists (vs. reflecting env or the default). */
   hasRow: boolean
   envLevel: LogAlertLevel | null
+  /** False when only the operator can set it (cloud). */
+  editable: boolean
 }
 
 export const LOG_ALERT_LEVEL_QUERY_KEY = [
@@ -35,6 +37,7 @@ export function useLogAlertLevelConfig(enabled = true) {
         source: json.source ?? 'default',
         hasRow: json.hasRow ?? false,
         envLevel: json.envLevel ?? null,
+        editable: json.editable ?? true,
       }
     },
     enabled,

@@ -61,6 +61,19 @@ The **Advanced** tab now holds only **Silencing**: **Quiet hours** and **Mainten
 
 On the hosted cloud dashboard, quiet hours and maintenance windows are saved for your own connections, but scheduled alert checks do not cover your own connections yet. Until they do, these windows do not silence any alert, and both panels say so.
 
+#### Instance settings
+
+**Digest**, **Log alert level** and the PeerDB **Log alerts** settings apply to the whole deployment, because scheduled alert checks run once for the operator's hosts. They are not saved per user.
+
+| Deployment | Who can change them |
+|---|---|
+| Self-hosted, no auth | Anyone who can open the dashboard |
+| Self-hosted with Clerk | Any signed-in user. An API key alone cannot. |
+| Self-hosted behind an auth proxy | Any request the proxy authenticates |
+| Cloud | Nobody in the dashboard. The panels are read-only, show the operator's value and say it is set by the operator. A write returns `403`. |
+
+Turning the `settings` feature off (`CHM_DISABLED_FEATURES=settings`) also blocks these writes.
+
 #### Naming built-in alerts
 
 Each built-in alert can be renamed from the list (1–80 characters). The name is **display-only in the dashboard**: notifications still use the built-in check title, and the alert keeps its check id, so a rename never resets alert state or acknowledgements. Names are stored in the metadata database; with no database the list still renders, but rename is read-only.

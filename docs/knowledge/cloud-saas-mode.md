@@ -3,7 +3,7 @@ id: cloud-saas-mode
 title: Cloud (SaaS) mode — one codebase, two products
 type: spec
 status: active
-updated: 2026-10-19
+updated: 2026-12-04
 tags:
   - saas
   - cloud
@@ -101,6 +101,7 @@ split-brain. Detection is pure and unit-tested (`cloud-mode.test.ts`); the
 | Per-owner config owner (`resolveConfigOwner` in `lib/health/alert-routing-auth.ts`) | session owner, else `''` | never `''`: session owner; a `chm_` key's subject for user-scoped GETs only; otherwise 401. Billing-scoped config (quiet hours, maintenance windows, PeerDB rules) needs a session (#3958) |
 | Agent integration tools (PeerDB, Postgres; read-only) | **on** when configured and reachable (probe pinned per conversation); `false` flag turns off | **off** for anonymous visitors whatever the flag; signed-in users need `CHM_FEATURE_PEERDB_AGENT=true` / `CHM_FEATURE_POSTGRES_SOURCE=true` (the sources are the operator's env). Resolver: `lib/ai/agent/integration-tools-gate.ts` |
 | Agent (signed-in) | env hosts; own saved connections if enabled | demo → 403 `demo_hidden`; own saved connection → queried directly. Errors render as actionable notices (`mapAgentConnectionError`); zero hosts → add-connection prompt on the welcome screen |
+| Digest window, log alert level, PeerDB log alert settings | instance settings, saved under owner `''` (the row the sweep reads); writable with the `settings` write permission, plus a session under Clerk | read-only: GET reports `editable: false` and the operator's value, PUT/DELETE return 403, panels show `OperatorManagedNotice`. Gate: `lib/health/instance-settings.ts` (#4446) |
 | Maintenance windows / quiet hours | saved under owner `''`; the sweep reads them and silences env-host alerts | saved under the signed-in owner; the sweep only checks env hosts with owner `''`, so they silence nothing yet. Both panels show `SilencingScopeNotice` (`components/health/silencing-scope-notice.tsx`) saying so. Per-owner sweep is the real fix (#3802) |
 | Browser connections (`browser-connections/{proxy,sessions,test}`, `AddHostDialog`) | anonymous allowed; browser-only storage works without an account | **require sign-in** (or a valid `chm_` key): routes answer 401 `Authentication required` via `isAuthenticatedRequest` + `jsonError` (`CHM_CLERK_PUBLIC_READ` does not relax it). `AddHostDialog` gates inside the dialog: anonymous visitors see `SignInToConnect`, not the form, whatever opened it; the "Browser-only storage still works" line is hidden. Classified as `sign_in_required` in `lib/connection-errors.ts` |
 

@@ -8,6 +8,7 @@
 import { toast } from 'sonner'
 
 import { canWriteHealthStore, HealthStoreNotice } from './health-store-notice'
+import { OperatorManagedNotice } from './operator-managed-notice'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -35,6 +36,7 @@ export function LogAlertLevelPanel() {
   const { config, isLoading, error } = useLogAlertLevelConfig()
   const availability = useHealthStoreAvailability({ probeError: error })
   const canWrite = canWriteHealthStore(availability)
+  const editable = config?.editable ?? true
   const { saveLevel } = useLogAlertLevelMutation()
 
   const [level, setLevel] = useState<LogAlertLevel>('Fatal')
@@ -84,7 +86,7 @@ export function LogAlertLevelPanel() {
           const next = parseLogAlertLevel(value)
           if (next) setLevel(next)
         }}
-        disabled={isLoading}
+        disabled={isLoading || !editable}
       >
         <SelectTrigger className="max-w-[12rem]" aria-label="Minimum log level">
           <SelectValue />
@@ -98,21 +100,27 @@ export function LogAlertLevelPanel() {
         </SelectContent>
       </Select>
 
-      <HealthStoreNotice
-        availability={availability}
-        feature="Log alert level"
-        className="text-xs"
-      />
+      {editable ? (
+        <>
+          <HealthStoreNotice
+            availability={availability}
+            feature="Log alert level"
+            className="text-xs"
+          />
 
-      <div className="flex justify-end">
-        <Button
-          size="sm"
-          onClick={() => void handleSave()}
-          disabled={saving || !canWrite}
-        >
-          Save
-        </Button>
-      </div>
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              onClick={() => void handleSave()}
+              disabled={saving || !canWrite}
+            >
+              Save
+            </Button>
+          </div>
+        </>
+      ) : (
+        <OperatorManagedNotice />
+      )}
     </div>
   )
 }

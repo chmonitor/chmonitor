@@ -4,7 +4,7 @@
  * and focuses on the route's own contract:
  *   - GET reflects a saved row, or the env fallback when there is none
  *   - writes require the `settings` feature auth gate
- *   - cloud-anon writes are rejected by `requiresSignInForWrite`
+ *   - session-less Clerk writes are rejected by `requiresSignInForWrite`
  *   - a negative / non-numeric window is a 400; a no-D1 save is a 501
  */
 
@@ -92,9 +92,7 @@ describe('GET /api/v1/health/alert-digest', () => {
   test('reflects a saved row over the env value', async () => {
     getResult = { enabled: true, windowMinutes: 45 }
     envWindow = 10
-    const res = await handleGet(
-      new Request('http://localhost/api/v1/health/alert-digest')
-    )
+    const res = await handleGet()
     const json = (await res.json()) as Record<string, unknown>
     expect(json).toMatchObject({
       success: true,
@@ -108,9 +106,7 @@ describe('GET /api/v1/health/alert-digest', () => {
   test('falls back to the env value when no row exists', async () => {
     getResult = null
     envWindow = 20
-    const res = await handleGet(
-      new Request('http://localhost/api/v1/health/alert-digest')
-    )
+    const res = await handleGet()
     const json = (await res.json()) as Record<string, unknown>
     expect(json).toMatchObject({
       enabled: true,
@@ -141,7 +137,7 @@ describe('PUT /api/v1/health/alert-digest', () => {
     expect(setCalls).toHaveLength(0)
   })
 
-  test('cloud-anon write is rejected (401)', async () => {
+  test('a Clerk caller with no session is rejected (401)', async () => {
     requiresSignIn = true
     const res = await handlePut(
       putRequest({ enabled: true, windowMinutes: 30 })

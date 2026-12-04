@@ -196,7 +196,7 @@ describe('PeerDB log-alert settings through the rules route', () => {
     expect(del.status).toBe(501)
   })
 
-  test('anonymous cloud callers cannot write the settings (401)', async () => {
+  test('a Clerk caller with no session cannot write the settings (401)', async () => {
     signInRequired = true
     expect((await put({ logLevel: 'warn', spikeCount: 5 })).status).toBe(401)
     const del = await route.__handleDeleteForTests(

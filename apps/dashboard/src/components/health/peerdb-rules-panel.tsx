@@ -18,6 +18,7 @@ import type {
 import type { ResolvedPeerDBLogAlertSettings } from '@/lib/peerdb/log-alert-settings'
 
 import { canWriteHealthStore, HealthStoreNotice } from './health-store-notice'
+import { OperatorManagedNotice } from './operator-managed-notice'
 import { useState } from 'react'
 import {
   DeclarativeSourceBadge,
@@ -437,11 +438,15 @@ function RuleForm({
  */
 function LogAlertSettingsForm({
   settings,
-  canWrite,
+  editable,
+  canWrite: storeWritable,
 }: {
   settings: ResolvedPeerDBLogAlertSettings
+  /** False when only the operator can set these (cloud). */
+  editable: boolean
   canWrite: boolean
 }) {
+  const canWrite = editable && storeWritable
   const { saveLogSettings, resetLogSettings } = usePeerDBRulesMutations()
   const [logLevel, setLogLevel] = useState<PeerDBLogAlertLevel>(
     settings.logLevel
@@ -529,29 +534,34 @@ function LogAlertSettingsForm({
           </span>
         </div>
       </div>
-      <div className="flex gap-2">
-        <Button size="sm" disabled={busy || !canWrite} onClick={handleSave}>
-          Save
-        </Button>
-        {saved && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy || !canWrite}
-            onClick={() =>
-              run(resetLogSettings, 'Failed to reset log alert settings')
-            }
-          >
-            Use environment defaults
+      {editable ? (
+        <div className="flex gap-2">
+          <Button size="sm" disabled={busy || !canWrite} onClick={handleSave}>
+            Save
           </Button>
-        )}
-      </div>
+          {saved && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy || !canWrite}
+              onClick={() =>
+                run(resetLogSettings, 'Failed to reset log alert settings')
+              }
+            >
+              Use environment defaults
+            </Button>
+          )}
+        </div>
+      ) : (
+        <OperatorManagedNotice />
+      )}
     </div>
   )
 }
 
 export function PeerDBRulesPanel({ className }: { className?: string }) {
-  const { rules, logSettings, isLoading, error } = usePeerDBRules()
+  const { rules, logSettings, logSettingsEditable, isLoading, error } =
+    usePeerDBRules()
   const availability = useHealthStoreAvailability({ probeError: error })
   const canWrite = canWriteHealthStore(availability)
   const [editing, setEditing] = useState<PeerDBRuleInfo | null>(null)
@@ -589,6 +599,7 @@ export function PeerDBRulesPanel({ className }: { className?: string }) {
           // Re-seed the form when the saved values change.
           key={`${logSettings.logLevel}:${logSettings.spikeCount}:${logSettings.sources.logLevel}`}
           settings={logSettings}
+          editable={logSettingsEditable}
           canWrite={canWrite}
         />
       )}

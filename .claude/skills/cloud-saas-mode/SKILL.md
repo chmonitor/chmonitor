@@ -46,6 +46,11 @@ difference. The full behaviour matrix, file list, and history live in
   neither data nor prompt. The page shows one `SignInRequired`
   (`components/auth/sign-in-required.tsx`) in place of the panels, not one
   error per panel. Self-hosted is always `'open'`.
+- **A setting the sweep reads is an instance setting (#4446).** Save it under
+  `SINGLE_TENANT_OWNER_ID`, never the caller's id. After the `settings` write
+  check, call `refuseInstanceSettingsWrite` (`lib/health/instance-settings.ts`):
+  cloud refuses everyone, self-hosted Clerk needs a session. GET returns
+  `editable`, and the panel shows `OperatorManagedNotice` when it is false.
 - **Human and agent auth URLs stay separate (#3092).** `/sign-in` and
   `/sign-up` are HTML for people. `/auth.md` is for agents. Never let
   `agentDiscoveryHandler` in `start.ts` serve markdown on the human paths.
