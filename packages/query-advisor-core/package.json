@@ -1,7 +1,7 @@
 {
   "name": "@chm/query-advisor-core",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "type": "module",
   "description": "Framework-agnostic ClickHouse query-advisor core: SQL parsing, pure scorers (skip-index / projection / partition-key / PREWHERE) and impact estimation, shared by apps/dashboard and packages/mcp-server so the two advisor surfaces cannot fork.",
   "main": "./src/index.ts",
@@ -20,8 +20,5 @@
     "src",
     "tsconfig.json"
   ],
-  "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  }
+  "license": "MIT"
 }

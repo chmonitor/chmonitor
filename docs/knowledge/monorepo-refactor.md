@@ -178,10 +178,13 @@ about no longer exists. The rest still hold.
    `lib/clickhouse` → `@chm/clickhouse-client`, drop Nextra refs).~~
    **Done** — `CLAUDE.md` is a stub that includes `AGENTS.md`, and it contains
    none of `workers/mcp`, `nextra`, or `Nextra`.
-2. **npm publish for `@chm/*`** — still open, and it is a *product* decision
-   rather than a doc claim: nothing in the tree declares a publish intent for
-   the workspace packages. Left here deliberately, unowned, so it is visible
-   rather than silently dropped.
+2. **npm publish for `@chm/*`** — resolved to **internal-only** on 2026-12-09
+   (plan 149): the ten `packages/*/package.json` manifests now say
+   `"private": true` with no `publishConfig`, matching the fact that nothing in
+   the tree declares a publish intent. Publishing remains a *product* decision
+   (option B): it would need its own plan covering build outputs (today `main`
+   is raw `src/index.ts`), per-package docs, license alignment (the packages
+   say MIT while the repo is GPL-3.0), and a release pipeline.
 
 ## Nothing to resume
 

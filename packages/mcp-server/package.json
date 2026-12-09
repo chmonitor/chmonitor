@@ -1,7 +1,7 @@
 {
   "name": "@chm/mcp-server",
   "version": "0.2.0",
-  "private": false,
+  "private": true,
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -30,8 +30,5 @@
     "src",
     "tsconfig.json"
   ],
-  "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  }
+  "license": "MIT"
 }
