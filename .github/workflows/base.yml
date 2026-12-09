@@ -91,15 +91,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           # Only cache when this job actually installs (build/lint). A `docker`
@@ -122,7 +122,7 @@ jobs:
 
       - name: Download pre-built WASM
         if: ${{ inputs.skip-rust }}
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: wasm-output
           path: packages/clickhouse-client/src/wasm/generated
@@ -135,7 +135,7 @@ jobs:
       # Cache (TURBO_TOKEN) is a better long-term option but needs operator setup.
       - name: Turbo cache
         if: ${{ inputs.job-type == 'build' || inputs.job-type == 'lint' }}
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .turbo
           key: ${{ runner.os }}-turbo-${{ github.sha }}
@@ -159,7 +159,7 @@ jobs:
 
       - name: Upload WASM artifact
         if: ${{ inputs.job-type == 'build' && !inputs.skip-rust }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: wasm-output
           path: packages/clickhouse-client/src/wasm/generated
@@ -168,11 +168,11 @@ jobs:
       # === Docker Build ===
       - name: Set up QEMU
         if: ${{ inputs.job-type == 'docker' }}
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
 
       - name: Set up Docker Buildx
         if: ${{ inputs.job-type == 'docker' }}
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
         with:
           driver-opts: |
             network=host
@@ -224,7 +224,7 @@ jobs:
       - name: Extract first tag
         if: ${{ inputs.job-type == 'docker' && inputs.test-container }}
         id: first_tag
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
             const tags = JSON.parse('${{ steps.meta.outputs.json }}').tags;
@@ -232,7 +232,7 @@ jobs:
 
       - name: Build Docker image (PR validation)
         if: ${{ inputs.job-type == 'docker' && !inputs.push-image }}
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         env:
           TMPDIR: /home/runner/work/_temp
         with:
@@ -250,7 +250,7 @@ jobs:
 
       - name: Build and push Docker image
         if: ${{ inputs.job-type == 'docker' && inputs.push-image }}
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         env:
           TMPDIR: /home/runner/work/_temp
         with:
