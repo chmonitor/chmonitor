@@ -11,9 +11,9 @@
 echo "🔍 Running lint-staged (Biome check on staged files)..."
 pnpm exec lint-staged
 
-# Root `type-check` (turbo) covers only the root workspace packages, NOT
-# apps/dashboard: that app needs a generated routeTree, so CI type-checks it.
+# Workspace-only type-check: apps/dashboard needs a generated routeTree, so
+# CI type-checks it. Root `type-check` covers the dashboard too (plan 140).
 echo "📝 Running root workspace type-check (not apps/dashboard)..."
-pnpm run type-check
+pnpm run type-check:workspace
 
 echo "✅ Pre-commit checks passed!"
