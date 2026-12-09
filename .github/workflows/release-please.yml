@@ -36,7 +36,7 @@ jobs:
       # others conflicting until release-please rebuilt them.
       - name: Run release-please (dashboard)
         id: release
-        uses: googleapis/release-please-action@v5
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           config-file: .github/release-please/dashboard-config.json
@@ -44,7 +44,7 @@ jobs:
 
       - name: Run release-please (cli)
         id: cli
-        uses: googleapis/release-please-action@v5
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           config-file: .github/release-please/cli-config.json
@@ -52,7 +52,7 @@ jobs:
 
       - name: Run release-please (helm)
         id: helm
-        uses: googleapis/release-please-action@v5
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           config-file: .github/release-please/helm-config.json

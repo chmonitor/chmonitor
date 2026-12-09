@@ -90,16 +90,16 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The last deployed commit must be reachable to diff against it.
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           # NO `cache: pnpm` in this workflow. Every deploy job installs
@@ -112,7 +112,7 @@ jobs:
           # (ci.yml, test.yml, a11y.yml, bundle-size.yml, …).
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
       # Detect which of the workers this job owns actually changed. Runs only on
       # PRs and branch pushes; tag/release/dispatch force a full deploy below.
@@ -139,7 +139,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' ||
           (github.event_name == 'push' && github.ref_type == 'branch')
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
           # Empty on PRs and when no usable last deployed commit: default base.
           base: ${{ steps.base.outputs.sha }}
@@ -566,7 +566,7 @@ jobs:
         # Skip for dependabot — its runs get a read-only pull-requests token
         # (createComment would 403), and no preview was deployed anyway.
         if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
             const sha = '${{ github.event.pull_request.head.sha }}'.slice(0, 7);
@@ -634,22 +634,22 @@ jobs:
         working-directory: apps/landing
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The last deployed commit must be reachable to diff against it.
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           # No pnpm cache — conditional install, see the dashboard job above.
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.3.14
 
@@ -676,7 +676,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' ||
           (github.event_name == 'push' && github.ref_type == 'branch')
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
           # Empty on PRs and when no usable last deployed commit: default base.
           base: ${{ steps.base.outputs.sha }}
@@ -774,7 +774,7 @@ jobs:
         working-directory: apps/docs
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Full history, no blobs: sync-docs.mjs stamps each page's
           # lastModified from git log.
@@ -782,10 +782,10 @@ jobs:
           filter: blob:none
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           # No pnpm cache — conditional install, see the dashboard job above.
@@ -813,7 +813,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' ||
           (github.event_name == 'push' && github.ref_type == 'branch')
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
           # Empty on PRs and when no usable last deployed commit: default base.
           base: ${{ steps.base.outputs.sha }}
@@ -885,16 +885,16 @@ jobs:
         working-directory: apps/blog
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The last deployed commit must be reachable to diff against it.
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           # No pnpm cache — conditional install, see the dashboard job above.
@@ -922,7 +922,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' ||
           (github.event_name == 'push' && github.ref_type == 'branch')
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
           # Empty on PRs and when no usable last deployed commit: default base.
           base: ${{ steps.base.outputs.sha }}
@@ -940,7 +940,7 @@ jobs:
           github.event_name == 'workflow_dispatch' ||
           github.event_name == 'release' ||
           github.ref_type == 'tag'
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.3.14'
 
@@ -1021,22 +1021,22 @@ jobs:
         working-directory: apps/bug-handler
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The last deployed commit must be reachable to diff against it.
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           # No pnpm cache — conditional install, see the dashboard job above.
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
       # On a push to main, GitHub keeps only one pending run per concurrency
       # group, so a queued run can be replaced by a newer push. The newer run's
@@ -1061,7 +1061,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' ||
           (github.event_name == 'push' && github.ref_type == 'branch')
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
           # Empty on PRs and when no usable last deployed commit: default base.
           base: ${{ steps.base.outputs.sha }}
@@ -1188,22 +1188,22 @@ jobs:
         working-directory: apps/cloud-hooks
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The last deployed commit must be reachable to diff against it.
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           # No pnpm cache — conditional install, see the dashboard job above.
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
       # On a push to main, GitHub keeps only one pending run per concurrency
       # group, so a queued run can be replaced by a newer push. The newer run's
@@ -1228,7 +1228,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' ||
           (github.event_name == 'push' && github.ref_type == 'branch')
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
           # Empty on PRs and when no usable last deployed commit: default base.
           base: ${{ steps.base.outputs.sha }}
