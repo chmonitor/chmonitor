@@ -26,8 +26,7 @@ function makeFakeD1() {
   const rows: FakeBufferRow[] = []
   function prepare(sql: string) {
     const isInsert = /^\s*INSERT INTO/i.test(sql)
-    const isSelect = /^\s*SELECT/i.test(sql)
-    const isDelete = /^\s*DELETE/i.test(sql)
+    const isDeleteReturning = /^\s*DELETE/i.test(sql) && /RETURNING/i.test(sql)
     return {
       bind(...args: unknown[]) {
         return {
@@ -49,25 +48,27 @@ function makeFakeD1() {
               })
               return { meta: { changes: 1 } }
             }
-            if (isDelete) {
-              const ids = new Set(args as string[])
-              const before = rows.length
-              for (let i = rows.length - 1; i >= 0; i--) {
-                if (ids.has(rows[i].id)) rows.splice(i, 1)
-              }
-              return { meta: { changes: before - rows.length } }
-            }
             throw new Error('fake: run on unexpected sql')
           },
           async all<T>() {
-            if (!isSelect) return { results: [] as T[] }
-            const [ownerId, now] = args as [string, number]
+            if (!isDeleteReturning)
+              throw new Error('fake: all on unexpected sql')
+            // D1's `DELETE ... RETURNING`: the delete and the returned rows
+            // are one atomic step, exactly like the real engine.
+            const [ownerId, now, limit] = args as [string, number, number]
+            const due = rows
+              .filter((r) => r.owner_id === ownerId && r.flush_after <= now)
+              .sort(
+                (a, b) =>
+                  a.flush_after - b.flush_after || a.created_at - b.created_at
+              )
+              .slice(0, limit)
+            for (const row of due) rows.splice(rows.indexOf(row), 1)
             return {
-              results: rows
-                .filter((r) => r.owner_id === ownerId && r.flush_after <= now)
-                .sort(
-                  (a, b) => a.flush_after - b.flush_after
-                ) as unknown as T[],
+              results: due.map(({ id, entry_json }) => ({
+                id,
+                entry_json,
+              })) as T[],
             }
           },
         }
@@ -143,6 +144,35 @@ describe('alert-digest-buffer-store', () => {
     expect(first).toHaveLength(2)
     // Second take sees nothing — the rows were consumed.
     expect(await takeDueDigestEntries('', 1_000)).toEqual([])
+  })
+
+  test('two takes in a row: the second is empty', async () => {
+    const db = makeFakeD1()
+    currentDb = db
+    await bufferDigestEntries('', [webhookEntry], 500)
+    expect(await takeDueDigestEntries('', 1_000)).toHaveLength(1)
+    expect(await takeDueDigestEntries('', 1_000)).toEqual([])
+    expect(db._rows).toHaveLength(0)
+  })
+
+  test('concurrent takes claim disjoint sets (atomic claim)', async () => {
+    const urls = [
+      'https://hooks.slack.com/services/T/B/1',
+      'https://hooks.slack.com/services/T/B/2',
+      'https://hooks.slack.com/services/T/B/3',
+    ]
+    for (const url of urls) {
+      await bufferDigestEntries('', [{ ...webhookEntry, url }], 500)
+    }
+    const [a, b] = await Promise.all([
+      takeDueDigestEntries('', 1_000),
+      takeDueDigestEntries('', 1_000),
+    ])
+    const taken = [...a, ...b].map((e) =>
+      e.kind === 'webhook' ? e.url : 'telegram'
+    )
+    // Every buffered entry exactly once: no row is claimed by both takes.
+    expect(taken.sort()).toEqual([...urls].sort())
   })
 
   test('take is owner-scoped', async () => {

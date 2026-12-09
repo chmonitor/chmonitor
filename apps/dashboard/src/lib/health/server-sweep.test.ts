@@ -291,6 +291,21 @@ function makeFakeD1(
         if (isSubscriptionsSelect) {
           return { results: instanceSubs as T[] }
         }
+        // `DELETE ... RETURNING` (the atomic claim) also contains a
+        // `FROM alert_digest_buffer`, so it must be handled before the plain
+        // select: claim the due rows like D1 does, in one step.
+        if (isBufferDelete) {
+          const [ownerId, now, limit] = boundArgs as [string, number, number]
+          const due = bufferRows
+            .filter((r) => r.owner_id === ownerId && r.flush_after <= now)
+            .sort(
+              (a, b) =>
+                a.flush_after - b.flush_after || a.created_at - b.created_at
+            )
+            .slice(0, limit)
+          for (const row of due) bufferRows.splice(bufferRows.indexOf(row), 1)
+          return { results: due as unknown as T[] }
+        }
         if (isBufferSelect) {
           const [ownerId, now] = boundArgs as [string, number]
           return {
