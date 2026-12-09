@@ -121,8 +121,9 @@ export async function bufferDigestEntries(
 }
 
 /**
- * Take (read + delete) every buffered entry whose window has closed
- * (`flush_after <= now`) for an owner, oldest first. Returns `[]` when D1 is
+ * Claim (delete + return) every buffered entry whose window has closed
+ * (`flush_after <= now`) for an owner, oldest first. One statement, so two
+ * overlapping sweeps can never both take the same row. Returns `[]` when D1 is
  * unavailable or on any error. Never throws.
  */
 export async function takeDueDigestEntries(
@@ -132,28 +133,25 @@ export async function takeDueDigestEntries(
   try {
     const db = getDb()
     if (!db) return []
+    // One atomic claim: a SELECT-then-DELETE pair could hand the same rows to
+    // two overlapping sweeps and deliver the same buffered alerts twice.
+    // RETURNING is consumed with .all() (never .first()).
     const result = await db
       .prepare(
-        `SELECT id, entry_json FROM ${TABLE}
-         WHERE owner_id = ?1 AND flush_after <= ?2
-         ORDER BY flush_after ASC, created_at ASC
-         LIMIT ?3`
+        `DELETE FROM ${TABLE}
+         WHERE id IN (
+           SELECT id FROM ${TABLE}
+           WHERE owner_id = ?1 AND flush_after <= ?2
+           ORDER BY flush_after ASC, created_at ASC
+           LIMIT ?3
+         )
+         RETURNING id, entry_json`
       )
       .bind(ownerId, now, MAX_FLUSH_ROWS)
       .all<D1BufferRow & { id: string }>()
 
     const rows = result.results ?? []
     if (rows.length === 0) return []
-
-    // Delete what we're about to return so a later tick never re-flushes it.
-    // Best-effort: a delete failure only risks a duplicate message, never a
-    // lost one, and is swallowed like every other store error here.
-    const ids = rows.map((r) => r.id)
-    const placeholders = ids.map((_, i) => `?${i + 1}`).join(', ')
-    await db
-      .prepare(`DELETE FROM ${TABLE} WHERE id IN (${placeholders})`)
-      .bind(...ids)
-      .run()
 
     const entries: BufferedDigestEntry[] = []
     for (const row of rows) {
