@@ -5,6 +5,15 @@ on:
     branches:
       - main
   pull_request:
+    paths:
+      - 'apps/dashboard/**'
+      - 'packages/**'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.github/workflows/a11y.yml'
   workflow_dispatch:
 
 # Cancel in-progress runs for same workflow and branch/PR
