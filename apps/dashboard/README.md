@@ -132,6 +132,8 @@ and `apps/docs`. Its vite bundling resolves the shared `@chm/*` packages' npm
 deps from THIS app's own `node_modules`, so it cannot be a root workspace member
 (hoisting would scatter those deps and break the hardcoded resolve aliases).
 
-Shared `@chm/*` packages are resolved from **source** (no `workspace:*`): `tsconfig`
+Shared `@chm/*` packages are declared with `workspace:*` in `package.json` and
+resolved from **source** through this app's own pnpm workspace: `tsconfig`
 `paths` for `tsc`, `vite.config` `resolve.alias` + `ssr.noExternal` so Vite
-transpiles and bundles them into the worker.
+transpiles and bundles them into the worker. The isolation comes from the app's
+own lockfile and workspace file, not from omitting the workspace protocol.

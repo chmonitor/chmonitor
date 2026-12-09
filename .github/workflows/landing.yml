@@ -1,8 +1,9 @@
 name: Landing
 
 # Builds the standalone Astro landing app (apps/landing). It is intentionally
-# outside the root bun workspace (see apps/landing/README.md), so it installs
-# and builds on its own rather than via turbo.
+# outside the root pnpm workspace (its own pnpm-lock.yaml and pnpm-workspace.yaml;
+# see apps/landing/README.md), so it installs and builds on its own rather than
+# via turbo.
 
 on:
   pull_request:

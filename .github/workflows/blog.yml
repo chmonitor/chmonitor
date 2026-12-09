@@ -1,8 +1,9 @@
 name: Blog
 
 # Builds the standalone Astro blog app (apps/blog). It is intentionally outside
-# the root bun workspace (like apps/landing and apps/docs), so it installs and
-# builds on its own rather than via turbo. Posts live in apps/blog/src/content/blog.
+# the root pnpm workspace (its own pnpm-lock.yaml and pnpm-workspace.yaml, like
+# apps/landing and apps/docs), so it installs and builds on its own rather than
+# via turbo. Posts live in apps/blog/src/content/blog.
 
 on:
   pull_request:

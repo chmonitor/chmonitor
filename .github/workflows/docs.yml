@@ -1,9 +1,9 @@
 name: Docs
 
-# Builds the standalone Astro Starlight docs app (apps/docs). It is intentionally
-# outside the root bun workspace (see apps/docs/README.md), so it installs and
-# builds on its own rather than via turbo. docs/content/** is the committed
-# source the site is generated from by scripts/sync-docs.mjs.
+# Builds the standalone docs app (apps/docs, Fumadocs on TanStack Start). It is
+# intentionally outside the root pnpm workspace (see apps/docs/README.md), so it
+# installs and builds on its own rather than via turbo. docs/content/** is the
+# committed source the site is generated from by scripts/sync-docs.mjs.
 
 on:
   pull_request:

@@ -619,7 +619,7 @@ jobs:
 
   # ──────────────────────────────────────────────────────────────────────────
   # Landing (apps/landing): standalone Astro static-assets worker.
-  # Built outside the bun workspace (own bun.lock). Production deploys
+  # Built outside the pnpm workspace (own pnpm-lock.yaml + pnpm-workspace.yaml). Production deploys
   # chmonitor-landing (chmonitor.dev apex); PRs deploy preview-chmonitor-landing.
   # ──────────────────────────────────────────────────────────────────────────
   landing:
@@ -758,7 +758,7 @@ jobs:
 
   # ──────────────────────────────────────────────────────────────────────────
   # Docs (apps/docs): Fumadocs on TanStack Start, deployed as a CF Worker.
-  # Built outside the bun workspace (own bun.lock in apps/docs/). Production
+  # Built outside the pnpm workspace (own pnpm-lock.yaml in apps/docs/). Production
   # deploys chmonitor-docs (docs.chmonitor.dev); PRs deploy preview-chmonitor-docs.
   # Build pipeline: sync-docs.mjs copies docs/content/** → content/docs/ (Fumadocs
   # format), then vite build compiles the TanStack Start app + SSR Worker bundle.
@@ -869,7 +869,7 @@ jobs:
 
   # ──────────────────────────────────────────────────────────────────────────
   # Blog (apps/blog): standalone Astro static-assets worker. Built outside the
-  # bun workspace (own bun.lock), like landing/docs. Production deploys
+  # pnpm workspace (own pnpm-lock.yaml), like landing/docs. Production deploys
   # chmonitor-blog (blog.chmonitor.dev); PRs deploy preview-chmonitor-blog.
   # Posts live in apps/blog/src/content/blog.
   # ──────────────────────────────────────────────────────────────────────────
@@ -1004,7 +1004,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   # Bug-handler (apps/bug-handler): standalone Cloudflare EMAIL Worker. Receives
   # inbound mail (Sentry alerts → bug@chmonitor.dev) via Cloudflare Email Routing
-  # and opens GitHub issues. Own bun.lock (not in the root workspace), like
+  # and opens GitHub issues. Own pnpm-lock.yaml (not in the root workspace), like
   # telemetry. Production deploys chmonitor-bug-handler; PRs deploy
   # preview-chmonitor-bug-handler. The inbound-email ROUTING rule (address →
   # worker) is configured once in the Cloudflare dashboard, not here.
