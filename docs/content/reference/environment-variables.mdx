@@ -627,7 +627,7 @@ Sent to the LLM gateway so usage is attributed to this app. All are optional.
 | `APP_NAME` | `OPENROUTER_APP_NAME`, else `chmonitor` | App title header. |
 | `APP_SOURCE` | `chmonitor` | App identifier AnyRouter groups usage by. |
 | `APP_CATEGORY` | `programming-app` | Marketplace category header. |
-| `APP_VERSION` | `0.2.0` | App version sent with the attribution metadata. On Cloudflare Workers it also overrides the `ui` version returned by `GET /api/version`. |
+| `APP_VERSION` | — | Overrides the built-in dashboard version (read from the app package) for `GET /api/version` and attribution metadata. |
 
 See [AI agent — configuration](/guide/ai-agent/configuration) for full details.
 
