@@ -3,6 +3,31 @@ import { afterEach, describe, expect, it } from 'bun:test'
 
 const TEST_SECRET = 'test-secret-key-for-unit-tests-at-least-32-chars'
 
+/** Sign an arbitrary payload with the test secret (for legacy/expired tokens). */
+async function craftToken(payload: Record<string, unknown>): Promise<string> {
+  const payloadEnc = btoa(JSON.stringify(payload))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '')
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(TEST_SECRET),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  )
+  const sig = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    new TextEncoder().encode(payloadEnc)
+  )
+  const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '')
+  return `chm_${payloadEnc}.${sigB64}`
+}
+
 describe('api-key', () => {
   const originalSecret = process.env.CHM_API_KEY_SECRET
 
@@ -90,6 +115,16 @@ describe('api-key', () => {
       const result = await verifyApiKey(token)
       expect(result.valid).toBe(true)
       expect(result.scopes).toBeUndefined()
+    })
+
+    it('stamps a unique 128-bit jti that round-trips through verifyApiKey', async () => {
+      process.env.CHM_API_KEY_SECRET = TEST_SECRET
+      const first = await verifyApiKey(await issueApiKey('user1'))
+      const second = await verifyApiKey(await issueApiKey('user1'))
+      expect(first.valid).toBe(true)
+      expect(first.jti).toMatch(/^[A-Za-z0-9_-]{22}$/)
+      expect(second.jti).toMatch(/^[A-Za-z0-9_-]{22}$/)
+      expect(first.jti).not.toBe(second.jti)
     })
   })
 
@@ -265,6 +300,20 @@ describe('api-key', () => {
       const token = await issueApiKey('admin@example.com')
       const result = await verifyApiKey(token)
       expect(result.sub).toBe('admin@example.com')
+    })
+
+    it('keeps legacy tokens without jti valid until exp', async () => {
+      process.env.CHM_API_KEY_SECRET = TEST_SECRET
+      const now = Math.floor(Date.now() / 1000)
+      const token = await craftToken({
+        sub: 'legacy-user',
+        iat: now,
+        exp: now + 3600,
+      })
+      const result = await verifyApiKey(token)
+      expect(result.valid).toBe(true)
+      expect(result.sub).toBe('legacy-user')
+      expect(result.jti).toBeUndefined()
     })
   })
 })

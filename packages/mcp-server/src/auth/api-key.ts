@@ -11,6 +11,11 @@ interface Payload {
   sub: string
   exp: number
   iat: number
+  /**
+   * Key id (128-bit random, base64url). Absent on legacy tokens issued before
+   * plan 165; those stay valid until `exp` and cannot be revoked individually.
+   */
+  jti?: string
   /** Optional scopes; missing/empty means all scopes (back-compat). */
   scopes?: string[]
 }
@@ -68,6 +73,13 @@ function normalizeScopes(scopes?: string[] | null): string[] | undefined {
   return filtered.length > 0 ? filtered : undefined
 }
 
+/** 128-bit random key id, base64url (22 chars). */
+function generateJti(): string {
+  const bytes = new Uint8Array(16)
+  crypto.getRandomValues(bytes)
+  return bytesToB64url(bytes)
+}
+
 export async function issueApiKey(
   sub: string,
   days = 30,
@@ -77,7 +89,12 @@ export async function issueApiKey(
   if (!secret) throw new Error('CHM_API_KEY_SECRET is not configured')
 
   const now = Math.floor(Date.now() / 1000)
-  const payload: Payload = { sub, iat: now, exp: now + days * 86400 }
+  const payload: Payload = {
+    sub,
+    iat: now,
+    exp: now + days * 86400,
+    jti: generateJti(),
+  }
   const normalized = normalizeScopes(scopes)
   if (normalized) payload.scopes = normalized
   const payloadEnc = textToB64url(JSON.stringify(payload))
@@ -89,6 +106,8 @@ export type ApiKeyVerificationResult = {
   valid: boolean
   reason?: string
   sub?: string
+  /** Key id; absent on legacy tokens issued before jti existed. */
+  jti?: string
   /** Present when the token stamped scopes; undefined means all scopes. */
   scopes?: string[]
 }
@@ -131,6 +150,7 @@ export async function verifyApiKey(
     return {
       valid: true,
       sub: payload.sub,
+      jti: payload.jti,
       scopes: payload.scopes,
     }
   } catch {
