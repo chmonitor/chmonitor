@@ -78,6 +78,13 @@ jobs:
         # (WriteFailed)`) even on 1.3.14. lcov is all codecov-action needs.
         run: pnpm run ${{ github.event_name == 'pull_request' && 'test' || 'test:coverage:ci' }}
 
+      - name: Run dashboard script tests
+        working-directory: apps/dashboard
+        run: bun test scripts --isolate
+
+      - name: Run root script tests
+        run: bun test scripts --isolate
+
       - name: Run workspace package tests
         run: ${{ github.event_name == 'pull_request' && 'bun test packages --isolate' || 'pnpm run test:packages:ci' }}
 
