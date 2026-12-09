@@ -9,7 +9,8 @@ import {
 } from '../sql-validator'
 import { describe, expect, test } from 'bun:test'
 
-// Detect if validateSqlQuery has been globally mocked (e.g., by MCP tool tests)
+// A global mock.module of @chm/sql-builder would hide every validation test.
+// Fail loudly instead of skipping: a mocked security gate must never look green.
 const actuallyMocked = (() => {
   try {
     validateSqlQuery('DROP TABLE users')
@@ -20,8 +21,8 @@ const actuallyMocked = (() => {
 })()
 
 if (actuallyMocked) {
-  console.warn(
-    'Warning: validateSqlQuery appears to be mocked - skipping validation tests'
+  throw new Error(
+    'validateSqlQuery is globally mocked - the SQL-validator security tests cannot run. Fix the leaking mock (see plans/150-sql-builder-mock-leak.md).'
   )
 }
 
@@ -504,7 +505,7 @@ describe('stripSqlComments (blankLiterals)', () => {
   })
 })
 
-describe.skipIf(actuallyMocked)('validateSqlQuery', () => {
+describe('validateSqlQuery', () => {
   describe('valid queries', () => {
     test('should accept simple SELECT queries', () => {
       expect(() => validateSqlQuery('SELECT * FROM system.users')).not.toThrow()
