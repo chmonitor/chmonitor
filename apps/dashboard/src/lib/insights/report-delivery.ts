@@ -25,6 +25,7 @@ import type { WeeklyReport } from './weekly-report'
 import { PERIOD_LABEL, reportWebhookBody } from './weekly-report'
 import { warn } from '@chm/logger'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
+import { sanitizeHeaderValue } from '@/lib/health/adapters/ntfy'
 import { sendAlertEmail } from '@/lib/health/email-transport'
 import { PUSHOVER_MESSAGES_API_URL } from '@/lib/health/pushover-dispatch'
 import { resolveServerChannels } from '@/lib/health/server-channel-resolve'
@@ -187,7 +188,7 @@ export async function deliverReport(
         {
           method: 'POST',
           headers: {
-            Title: subject,
+            Title: sanitizeHeaderValue(subject),
             ...(resolved.ntfy.token
               ? { Authorization: `Bearer ${resolved.ntfy.token}` }
               : {}),
