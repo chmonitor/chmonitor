@@ -1,7 +1,7 @@
 {
   "name": "@chm/billing-webhook-core",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "type": "module",
   "description": "Framework-agnostic Polar webhook core: applySubscription flow + D1 subscription-store contract, shared by apps/dashboard and apps/cloud-hooks so billing behaviour cannot fork.",
   "main": "./src/index.ts",
@@ -23,8 +23,5 @@
     "src",
     "tsconfig.json"
   ],
-  "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  }
+  "license": "MIT"
 }
