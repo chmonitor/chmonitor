@@ -11,6 +11,8 @@ To add a ClickHouse monitoring check to chmonitor, write a declarative query con
 The declarative catalog is opt-in. Set `CHM_CONFIG_SOURCE=declarative` to route runtime lookups to it. The default (`CHM_CONFIG_SOURCE=ts`) still uses the TypeScript query configs. A drop-in community catalog directory (where contributions live outside the repo) is planned but not yet built. For now, contributing a check means adding a file to the repo's catalog directory and opening a PR.
 </Callout>
 
+To start from what already works instead of a blank file, export the built-in catalog as a pack manifest with `exportBuiltInPack({ name, version, minChmVersion? })` from `apps/dashboard/src/lib/query-config/declarative/pack-export.ts`, edit the YAML down to the checks you want, and validate it by loading it for real: run the dashboard with `CHM_CONFIG_SOURCE=declarative` and `CHM_PACK_REGISTRY_URL=file:///path/to/pack.yaml` (an HTTP(S) URL works too), then fix anything the startup warnings name. Once it loads cleanly, open a PR with the entries worth sharing.
+
 ## The contract
 
 Every declarative config must satisfy the schema in:

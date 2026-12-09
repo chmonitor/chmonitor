@@ -7,7 +7,7 @@
  *
  *   name: my-pack
  *   version: "1.0.0"
- *   minChmVersion: "0.3.0"   # optional; accepted, not yet enforced (v1)
+ *   minChmVersion: "0.3.0"   # optional; pack skipped when the app is older
  *   queries:
  *     - name: my-query
  *       sql: "SELECT 1"
@@ -54,6 +54,8 @@ import { validateDeclarativeConfig } from './validate'
 import { error, warn } from '@chm/logger'
 import { parse as parseYaml } from 'yaml'
 import { createHostValidationFetch } from '@/lib/browser-connections/host-url'
+import { APP_VERSION } from '@/lib/whats-new/app-version'
+import { compareVersions, parseSemver } from '@/lib/whats-new/version'
 
 export function parsePackRegistryUrls(
   runtimeEnv?: Record<string, string | undefined>
@@ -69,15 +71,39 @@ export function parsePackRegistryUrls(
     .filter(Boolean)
 }
 
-const packManifestSchema = z.object({
+/**
+ * Pack manifest contract. Exported so `pack-export.ts` can validate an
+ * exported pack against the exact schema the loader accepts.
+ */
+export const packManifestSchema = z.object({
   name: z.string().min(1, 'pack name is required'),
   version: z.string().min(1, 'pack version is required'),
-  // Minimum chmonitor version required to use this pack. Accepted and
-  // schema-validated for forward-compatibility; not yet enforced against the
-  // running app version (deferred — see plan 54's open questions).
+  // Minimum chmonitor version required to use this pack. A pack whose
+  // minimum is newer than the running app is skipped as a whole (one warning)
+  // so it can never serve queries built for a newer dashboard.
   minChmVersion: z.string().min(1).optional(),
   queries: z.array(z.unknown()).min(1, 'pack must declare at least one query'),
 })
+
+export type QueryPackManifest = z.infer<typeof packManifestSchema>
+
+/**
+ * True when `runningVersion` satisfies a pack's optional `minChmVersion`.
+ *
+ * `minChmVersion` is a chmonitor (dashboard) version, compared against
+ * `APP_VERSION` with the shared semver helpers (`lib/whats-new/version`), not
+ * a ClickHouse server version. A missing minimum loads as before; so does an
+ * unparseable one on either side — the gate is advisory, and a typo must not
+ * silently drop a pack.
+ */
+export function isPackCompatible(
+  minChmVersion: string | undefined,
+  runningVersion: string = APP_VERSION
+): boolean {
+  if (!minChmVersion) return true
+  if (!parseSemver(minChmVersion) || !parseSemver(runningVersion)) return true
+  return compareVersions(runningVersion, minChmVersion) >= 0
+}
 
 export interface LoadPacksResult {
   /** Deduped, name-keyed catalog — last writer (by URL/queries order) wins. */
@@ -172,6 +198,13 @@ export async function loadPacks(
 
     const manifest = manifestResult.data
     const packLabel = `${manifest.name}@${manifest.version}`
+
+    if (!isPackCompatible(manifest.minChmVersion)) {
+      const message = `requires chmonitor >= ${manifest.minChmVersion} (running ${APP_VERSION})`
+      skipped.push({ source: url, error: `Incompatible pack: ${message}` })
+      warn(`[query-config] Skipping pack "${packLabel}": ${message}`, { url })
+      continue
+    }
 
     for (const [index, entry] of manifest.queries.entries()) {
       const result = validateDeclarativeConfig(entry)
