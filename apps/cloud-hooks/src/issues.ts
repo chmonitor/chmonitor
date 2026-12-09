@@ -301,15 +301,20 @@ export async function runIssueWatch(
   // Oldest-first up to the cap; the cursor advances only past what we announce.
   const batch = fresh.slice(0, cap)
   const notified: number[] = []
+  let newestAnnounced: string | undefined
   for (const issue of batch) {
-    await deps.notify(ISSUE_NOTIFY_KIND, formatIssue(issue, deps.repo))
+    const sent = await deps.notify(
+      ISSUE_NOTIFY_KIND,
+      formatIssue(issue, deps.repo)
+    )
+    if (!sent) break
     notified.push(issue.number)
+    newestAnnounced = issue.created_at
   }
 
-  const newest = batch[batch.length - 1]?.created_at
-  if (newest) {
+  if (newestAnnounced) {
     try {
-      await deps.kv.put(ISSUE_CURSOR_KEY, newest)
+      await deps.kv.put(ISSUE_CURSOR_KEY, newestAnnounced)
     } catch (err) {
       // Leave the cursor alone — the next run re-announces at worst.
       logError('[cloud-hooks] issue cursor write failed', err)
