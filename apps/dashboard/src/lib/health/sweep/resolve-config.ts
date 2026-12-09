@@ -29,6 +29,7 @@ import { listRoutes } from './../alert-routing'
 import { hydrateAlertState } from './../alert-state-persist'
 import { alertStateStore } from './../alert-state-store'
 import { loadCustomRulesIntoRegistry } from './../custom-rules-store'
+import { listEffectiveCustomWebhookConfig } from './../custom-webhook-config'
 import { resolveRepeatConfig } from './../declarative/repeat'
 import { resolveThresholdOverrides } from './../declarative/thresholds'
 import { resolveLogAlertLevel } from './../log-alert-level-store'
@@ -54,6 +55,8 @@ import {
   topoSortCompound,
 } from '@/lib/alerting/compound-rules'
 import { bindRule, ruleRegistry } from '@/lib/alerting/rule-registry'
+import { parseBool } from '@/lib/config/parse-bool'
+import { listInstanceScopedSubscriptionsForEvent } from '@/lib/events/subscription-store'
 import { PEERDB_ALERT_RULE_IDS } from '@/lib/peerdb/alert-rule-ids'
 
 /**
@@ -114,6 +117,33 @@ export interface SweepContext {
 }
 
 /**
+ * Whether a destination exists that `isAnyAlertChannelEnabled()` cannot see:
+ * an enabled alert route (D1 or declarative), an enabled custom webhook
+ * target, or an enabled instance-scoped webhook subscription for the alert
+ * events. `dispatchFinding` fans out to all three, so any of them is reason
+ * enough to leave dry-run. Best-effort like every other D1 read in this file:
+ * a missing or failing store contributes nothing.
+ */
+async function hasNonChannelAlertDestinations(
+  routes: RoutedAlertRoute[]
+): Promise<boolean> {
+  if (routes.some((route) => route.enabled)) return true
+
+  const [customTargets, firedSubs, resolvedSubs] = await Promise.all([
+    listEffectiveCustomWebhookConfig(SWEEP_ROUTING_OWNER_ID)
+      .then((config) => config.targets)
+      .catch(() => []),
+    listInstanceScopedSubscriptionsForEvent('alert.fired').catch(() => []),
+    listInstanceScopedSubscriptionsForEvent('alert.resolved').catch(() => []),
+  ])
+  return (
+    customTargets.some((target) => target.enabled && target.url) ||
+    firedSubs.length > 0 ||
+    resolvedSubs.length > 0
+  )
+}
+
+/**
  * Resolve everything the sweep reads once per tick. The await order is
  * significant in exactly one place: `loadCustomRulesIntoRegistry()` must
  * complete before `ruleRegistry.getAll()`, and the durable alert-state
@@ -133,12 +163,20 @@ export async function resolveSweepContext(): Promise<SweepContext> {
   // every gate reduces to the historical global `settings.minSeverity`.
   const channelSettings = channels.channelSettings
   // Master switch for `dispatchFinding` (dedup + every channel, INCLUDING the
-  // webhook-subscriptions bus). Deliberately NOT ANDed with "is any legacy
-  // channel configured" (#2664) — the bus is its own channel and must fire
-  // regardless of whether webhook/routes/PagerDuty/Opsgenie/email/Telegram/
-  // ntfy/Twilio/Pushover happen to be set up; those per-channel loops inside
-  // `dispatchFinding` already no-op cleanly (empty target lists).
-  const alertingEnabled = isAnyAlertChannelEnabled()
+  // webhook-subscriptions bus). On when ANY destination exists: an env channel
+  // (`isAnyAlertChannelEnabled()`), or a non-channel one the env readers cannot
+  // see (#2664) -- an alert route, a custom webhook target, an instance-scoped
+  // subscription. The bus is its own channel and must fire regardless of
+  // whether webhook/PagerDuty/Opsgenie/email/Telegram/ntfy/Twilio/Pushover
+  // happen to be set up; those per-channel loops inside `dispatchFinding`
+  // already no-op cleanly (empty target lists). An explicit
+  // `HEALTH_ALERT_ENABLED=false` is the kill switch and wins over all of them.
+  const explicitMaster = parseBool(process.env.HEALTH_ALERT_ENABLED)
+  const alertingEnabled =
+    explicitMaster === false
+      ? false
+      : isAnyAlertChannelEnabled() ||
+        (await hasNonChannelAlertDestinations(routes))
   const mutedRules = getServerMutedRules()
   const enabledRules = getServerEnabledRules()
   const notifyRules = getServerNotifyRules()
