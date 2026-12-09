@@ -12,6 +12,7 @@ import {
   formatOutageAlert,
   nextReminderAt,
   reconcileOutages,
+  writeOutageState,
 } from './outage'
 import { describe, expect, test } from 'bun:test'
 
@@ -154,5 +155,29 @@ describe('reconcileOutages', () => {
     const staleAt = T0 + 7 * 24 * HOUR + MINUTE
     const { next } = reconcileOutages(prev, [], staleAt)
     expect(next.dashboard).toBeUndefined()
+  })
+})
+
+describe('writeOutageState', () => {
+  test('a failing KV write with no logger resolves and logs exactly once', async () => {
+    // Regression: the default logger used to be `(m, meta) => logError(m, meta)`
+    // where `logError` was the parameter itself, so this path recursed forever.
+    const logged: unknown[][] = []
+    const original = console.error
+    console.error = (...args: unknown[]) => {
+      logged.push(args)
+    }
+    try {
+      const kv = {
+        get: async () => null,
+        put: async () => {
+          throw new Error('KV unavailable')
+        },
+      }
+      await expect(writeOutageState(kv, {})).resolves.toBeUndefined()
+    } finally {
+      console.error = original
+    }
+    expect(logged).toHaveLength(1)
   })
 })
