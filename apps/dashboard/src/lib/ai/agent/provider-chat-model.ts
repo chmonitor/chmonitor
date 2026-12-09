@@ -13,6 +13,7 @@ import {
 import { createOpenAI } from '@ai-sdk/openai'
 import { createAnyRouter } from '@anyr/ai-sdk-provider'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
+import { APP_VERSION } from '@/lib/whats-new/app-version'
 
 /**
  * Model from `LLM_MODEL`, or the auto-picked default. When `LLM_MODEL` names a
@@ -36,7 +37,6 @@ export const DEFAULT_APP_REFERER = 'https://chmonitor.dev'
 export const DEFAULT_APP_NAME = 'chmonitor'
 export const DEFAULT_APP_SOURCE = 'chmonitor'
 export const DEFAULT_APP_CATEGORY = 'programming-app'
-export const DEFAULT_APP_VERSION = '0.2.0'
 
 function getOpenRouterFreeFallbackModel(): string {
   return (
@@ -75,7 +75,7 @@ function getAppMetadata(referer?: string) {
       DEFAULT_APP_NAME,
     source: process.env.APP_SOURCE?.trim() || DEFAULT_APP_SOURCE,
     category: process.env.APP_CATEGORY || DEFAULT_APP_CATEGORY,
-    version: process.env.APP_VERSION || DEFAULT_APP_VERSION,
+    version: process.env.APP_VERSION || APP_VERSION,
   }
 }
 

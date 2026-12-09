@@ -1,10 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { env } from 'cloudflare:workers'
-
-// App version (the CH version() query is deferred to a CH-querying route).
-// Overridable via env.
-const APP_VERSION = '0.2.0'
+import { APP_VERSION } from '@/lib/whats-new/app-version'
 
 export const Route = createFileRoute('/api/version')({
   server: {
