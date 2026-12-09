@@ -13,7 +13,9 @@ use std::{
 use anyhow::{Context, Result};
 use keyring::Entry;
 
-use crate::config::{load_user_file_config, origin_of, AppConfig, DEFAULT_BASE_URL};
+use crate::config::{
+    load_user_file_config, origin_of, restrict_to_owner, AppConfig, DEFAULT_BASE_URL,
+};
 
 const SERVICE: &str = "chmonitor-chm";
 const TOKEN_USER: &str = "token";
@@ -107,6 +109,9 @@ fn write_plaintext_at(path: &Path, key: &str, value: &str) -> Result<()> {
 
     file.write_all(out.as_bytes())
         .with_context(|| format!("failed to write {}", path.display()))?;
+    // `OpenOptions::mode` only applies on create; tighten an existing file too.
+    restrict_to_owner(path)
+        .with_context(|| format!("failed to restrict permissions on {}", path.display()))?;
     Ok(())
 }
 
@@ -147,6 +152,8 @@ fn clear_plaintext_at(path: &std::path::Path, key: &str) -> Result<()> {
         .with_context(|| format!("failed to open {}", path.display()))?;
     file.write_all(out.as_bytes())
         .with_context(|| format!("failed to write {}", path.display()))?;
+    restrict_to_owner(path)
+        .with_context(|| format!("failed to restrict permissions on {}", path.display()))?;
     Ok(())
 }
 
@@ -873,6 +880,24 @@ mod tests {
             mode & 0o777
         );
 
+        let _ = fs::remove_dir_all(parent);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn write_plaintext_tightens_an_existing_loose_file() {
+        let path = temp_creds_path();
+        let parent = path.parent().unwrap();
+        fs::write(&path, "token=\"old\"\n").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+
+        write_plaintext_at(&path, "api_key", "new-secret").unwrap();
+
+        let mode = file_mode(&path) & 0o777;
+        assert_eq!(mode, 0o600, "credentials should be 0600, got {mode:o}");
+        let content = fs::read_to_string(&path).unwrap();
+        assert!(content.contains("api_key=\"new-secret\""), "{content}");
+        assert!(content.contains("token=\"old\""), "{content}");
         let _ = fs::remove_dir_all(parent);
     }
 
