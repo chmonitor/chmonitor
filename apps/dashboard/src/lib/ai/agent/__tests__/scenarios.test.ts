@@ -42,17 +42,19 @@ import {
   SLOW_QUERY_ROWS,
   TABLES_ROWS,
 } from './fixtures/system-tables'
-import { describe, expect, mock, test } from 'bun:test'
+import { afterAll, describe, expect, mock, test } from 'bun:test'
 import { MockLanguageModelV3 } from 'ai/test'
+import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 mock.module('server-only', () => ({}))
 
-mock.module('@chm/sql-builder', () => ({
+await mockSqlBuilder({
   validateSqlQuery: () => {
     // Passes by default — SQL validation itself is covered by
     // packages/sql-builder's own tests, not this suite.
   },
-}))
+})
+afterAll(() => mock.restore())
 
 const mockFetchData = mock(
   async (_params: { query: string; hostId?: number }) => ({

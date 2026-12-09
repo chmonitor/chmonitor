@@ -3,11 +3,13 @@
  * Cost caps: every model step gets an output-token cap and the tool loop
  * stops at DEFAULT_MAX_STEPS, so a wandering agent cannot run up the bill.
  */
-import { describe, expect, mock, test } from 'bun:test'
+import { afterAll, describe, expect, mock, test } from 'bun:test'
 import { MockLanguageModelV3 } from 'ai/test'
+import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 mock.module('server-only', () => ({}))
-mock.module('@chm/sql-builder', () => ({ validateSqlQuery: () => {} }))
+await mockSqlBuilder({ validateSqlQuery: () => {} })
+afterAll(() => mock.restore())
 mock.module('@chm/clickhouse-client', () => ({
   fetchData: async () => ({ data: [], error: null }),
   getClient: async () => ({

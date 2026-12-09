@@ -1,11 +1,13 @@
-import { expect, mock, test } from 'bun:test'
+import { afterAll, expect, mock, test } from 'bun:test'
+import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 mock.module('@chm/clickhouse-client', () => ({
   fetchData: async () => ({ data: [], error: null }),
 }))
-mock.module('@chm/sql-builder', () => ({
+await mockSqlBuilder({
   validateSqlQuery: () => {},
-}))
+})
+afterAll(() => mock.restore())
 
 const { fetchTableSchema } = await import('../query-context')
 

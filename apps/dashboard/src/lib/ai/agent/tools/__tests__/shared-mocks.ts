@@ -18,16 +18,18 @@
  *     // ... test code
  *   })
  */
-import { mock } from 'bun:test'
+import { afterAll, mock } from 'bun:test'
+import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 // Register mocks ONCE — these are hoisted and run before any imports
 mock.module('server-only', () => ({}))
 
-mock.module('@chm/sql-builder', () => ({
+await mockSqlBuilder({
   validateSqlQuery: mock(() => {
     // passes by default
   }),
-}))
+})
+afterAll(() => mock.restore())
 
 mock.module('@/lib/utils', () => ({
   formatBytes: (bytes: number) => {

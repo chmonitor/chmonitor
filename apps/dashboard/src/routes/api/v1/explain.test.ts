@@ -18,7 +18,16 @@
  * Route module so Bun's module registry sees the stubs.
  */
 
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from 'bun:test'
+import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 // --- Module mocks (must be before any import of the Route module) ---
 
@@ -60,10 +69,11 @@ mock.module('@chm/logger', () => ({
   error: mock(() => undefined),
 }))
 
-mock.module('@chm/sql-builder', () => ({
+await mockSqlBuilder({
   validateSqlQuery: () => undefined,
   stripTrailingFormat: (q: string) => q,
-}))
+})
+afterAll(() => mock.restore())
 
 // fetchData mock — bun's mock automatically tracks calls
 const mockFetchData = mock(
