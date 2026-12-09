@@ -8,6 +8,7 @@ import { ArrowLeft, CalendarClock } from 'lucide-react'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Suspense } from 'react'
+import { PastReports } from '@/components/reports/past-reports'
 import { ReportSettingsPanel } from '@/components/reports/report-settings-panel'
 import { PageSkeleton } from '@/components/skeletons'
 import { AppLink } from '@/components/ui/app-link'
@@ -48,6 +49,7 @@ function ReportSettingsPage() {
       </div>
 
       <ReportSettingsPanel />
+      <PastReports />
     </div>
   )
 }
