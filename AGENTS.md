@@ -489,15 +489,15 @@ When the user says **"remember"** something — write it to `docs/knowledge/`, n
 
 ### Development
 
-- `pnpm run dev` - Start development server (Vite dev, via turbo)
+- `pnpm run dev` - Start the dashboard dev server (Vite; `pnpm run dev:mcp` starts the MCP worker)
 - `pnpm run build` - Build for production (Vite build + tsc --noEmit)
 - `pnpm run start` - Start production server (node target)
 
-**Verification workflow:** After making changes, always run `pnpm run build` to catch type errors. The build includes TypeScript type checking via `tsc --noEmit`. If `node_modules/` is missing, run `pnpm install` first.
+**Verification workflow:** After making changes, always run `pnpm run build` to catch type errors. The build includes TypeScript type checking via `tsc --noEmit`. If `node_modules/` is missing, run `pnpm install` first. apps/dashboard has its own lockfile: also run `(cd apps/dashboard && pnpm install)` when its `node_modules` is missing.
 
 ### Testing
 
-- `pnpm run test` - Run the full test suite (bun test runner, orchestrated via turbo)
+- `pnpm run test` - Run the workspace package suites, then the dashboard suite (bun test)
 - `pnpm run test:unit` - Run targeted unit tests for core app/component suites
 - `pnpm run test:query-config` - Run query-config-specific tests
 - `pnpm run test:coverage` - Run tests with coverage output
@@ -569,7 +569,7 @@ of local files.
 
 - `pnpm run check` / `pnpm run check:fix` - Run Biome's full check suite, with optional write mode
 - `pnpm run lint:fix` - Apply Biome lint fixes
-- `pnpm run type-check` - Run standalone TypeScript verification
+- `pnpm run type-check` - Type-check the workspace packages, then apps/dashboard
 - `pnpm run test:unit`, `pnpm run test:query-config`, `pnpm run test:coverage` - Narrow test runs for common workflows
 - `pnpm run build:skills` - Regenerate the AI skills registry from `.agents/skills/`
 - `bun run scripts/build-ch-schema-docs.ts` - Regenerate ClickHouse schema docs (`--version`, `--table`, `--verbose`)

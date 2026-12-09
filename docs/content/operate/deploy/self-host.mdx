@@ -3,16 +3,16 @@ title: Self-host (Node / standalone)
 seoTitle: Self-host chmonitor on a Node.js server
 description: Run chmonitor on a VM or dedicated server with Node.js and pnpm: set the ClickHouse env vars, build, start, and keep it up with systemd.
 icon: Server
-updated: 2026-10-11
+updated: 2026-12-10
 ---
 
-To self-host chmonitor on a server, set `CLICKHOUSE_HOST`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD`, then run `pnpm install && pnpm run build && pnpm run start`. The dashboard listens on port 3000. Use this path for bare VMs and dedicated servers where you manage the process yourself.
+To self-host chmonitor on a server, set `CLICKHOUSE_HOST`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD`, install dependencies at the repo root and in `apps/dashboard`, then build the Node target and start it with `pnpm run build:node:ci && pnpm run start:node` from `apps/dashboard`. The dashboard listens on port 3000. Use this path for bare VMs and dedicated servers where you manage the process yourself.
 
 ```mermaid
 flowchart LR
   Clone[Clone + pnpm install] --> Env[.env.local]
-  Env --> Build[pnpm run build]
-  Build --> Start[pnpm run start]
+  Env --> Build[pnpm run build:node:ci]
+  Build --> Start[pnpm run start:node]
   Start --> Proxy[nginx / Traefik]
   Proxy --> CH[(ClickHouse)]
 ```
@@ -33,6 +33,7 @@ flowchart LR
 git clone https://github.com/chmonitor/chmonitor.git
 cd chmonitor
 pnpm install
+cd apps/dashboard && pnpm install
 ```
 </Step>
 
@@ -50,9 +51,12 @@ export CLICKHOUSE_PASSWORD='change-me'
 ### Build and start
 
 ```bash
-pnpm run build
-pnpm run start
+cd apps/dashboard
+pnpm run build:node:ci   # writes .output/server/index.mjs and exits
+pnpm run start:node
 ```
+
+The default `pnpm run build` targets the Cloudflare Worker; the Node server needs the `BUILD_TARGET=node` artifact.
 
 Open `http://localhost:3000`.
 </Step>
@@ -76,7 +80,7 @@ CLICKHOUSE_USER=monitoring
 CLICKHOUSE_PASSWORD=change-me
 EOF
 
-pnpm run start
+pnpm run start:node
 ```
 
 ## Verify
@@ -172,7 +176,8 @@ systemctl enable --now chmonitor
 cd /opt/chmonitor
 git pull
 pnpm install
-pnpm run build
+(cd apps/dashboard && pnpm install)
+(cd apps/dashboard && pnpm run build:node:ci)
 systemctl restart chmonitor
 ```
 

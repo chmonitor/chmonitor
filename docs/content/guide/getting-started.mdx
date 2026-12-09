@@ -5,7 +5,7 @@ description: "Run chmonitor against your ClickHouse instance in minutes: set CLI
 icon: Rocket
 ---
 
-To monitor ClickHouse with chmonitor, set `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, and `CLICKHOUSE_PASSWORD`, then run one Docker command. You can also run it from source with `pnpm run dev`.
+To monitor ClickHouse with chmonitor, set `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, and `CLICKHOUSE_PASSWORD`, then run one Docker command. You can also run it from source with `pnpm run dev` in `apps/dashboard`.
 
 ## Prerequisites
 
@@ -66,7 +66,8 @@ Navigate to [http://localhost:3000](http://localhost:3000). The overview page lo
 ```bash
 git clone https://github.com/chmonitor/chmonitor
 cd chmonitor
-pnpm install
+pnpm install                    # root workspace: packages + tooling
+(cd apps/dashboard && pnpm install)   # the dashboard app installs in isolation
 ```
 
 </Step>
@@ -90,6 +91,7 @@ CLICKHOUSE_PASSWORD=your-password
 ### Start the dev server
 
 ```bash
+cd apps/dashboard
 pnpm run dev
 ```
 
