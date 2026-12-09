@@ -82,7 +82,11 @@ export function useChartData<T extends ChartDataPoint = ChartDataPoint>({
     refreshIntervalProp ??
     chartRefreshInterval(chartName) ??
     REFRESH_INTERVAL.DEFAULT_60S
-  const { hosts, getConnectionByHostId } = useMergedHosts()
+  const {
+    hosts,
+    getConnectionByHostId,
+    isLoading: hostsLoading,
+  } = useMergedHosts()
   const numericHostId =
     hostId === undefined
       ? undefined
@@ -154,6 +158,13 @@ export function useChartData<T extends ChartDataPoint = ChartDataPoint>({
         await throwIfNotOk(response, 'Failed to fetch chart data')
         return response.json() as Promise<ChartDataResponse<T>>
       },
+      // A custom host (negative id) is resolved from the merged host list, so
+      // it must not be queried before that list settles: while it is empty the
+      // negative id is treated as a server host and requested as
+      // `?hostId=-1000` (400), and a database connection's key never changes
+      // afterwards to refetch it. Server hosts are fully identified by the
+      // request URL and stay ungated.
+      enabled: !(isCustomHost(numericHostId) && hostsLoading),
       staleTime: Math.max((refreshInterval as number) * 0.9, 5_000),
       refetchInterval: resolvedRefetchInterval,
       refetchOnMount: true,
