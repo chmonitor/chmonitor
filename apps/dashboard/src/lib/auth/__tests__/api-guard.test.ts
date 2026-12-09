@@ -306,3 +306,37 @@ describe('GET /api/v1/auth/cli is public CLI discovery', () => {
     expect(result).toBeNull()
   })
 })
+
+describe('/api/v1/* prefix match ignores path case', () => {
+  const saved: Record<string, string | undefined> = {}
+  beforeEach(() => {
+    for (const k of ENV_KEYS) {
+      saved[k] = process.env[k]
+      delete process.env[k]
+    }
+    process.env.CHM_AUTH_PROVIDER = 'none'
+    process.env.CHM_API_KEY_SECRET = TEST_SECRET
+  })
+  afterEach(() => {
+    for (const k of ENV_KEYS) {
+      if (saved[k] === undefined) delete process.env[k]
+      else process.env[k] = saved[k]
+    }
+  })
+
+  for (const path of ['/api/v1/hosts', '/API/v1/hosts', '/Api/V1/hosts']) {
+    it(`rejects a keyless request to ${path}`, async () => {
+      const res = await getApiKeyAuthFailure(
+        new Request(`https://dash.example.com${path}`, { method: 'POST' })
+      )
+      expect(res?.status).toBe(401)
+    })
+  }
+
+  it('still serves the public openapi document in any case', async () => {
+    const res = await getApiKeyAuthFailure(
+      new Request('https://dash.example.com/API/v1/openapi.json')
+    )
+    expect(res).toBeNull()
+  })
+})
