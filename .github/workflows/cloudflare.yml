@@ -512,6 +512,28 @@ jobs:
       # Telemetry collector (apps/telemetry) — standalone, no deps, no secrets.
       # Public write-only ingest → Analytics Engine (+ optional D1). The
       # destination for the dashboard's anonymous instance ping.
+      # The root install above is gated on the dashboard filter, so a
+      # telemetry-only PR has no @chm/types/@chm/site-nav without this install.
+      - name: Install telemetry dependencies
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          (steps.filter.outputs.telemetry == 'true' ||
+          github.event_name == 'workflow_dispatch' ||
+          github.event_name == 'release' ||
+          github.ref_type == 'tag')
+        working-directory: apps/telemetry
+        run: pnpm install --frozen-lockfile
+
+      - name: Test telemetry
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          (steps.filter.outputs.telemetry == 'true' ||
+          github.event_name == 'workflow_dispatch' ||
+          github.event_name == 'release' ||
+          github.ref_type == 'tag')
+        working-directory: apps/telemetry
+        run: bun test src/ --isolate
+
       - name: Deploy telemetry collector preview
         if: >-
           github.event_name == 'pull_request' &&
