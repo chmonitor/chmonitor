@@ -121,6 +121,7 @@ import { histogramMetricsConfig } from './system/histogram-metrics'
 import { indexAnalyticsConfig } from './system/index-analytics'
 import { kafkaConsumersConfig } from './system/kafka-consumers'
 import { latencyLogConfig } from './system/latency-log'
+import { metricLogConfig } from './system/metric-log'
 import { opentelemetrySpansConfig } from './system/opentelemetry-spans'
 import { partLogConfig } from './system/part-log'
 import { projectionAnalyticsConfig } from './system/projection-analytics'
@@ -207,6 +208,7 @@ export const queries: Array<QueryConfig> = [
   slowQueryPatternsConfig,
   userProcessesConfig,
   queryMetricLogConfig,
+  metricLogConfig,
 
   mergesConfig,
   recentMergesConfig,

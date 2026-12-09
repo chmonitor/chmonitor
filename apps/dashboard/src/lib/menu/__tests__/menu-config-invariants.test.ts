@@ -401,6 +401,7 @@ describe('task-group layout (#3565)', () => {
     expect(hrefsOf('Server')).toEqual([
       '/metrics',
       '/asynchronous-metrics',
+      '/metric-log',
       '/histogram-metrics',
       '/profiler',
       '/logs/text-log',

@@ -458,6 +458,11 @@ export const OG_PAGES: Record<string, OgPage> = {
     title: 'Metrics',
     description: 'Instant server metrics from system.metrics.',
   },
+  'metric-log': {
+    eyebrow: 'METRICS',
+    title: 'Metric Log',
+    description: 'Server metric history sampled over time.',
+  },
   moves: {
     eyebrow: 'PARTS',
     title: 'Part Moves',

@@ -529,6 +529,13 @@ exports[`menuItemsConfig snapshot flattened menu structure (titles, hrefs, order
   },
   {
     "depth": 1,
+    "href": "/metric-log",
+    "section": undefined,
+    "subgroup": "Metrics",
+    "title": "Metric Log",
+  },
+  {
+    "depth": 1,
     "href": "/histogram-metrics",
     "section": undefined,
     "subgroup": "Metrics",

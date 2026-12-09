@@ -423,6 +423,7 @@ export const PAGE_DATA_MAP: Readonly<Record<string, PageDataEntry>> = {
 
   '/metrics': p('Metrics', SERVER, ['metrics']),
   '/asynchronous-metrics': p('Async Metrics', SERVER, ['asynchronous-metrics']),
+  '/metric-log': p('Metric Log', SERVER, ['metric-log']),
   '/histogram-metrics': p('Histogram Metrics', SERVER, [
     'histogram-metrics',
     'latency-log',

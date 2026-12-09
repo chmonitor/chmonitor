@@ -55,6 +55,18 @@ export const serverItems: MenuItem[] = [
       },
       {
         subgroup: 'Metrics',
+        title: 'Metric Log',
+        href: '/metric-log',
+        description:
+          'Server metric history sampled over time from system.metric_log',
+        icon: BarChart3Icon,
+        isNew: true,
+        permission: { feature: 'metrics' },
+        docs: 'https://clickhouse.com/docs/en/operations/system-tables/metric_log',
+        tableCheck: 'system.metric_log',
+      },
+      {
+        subgroup: 'Metrics',
         title: 'Histogram Metrics',
         href: '/histogram-metrics',
         description:
