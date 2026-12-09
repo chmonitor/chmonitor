@@ -123,11 +123,14 @@ run `pnpm run build` first.
 
 ### Bundle size budget (CI: `bundle-size` workflow)
 
-The dashboard deploys to Cloudflare Workers. The free-plan gzip limit is 3 MiB.
-Baseline is ~1.82 MiB. CI measures the bundle on every push/PR via
-`wrangler deploy --minify --dry-run` and warns above 2.5 MiB. See
-`docs/knowledge/worker-bundle-size.md` for details and the budget constants in
-`.github/workflows/bundle-size.yml`.
+The dashboard deploys to Cloudflare Workers. Cloudflare checks only the
+**uncompressed** Worker bundle, capped at 64 MiB on all plans (the compressed
+limits were removed on 2026-09-04). CI measures the bundle on every push/PR via
+`wrangler deploy --minify --dry-run` against the budgets in
+`.github/workflows/bundle-size.yml`: `BUNDLE_UPLOAD_WARN_KIB = 16384` (16 MiB
+growth warning) and `BUNDLE_UPLOAD_ERROR_KIB = 65536` (Cloudflare's hard
+limit). The gzip figure is informational only. See
+`docs/knowledge/worker-bundle-size.md` for details.
 
 ---
 
