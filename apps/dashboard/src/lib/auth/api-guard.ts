@@ -170,7 +170,8 @@ export function getLegacyHostRedirect(request: Request): Response | null {
 export async function getApiKeyAuthFailure(
   request: Request
 ): Promise<Response | null> {
-  const { pathname } = new URL(request.url)
+  // The router matches paths case-insensitively, so compare in lower case.
+  const pathname = new URL(request.url).pathname.toLowerCase()
 
   if (!pathname.startsWith(API_V1_PREFIX)) {
     return null
@@ -343,7 +344,7 @@ export async function resolveApiGuard(
     return legacyHostRedirect
   }
 
-  const { pathname } = new URL(request.url)
+  const pathname = new URL(request.url).pathname.toLowerCase()
   if (!pathname.startsWith(API_V1_PREFIX)) {
     return null
   }
