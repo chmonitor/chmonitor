@@ -163,6 +163,36 @@ describe('runIssueWatch', () => {
     expect(kv.store.get(ISSUE_CURSOR_KEY)).toBe('2026-07-24T02:00:00.000Z')
   })
 
+  test('a failed delivery stops the batch and freezes the cursor before it', async () => {
+    const kv = memKv({ [ISSUE_CURSOR_KEY]: CURSOR })
+    const attempted: number[] = []
+
+    const res = await runIssueWatch({
+      repo: REPO,
+      githubToken: 't',
+      kv,
+      notify: async (_kind, text) => {
+        attempted.push(Number(/#(\d+)/.exec(text)?.[1]))
+        return attempted.length !== 2 // the second delivery fails
+      },
+      fetch: jsonFetch([
+        issue({ number: 31, created_at: '2026-07-24T01:00:00.000Z' }),
+        issue({ number: 32, created_at: '2026-07-24T02:00:00.000Z' }),
+        issue({ number: 33, created_at: '2026-07-24T03:00:00.000Z' }),
+      ]),
+      now: () => NOW,
+    })
+
+    // The first was announced, the second was attempted and failed, so the
+    // third is never attempted: sending past a failure would advance the
+    // cursor over #32 and #33 and lose both.
+    expect(attempted).toEqual([31, 32])
+    expect(res.notified).toEqual([31])
+    // The cursor stops at the last DELIVERED issue, so the next run retries
+    // #32 and #33 instead of them being dropped forever.
+    expect(kv.store.get(ISSUE_CURSOR_KEY)).toBe('2026-07-24T01:00:00.000Z')
+  })
+
   test('leaves the cursor untouched when the GitHub call fails', async () => {
     const kv = memKv({ [ISSUE_CURSOR_KEY]: CURSOR })
     const res = await runIssueWatch({
