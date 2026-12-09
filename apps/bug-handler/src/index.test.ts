@@ -329,9 +329,13 @@ describe('worker.email — sender allowlist', () => {
 
     expect(calls).toHaveLength(0)
     expect(consoleWarnSpy).toHaveBeenCalled()
-    const msg = (consoleWarnSpy.mock.calls[0] as string[])[0] as string
-    expect(msg).toContain('spam@evil.com')
-    expect(msg).toContain('TypeError')
+    const line = JSON.parse(
+      (consoleWarnSpy.mock.calls[0] as string[])[0] as string
+    ) as Record<string, unknown>
+    expect(line.event).toBe('rejected_sender')
+    expect(line.sender).toBe('spam@evil.com')
+    expect(line.subject).toContain('TypeError')
+    expect(line.requestId).toEqual(expect.any(String))
   })
 
   it('allows a sender that matches the allowlist domain', async () => {
@@ -478,8 +482,11 @@ describe('worker.email — misconfiguration', () => {
 
     expect(calls).toHaveLength(0)
     expect(consoleErrorSpy).toHaveBeenCalled()
-    const msg = (consoleErrorSpy.mock.calls[0] as string[])[0] as string
-    expect(msg).toContain('GITHUB_TOKEN')
+    const line = JSON.parse(
+      (consoleErrorSpy.mock.calls[0] as string[])[0] as string
+    ) as Record<string, unknown>
+    expect(line.event).toBe('missing_config')
+    expect(line.key).toBe('GITHUB_TOKEN')
   })
 
   it('does not call fetch and logs an error when GITHUB_REPOSITORY is missing', async () => {
@@ -502,7 +509,10 @@ describe('worker.email — misconfiguration', () => {
 
     expect(calls).toHaveLength(0)
     expect(consoleErrorSpy).toHaveBeenCalled()
-    const msg = (consoleErrorSpy.mock.calls[0] as string[])[0] as string
-    expect(msg).toContain('GITHUB_REPOSITORY')
+    const line = JSON.parse(
+      (consoleErrorSpy.mock.calls[0] as string[])[0] as string
+    ) as Record<string, unknown>
+    expect(line.event).toBe('missing_config')
+    expect(line.key).toBe('GITHUB_REPOSITORY')
   })
 })
