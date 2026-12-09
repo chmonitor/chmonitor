@@ -17,10 +17,11 @@
  * its existing shape.
  */
 
+import { logError } from './log'
+
 /**
  * Minimal KV subset (matches probes' / github-app's `KVLike`). Declared locally
  * rather than imported so this module has NO dependency on probes.ts — probes
-import { logError, logInfo } from './log'
  * imports this one, and a mutual import would be a cycle.
  */
 export interface KVLike {
@@ -204,13 +205,12 @@ export async function readOutageState(
 export async function writeOutageState(
   kv: KVLike | null | undefined,
   state: OutageState,
-  logError: (message: string, meta?: unknown) => void = (m, meta) =>
-    logError(m, meta)
+  onLogError: (message: string, meta?: unknown) => void = logError
 ): Promise<void> {
   if (!kv) return
   try {
     await kv.put(OUTAGE_KV_KEY, JSON.stringify(state))
   } catch (err) {
-    logError('[cloud-hooks] failed to persist outage state to KV', err)
+    onLogError('[cloud-hooks] failed to persist outage state to KV', err)
   }
 }
