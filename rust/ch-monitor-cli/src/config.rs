@@ -232,6 +232,19 @@ pub fn resolve_config(cli: &Cli) -> Result<AppConfig> {
     })
 }
 
+/// Tighten a file that may hold a secret to owner-only. Unlike
+/// `OpenOptions::mode`, this also changes a file that already exists.
+#[cfg(unix)]
+pub(crate) fn restrict_to_owner(path: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn restrict_to_owner(_path: &std::path::Path) -> std::io::Result<()> {
+    Ok(())
+}
+
 pub fn save_user_config(path: &PathBuf, cfg: &FileConfig) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
@@ -240,6 +253,8 @@ pub fn save_user_config(path: &PathBuf, cfg: &FileConfig) -> Result<()> {
     let content = toml::to_string_pretty(cfg).context("failed to serialize config")?;
     fs::write(path, content)
         .with_context(|| format!("failed to write config at {}", path.display()))?;
+    restrict_to_owner(path)
+        .with_context(|| format!("failed to restrict permissions on {}", path.display()))?;
     Ok(())
 }
 
@@ -775,5 +790,33 @@ password = "should-not-print"
         let redacted = redact_toml(raw);
         assert!(!redacted.contains("should-not-print"), "{redacted}");
         assert!(redacted.contains("(set)"), "{redacted}");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn save_user_config_tightens_an_existing_loose_file() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = temp_root("perms");
+        let path = root.join("config.toml");
+        fs::write(&path, "host_id = 1\n").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o644
+        );
+
+        let cfg = FileConfig {
+            host_id: Some(7),
+            api_key: Some("secret".into()),
+            ..Default::default()
+        };
+        save_user_config(&path, &cfg).unwrap();
+
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "config should be 0600, got {mode:o}");
+        let saved = fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("host_id = 7"), "{saved}");
+        let _ = fs::remove_dir_all(&root);
     }
 }
