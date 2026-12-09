@@ -24,7 +24,7 @@ import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 // Register mocks ONCE — these are hoisted and run before any imports
 mock.module('server-only', () => ({}))
 
-await mockSqlBuilder({
+mockSqlBuilder({
   validateSqlQuery: mock(() => {
     // passes by default
   }),

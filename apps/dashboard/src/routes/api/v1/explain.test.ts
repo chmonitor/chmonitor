@@ -69,7 +69,7 @@ mock.module('@chm/logger', () => ({
   error: mock(() => undefined),
 }))
 
-await mockSqlBuilder({
+mockSqlBuilder({
   validateSqlQuery: () => undefined,
   stripTrailingFormat: (q: string) => q,
 })

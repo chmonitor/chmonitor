@@ -195,7 +195,7 @@ mock.module('@chm/clickhouse-client', () => ({
 // The sql-builder validator would reject non-SELECT in tests, so let it through
 // for schema tools that call validatedReadOnlyQuery. We only gate on obvious
 // injections; the real validator is tested in its own unit test suite.
-await mockSqlBuilder({
+mockSqlBuilder({
   validateSqlQuery: (sql: string) => {
     if (sql.includes(';--') || sql.includes('DROP DATABASE')) {
       throw new Error('SQL injection detected')

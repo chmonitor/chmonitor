@@ -8,7 +8,7 @@ import { MockLanguageModelV3 } from 'ai/test'
 import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 mock.module('server-only', () => ({}))
-await mockSqlBuilder({ validateSqlQuery: () => {} })
+mockSqlBuilder({ validateSqlQuery: () => {} })
 afterAll(() => mock.restore())
 mock.module('@chm/clickhouse-client', () => ({
   fetchData: async () => ({ data: [], error: null }),

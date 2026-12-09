@@ -53,7 +53,7 @@ mock.module('@chm/clickhouse-client', () => ({
   fetchData: mockFetchData,
 }))
 
-await mockSqlBuilder({
+mockSqlBuilder({
   validateSqlQuery: () => undefined,
 })
 afterAll(() => mock.restore())

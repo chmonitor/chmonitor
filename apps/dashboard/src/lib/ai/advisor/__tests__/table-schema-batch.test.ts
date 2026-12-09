@@ -4,7 +4,7 @@ import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 mock.module('@chm/clickhouse-client', () => ({
   fetchData: async () => ({ data: [], error: null }),
 }))
-await mockSqlBuilder({
+mockSqlBuilder({
   validateSqlQuery: () => {},
 })
 afterAll(() => mock.restore())

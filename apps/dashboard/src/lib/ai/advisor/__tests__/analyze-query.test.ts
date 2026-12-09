@@ -183,7 +183,7 @@ const mockFetchData = mock(
   }
 ) as any
 mock.module('@chm/clickhouse-client', () => ({ fetchData: mockFetchData }))
-await mockSqlBuilder({
+mockSqlBuilder({
   validateSqlQuery: () => {
     // permissive by default — real validation is exercised in sql-builder's own tests
   },

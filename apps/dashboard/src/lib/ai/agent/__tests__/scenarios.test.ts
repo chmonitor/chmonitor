@@ -48,7 +48,7 @@ import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 mock.module('server-only', () => ({}))
 
-await mockSqlBuilder({
+mockSqlBuilder({
   validateSqlQuery: () => {
     // Passes by default — SQL validation itself is covered by
     // packages/sql-builder's own tests, not this suite.
