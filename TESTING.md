@@ -214,7 +214,7 @@ Tests run automatically as part of the Continuous Integration (CI) pipeline on e
 pnpm run test
 ```
 
-Runs the full test suite (bun test runner, orchestrated via turbo across all workspaces).
+Runs the full test suite (bun test runner, runs the root-workspace package suites, then the dashboard suite).
 
 ### Unit Tests Only
 
