@@ -38,6 +38,24 @@ describe('fingerprinting', () => {
       computeFingerprint('boom', 'b')
     )
   })
+
+  test('different message → different fingerprint', () => {
+    expect(computeFingerprint('boom', 'a')).not.toBe(
+      computeFingerprint('bang', 'a')
+    )
+  })
+
+  test('the separator cannot be forged by concatenation', () => {
+    // Without the NUL separator both pairs would hash the string "abc".
+    expect(computeFingerprint('bc', 'a')).not.toBe(
+      computeFingerprint('c', 'ab')
+    )
+  })
+
+  test('golden fingerprint for a fixed input', () => {
+    // Pins the separator + FNV-1a: any future separator change fails loudly.
+    expect(computeFingerprint('boom', 'chmonitor-dash')).toBe('431b975e')
+  })
 })
 
 describe('extractEvent — tolerant shapes', () => {
