@@ -1,9 +1,27 @@
 import { z } from 'zod'
 
 import { assertBoundHost, currentAgentConnection } from '../host-query'
+import { sanitizeUntrustedText } from '../untrusted'
 import { hostIdSchema, readOnlyQuery, resolveHostId } from './helpers'
 import { validateSqlQuery } from '@chm/sql-builder'
 import { dynamicTool } from 'ai'
+
+/**
+ * Sanitize the free-text query columns of each row. Numeric fields and the
+ * result shape are untouched; query_log/processes text is attacker-writable.
+ */
+function sanitizeQueryRows(result: unknown): unknown {
+  if (!Array.isArray(result)) return result
+  return result.map((row) => {
+    if (row === null || typeof row !== 'object') return row
+    const out = { ...(row as Record<string, unknown>) }
+    for (const field of ['query', 'normalized_query']) {
+      const value = out[field]
+      if (typeof value === 'string') out[field] = sanitizeUntrustedText(value)
+    }
+    return out
+  })
+}
 
 export function createQueryTools(hostId: number) {
   return {
@@ -31,7 +49,7 @@ export function createQueryTools(hostId: number) {
           `,
           hostId: resolvedHostId,
         })
-        return result
+        return sanitizeQueryRows(result)
       },
     }),
 
@@ -92,7 +110,7 @@ export function createQueryTools(hostId: number) {
           },
           hostId: resolvedHostId,
         })
-        return result
+        return sanitizeQueryRows(result)
       },
     }),
 
@@ -152,7 +170,7 @@ export function createQueryTools(hostId: number) {
           },
           hostId: resolvedHostId,
         })
-        return result
+        return sanitizeQueryRows(result)
       },
     }),
 
@@ -278,7 +296,7 @@ export function createQueryTools(hostId: number) {
             connection.credentials,
             tableQuery.queryParams
           )
-          return data.slice(0, limit)
+          return sanitizeQueryRows(data.slice(0, limit))
         }
 
         const { result } = await executeTableConfig(
@@ -291,7 +309,7 @@ export function createQueryTools(hostId: number) {
           throw new Error(result.error.message)
         }
 
-        return (result.data ?? []).slice(0, limit)
+        return sanitizeQueryRows((result.data ?? []).slice(0, limit))
       },
     }),
 
