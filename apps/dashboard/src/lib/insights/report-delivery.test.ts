@@ -40,13 +40,25 @@ const webhookOnly = {
 async function withFetch(
   handler: (url: string, init?: RequestInit) => Response
 ): Promise<{
-  calls: Array<{ url: string; redirect?: RequestRedirect }>
+  calls: Array<{
+    url: string
+    redirect?: RequestRedirect
+    headers?: HeadersInit
+  }>
   restore: () => void
 }> {
   const realFetch = globalThis.fetch
-  const calls: Array<{ url: string; redirect?: RequestRedirect }> = []
+  const calls: Array<{
+    url: string
+    redirect?: RequestRedirect
+    headers?: HeadersInit
+  }> = []
   globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
-    calls.push({ url: String(input), redirect: init?.redirect })
+    calls.push({
+      url: String(input),
+      redirect: init?.redirect,
+      headers: init?.headers,
+    })
     return handler(String(input), init)
   }) as unknown as typeof fetch
   return { calls, restore: () => (globalThis.fetch = realFetch) }
@@ -130,6 +142,33 @@ describe('deliverReport trust', () => {
       const result = await deliverReport('owner-1', report)
       expect(result.channels.ntfy).toBe(false)
       expect(f.calls).toHaveLength(0)
+    } finally {
+      f.restore()
+    }
+  })
+})
+
+describe('deliverReport ntfy title header', () => {
+  test('a non-ASCII report subject is sanitized in the ntfy Title header', async () => {
+    resolved = {
+      channelSettings: {},
+      ntfy: { url: 'https://93.184.216.34/topic' },
+      ntfyTrusted: true,
+    }
+    const unicodeReport = {
+      summary: { hostLabel: 'prod-ünïcode', period: 'weekly' },
+      markdown: '# report',
+      html: '<p>report</p>',
+    } as unknown as WeeklyReport
+    const f = await withFetch(() => new Response(null, { status: 200 }))
+    try {
+      const result = await deliverReport('owner-1', unicodeReport)
+      // The post is attempted, not skipped.
+      expect(result.channels.ntfy).toBe(true)
+      expect(f.calls).toHaveLength(1)
+      const title = new Headers(f.calls[0]?.headers).get('Title') ?? ''
+      expect(title.length).toBeGreaterThan(0)
+      expect(title).toMatch(/^[\x20-\x7e]*$/)
     } finally {
       f.restore()
     }
