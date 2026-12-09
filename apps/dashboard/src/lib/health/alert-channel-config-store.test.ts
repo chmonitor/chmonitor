@@ -10,7 +10,8 @@
  */
 
 import { installHealthPlatformMock } from './__tests__/platform-mock'
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { openSecret } from '@/lib/secrets/at-rest'
 
 interface FakeRow {
   owner_id: string
@@ -118,8 +119,21 @@ const {
   upsertChannelConfig,
 } = await import('./alert-channel-config-store')
 
+const savedEncryptionKey = process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY
+
 beforeEach(() => {
   currentDb = null
+  // A key is available so secrets are really sealed (not the `plain:` marker).
+  process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY =
+    'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+})
+
+afterEach(() => {
+  if (savedEncryptionKey === undefined) {
+    delete process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY
+  } else {
+    process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY = savedEncryptionKey
+  }
 })
 
 describe('alert-channel-config-store — fail-open', () => {
@@ -180,13 +194,19 @@ describe('alert-channel-config-store — round-trip', () => {
     expect(saved?.enabled).toBe(true)
     expect(saved?.minSeverity).toBe('critical')
     expect(saved?.target).toEqual({ chatId: '-100' })
-    expect(saved?.secret).toBe('123:ABC')
+    // Sealed at rest: the plaintext never appears in the stored value...
+    const savedSecret = saved?.secret ?? ''
+    expect(savedSecret.startsWith('v1:')).toBe(true)
+    expect(savedSecret).not.toContain('123:ABC')
+    // ...and the dispatch path can open it back.
+    expect(await openSecret(savedSecret)).toBe('123:ABC')
 
     // A different owner sees nothing.
     expect(await listChannelConfigs('owner-2')).toEqual([])
 
     const got = await getChannelConfig('owner-1', 'telegram')
-    expect(got?.secret).toBe('123:ABC')
+    expect(got?.secret).toBe(savedSecret)
+    expect(await openSecret(got?.secret ?? '')).toBe('123:ABC')
 
     expect(await deleteChannelConfig('owner-1', 'telegram')).toBe(true)
     expect(await listChannelConfigs('owner-1')).toEqual([])

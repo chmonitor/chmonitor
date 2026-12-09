@@ -60,6 +60,7 @@ import {
   getServerTelegramConfig,
   getServerTwilioConfig,
 } from './server-alert-config'
+import { openSecret } from '@/lib/secrets/at-rest'
 
 /** Every channel's effective config after layering D1 over env. */
 export interface ResolvedServerChannels {
@@ -98,17 +99,28 @@ function splitList(raw: string | undefined): string[] {
     .filter((s) => s.length > 0)
 }
 
-function buildOpsgenieFromRow(
+/**
+ * The row's secret, opened for dispatch. Stored rows are sealed at rest (or
+ * carry a `plain:`/legacy value from a key-less deployment), so every builder
+ * goes through here instead of reading `row.secret` directly.
+ */
+async function openRowSecret(row: AlertChannelConfig): Promise<string> {
+  return row.secret ? (await openSecret(row.secret)).trim() : ''
+}
+
+async function buildOpsgenieFromRow(
   row: AlertChannelConfig
-): ServerOpsgenieConfig | null {
-  const apiKey = row.secret?.trim() || ''
+): Promise<ServerOpsgenieConfig | null> {
+  const apiKey = await openRowSecret(row)
   if (!apiKey) return null
   const region = row.target.region === 'eu' ? 'eu' : 'us'
   return { apiKey, region }
 }
 
-function buildEmailFromRow(row: AlertChannelConfig): EmailConfig | null {
-  const providerUrl = row.secret?.trim() || ''
+async function buildEmailFromRow(
+  row: AlertChannelConfig
+): Promise<EmailConfig | null> {
+  const providerUrl = await openRowSecret(row)
   const provider = providerUrl ? detectEmailProvider(providerUrl) : null
   if (!provider) return null
   const from = row.target.from?.trim() || ''
@@ -118,38 +130,40 @@ function buildEmailFromRow(row: AlertChannelConfig): EmailConfig | null {
   return { provider, from, to }
 }
 
-function buildTelegramFromRow(
+async function buildTelegramFromRow(
   row: AlertChannelConfig
-): ServerTelegramConfig | null {
-  const botToken = row.secret?.trim() || ''
+): Promise<ServerTelegramConfig | null> {
+  const botToken = await openRowSecret(row)
   const chatId = row.target.chatId?.trim() || ''
   if (!botToken || !chatId) return null
   return { botToken, chatId }
 }
 
-function buildNtfyFromRow(row: AlertChannelConfig): ServerNtfyConfig | null {
+async function buildNtfyFromRow(
+  row: AlertChannelConfig
+): Promise<ServerNtfyConfig | null> {
   const url = row.target.url?.trim() || ''
   if (!url) return null
-  const token = row.secret?.trim() || ''
+  const token = await openRowSecret(row)
   return token ? { url, token } : { url }
 }
 
-function buildPushoverFromRow(
+async function buildPushoverFromRow(
   row: AlertChannelConfig
-): ServerPushoverConfig | null {
-  const token = row.secret?.trim() || ''
+): Promise<ServerPushoverConfig | null> {
+  const token = await openRowSecret(row)
   const user = row.target.user?.trim() || ''
   if (!token || !user) return null
   return { token, user }
 }
 
-function buildTwilioFromRow(
+async function buildTwilioFromRow(
   row: AlertChannelConfig
-): ServerTwilioConfig | null {
+): Promise<ServerTwilioConfig | null> {
   // Unlike the other channels, Twilio is not in `channelSettings` (it carries
   // its own severity floor), so a disabled row must null the config out here.
   if (!row.enabled) return null
-  const authToken = row.secret?.trim() || ''
+  const authToken = await openRowSecret(row)
   const accountSid = row.target.accountSid?.trim() || ''
   const from = row.target.from?.trim() || ''
   const to = splitList(row.target.to)
@@ -207,18 +221,22 @@ export async function resolveServerChannels(
       ? healthchecksRow.target.url?.trim() || ''
       : getServerHealthchecksUrl(),
     opsgenie: opsgenieRow
-      ? buildOpsgenieFromRow(opsgenieRow)
+      ? await buildOpsgenieFromRow(opsgenieRow)
       : getServerOpsgenieConfig(),
-    email: emailRow ? buildEmailFromRow(emailRow) : getServerEmailConfig(),
+    email: emailRow
+      ? await buildEmailFromRow(emailRow)
+      : getServerEmailConfig(),
     telegram: telegramRow
-      ? buildTelegramFromRow(telegramRow)
+      ? await buildTelegramFromRow(telegramRow)
       : getServerTelegramConfig(),
-    ntfy: ntfyRow ? buildNtfyFromRow(ntfyRow) : getServerNtfyConfig(),
+    ntfy: ntfyRow ? await buildNtfyFromRow(ntfyRow) : getServerNtfyConfig(),
     pushover: pushoverRow
-      ? buildPushoverFromRow(pushoverRow)
+      ? await buildPushoverFromRow(pushoverRow)
       : getServerPushoverConfig(),
     matrix: getServerMatrixConfig(),
-    twilio: twilioRow ? buildTwilioFromRow(twilioRow) : getServerTwilioConfig(),
+    twilio: twilioRow
+      ? await buildTwilioFromRow(twilioRow)
+      : getServerTwilioConfig(),
     channelSettings: mergeChannelSettings(rows),
   }
 }

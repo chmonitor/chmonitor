@@ -42,6 +42,12 @@ function seed() {
 
 // Bind order for the upsert must match ?1..?7:
 // (owner_id, channel, enabled, min_severity, target_json, secret, updated_at)
+//
+// The store seals secrets before binding (lib/secrets/at-rest), so these run
+// with sealed-looking values: the SQL must persist them verbatim and the
+// keep-on-empty CASE must treat the sealed text as the stored secret.
+const SEALED_A = 'v1:c2VhbGVkLWE='
+const SEALED_B = 'v1:c2VhbGVkLWI='
 
 describe('alert_channel_config — upsert + write-only secret (real SQL)', () => {
   test('first upsert inserts the row with its secret', () => {
@@ -52,7 +58,7 @@ describe('alert_channel_config — upsert + write-only secret (real SQL)', () =>
       1,
       'critical',
       JSON.stringify({ region: 'eu' }),
-      'api-key-1234',
+      SEALED_A,
       10
     )
     const row = db.query(D1_LIST_CHANNEL_CONFIG_SQL).get('owner-a') as Record<
@@ -63,7 +69,7 @@ describe('alert_channel_config — upsert + write-only secret (real SQL)', () =>
     expect(row.enabled).toBe(1)
     expect(row.min_severity).toBe('critical')
     expect(row.target_json).toBe(JSON.stringify({ region: 'eu' }))
-    expect(row.secret).toBe('api-key-1234')
+    expect(row.secret).toBe(SEALED_A)
   })
 
   test('an empty secret on update KEEPS the stored secret; other fields update', () => {
@@ -74,7 +80,7 @@ describe('alert_channel_config — upsert + write-only secret (real SQL)', () =>
       1,
       'critical',
       JSON.stringify({ region: 'eu' }),
-      'api-key-1234',
+      SEALED_A,
       10
     )
     // Re-save with a blank secret and a changed region + enabled.
@@ -91,7 +97,7 @@ describe('alert_channel_config — upsert + write-only secret (real SQL)', () =>
       string,
       unknown
     >
-    expect(row.secret).toBe('api-key-1234') // KEPT
+    expect(row.secret).toBe(SEALED_A) // KEPT
     expect(row.enabled).toBe(0) // updated
     expect(row.min_severity).toBe('warning') // updated
     expect(row.target_json).toBe(JSON.stringify({ region: 'us' })) // updated
@@ -106,7 +112,7 @@ describe('alert_channel_config — upsert + write-only secret (real SQL)', () =>
       1,
       null,
       JSON.stringify({ chatId: '-100' }),
-      'old-token',
+      SEALED_A,
       10
     )
     db.query(D1_UPSERT_CHANNEL_CONFIG_SQL).run(
@@ -115,14 +121,14 @@ describe('alert_channel_config — upsert + write-only secret (real SQL)', () =>
       1,
       null,
       JSON.stringify({ chatId: '-100' }),
-      'new-token',
+      SEALED_B,
       20
     )
     const row = db.query(D1_LIST_CHANNEL_CONFIG_SQL).get('owner-a') as Record<
       string,
       unknown
     >
-    expect(row.secret).toBe('new-token')
+    expect(row.secret).toBe(SEALED_B)
   })
 
   test('the config is (owner_id, channel)-scoped: one row per channel per owner', () => {

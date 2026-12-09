@@ -12,6 +12,7 @@ import type { EmittableEventType } from './event-types'
 
 import { isEmittableEventType } from './event-types'
 import { getPlatformBindings } from '@chm/platform'
+import { openSecret, sealSecret } from '@/lib/secrets/at-rest'
 
 const D1_BINDING_NAME = 'CHM_CLOUD_D1'
 
@@ -30,6 +31,12 @@ export interface WebhookSubscription {
   id: string
   userId: string
   url: string
+  /**
+   * The HMAC signing key. Sealed at rest (`v1:`/`plain:`/legacy): rows read
+   * back from the store carry the stored form and `deliver()` opens it before
+   * signing; `createSubscription` returns the plaintext once for the create
+   * response.
+   */
   secret: string
   eventTypes: EmittableEventType[]
   enabled: boolean
@@ -279,6 +286,9 @@ export async function createSubscription(
   const now = Date.now()
   const id = crypto.randomUUID()
   const secret = generateSubscriptionSecret()
+  // The HMAC key is sealed at rest; the plaintext is returned once here (the
+  // API reveals it in the create response only). `deliver()` opens it.
+  const storedSecret = await sealSecret(secret)
   const scope: SubscriptionScope =
     input.scope === 'instance' ? 'instance' : 'user'
 
@@ -293,7 +303,7 @@ export async function createSubscription(
         id,
         userId,
         input.url,
-        secret,
+        storedSecret,
         JSON.stringify(input.eventTypes),
         scope,
         now,
@@ -347,12 +357,15 @@ export async function updateSubscription(
 
   const db = getDb()
   const now = Date.now()
+  // The stored secret is sealed: open/re-seal so the UPDATE (a) never
+  // double-seals and (b) upgrades a legacy plaintext row on its next write.
   const next: WebhookSubscription = {
     ...existing,
     url: patch.url ?? existing.url,
     eventTypes: patch.eventTypes ?? existing.eventTypes,
     enabled: patch.enabled ?? existing.enabled,
     details: patch.details ?? existing.details,
+    secret: await sealSecret(await openSecret(existing.secret)),
     updatedAt: now,
   }
 

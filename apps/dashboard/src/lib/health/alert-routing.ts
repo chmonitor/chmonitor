@@ -46,6 +46,7 @@ import {
 import { PAGERDUTY_EVENTS_API_URL } from './pagerduty-config'
 import { getHealthDb } from './resolve-store'
 import { ErrorLogger } from '@chm/logger'
+import { openSecret, sealSecret } from '@/lib/secrets/at-rest'
 import { parseSlackChannelId } from '@/lib/slack/channel-id'
 
 const COMPONENT = 'alert-routing'
@@ -216,6 +217,27 @@ function rowToRoute(row: D1AlertRouteRow): AlertRoute {
 }
 
 /**
+ * Open a D1 row's sealed destination secrets. This is the read boundary the
+ * dispatch path (`resolvePagerDutyTargets` / `resolveTelegramTargets` /
+ * `resolveNtfyTargets` / `resolvePushoverTargets` / `resolveMatrixTargets`,
+ * all pure and synchronous) receives its values from, so opening here keeps
+ * them unchanged while the database stays ciphertext-only. Legacy plaintext
+ * rows pass through `openSecret` unchanged.
+ */
+async function openRouteSecrets(route: AlertRoute): Promise<AlertRoute> {
+  const open = async (value: string | null) =>
+    value ? await openSecret(value) : null
+  return {
+    ...route,
+    routingKey: await open(route.routingKey),
+    telegramBotToken: await open(route.telegramBotToken),
+    ntfyToken: await open(route.ntfyToken),
+    pushoverToken: await open(route.pushoverToken),
+    matrixAccessToken: await open(route.matrixAccessToken),
+  }
+}
+
+/**
  * List every enabled+disabled route for an owner: the D1/Postgres rows merged
  * with the declarative `routing.yaml` / env layers (#3497) — union by `id`,
  * the DB row winning field by field. Best-effort: a missing or failing DB
@@ -256,7 +278,9 @@ async function listDbRoutes(ownerId: string): Promise<AlertRoute[]> {
       .bind(ownerId)
       .all<D1AlertRouteRow>()
 
-    return (result.results ?? []).map(rowToRoute)
+    return await Promise.all(
+      (result.results ?? []).map((row) => openRouteSecrets(rowToRoute(row)))
+    )
   } catch (err) {
     warn(`failed to list routes for owner ${ownerId}: ${err}`)
     return []
@@ -338,6 +362,24 @@ export async function createRoute(
           : null,
     }
 
+    // Destination secrets are sealed at rest; the in-memory `route` keeps the
+    // plaintext for the (masked) create response, and `listRoutes` opens what
+    // it reads back for dispatch.
+    const stored: AlertRoute = {
+      ...route,
+      routingKey: route.routingKey ? await sealSecret(route.routingKey) : null,
+      telegramBotToken: route.telegramBotToken
+        ? await sealSecret(route.telegramBotToken)
+        : null,
+      ntfyToken: route.ntfyToken ? await sealSecret(route.ntfyToken) : null,
+      pushoverToken: route.pushoverToken
+        ? await sealSecret(route.pushoverToken)
+        : null,
+      matrixAccessToken: route.matrixAccessToken
+        ? await sealSecret(route.matrixAccessToken)
+        : null,
+    }
+
     await db
       .prepare(
         `INSERT INTO ${TABLE}
@@ -349,27 +391,27 @@ export async function createRoute(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)`
       )
       .bind(
-        route.id,
-        route.ownerId,
-        route.matchRule,
-        route.matchHost,
-        route.channelUrl,
-        route.enabled ? 1 : 0,
-        route.createdAt,
-        route.provider,
-        route.serviceName,
-        route.routingKey,
-        route.telegramBotToken,
-        route.telegramChatId,
-        route.ntfyUrl,
-        route.ntfyToken,
-        route.pushoverToken,
-        route.pushoverUser,
-        route.matrixHomeserverUrl,
-        route.matrixAccessToken,
-        route.matrixRoomId,
-        route.minSeverity,
-        route.slackChannelId
+        stored.id,
+        stored.ownerId,
+        stored.matchRule,
+        stored.matchHost,
+        stored.channelUrl,
+        stored.enabled ? 1 : 0,
+        stored.createdAt,
+        stored.provider,
+        stored.serviceName,
+        stored.routingKey,
+        stored.telegramBotToken,
+        stored.telegramChatId,
+        stored.ntfyUrl,
+        stored.ntfyToken,
+        stored.pushoverToken,
+        stored.pushoverUser,
+        stored.matrixHomeserverUrl,
+        stored.matrixAccessToken,
+        stored.matrixRoomId,
+        stored.minSeverity,
+        stored.slackChannelId
       )
       .run()
 
