@@ -17,11 +17,12 @@
  *     byte-identical to before this store existed.
  *
  * Secret handling: each channel has at most ONE secret (api key / bot token /
- * auth token / email provider url). It is stored raw here and returned raw to
- * server-side callers (the sweep needs it to dispatch); the API route masks it
- * on the way out (`toPublicChannelConfig`) and this store's upsert keeps the
- * existing secret when the caller sends an empty one (write-only semantics),
- * exactly like the routes API's "empty string = keep existing".
+ * auth token / email provider url). It is SEALED at rest (`lib/secrets/at-rest`)
+ * on write and returned still sealed to server-side callers; the dispatch path
+ * (`server-channel-resolve.ts`) opens it, the API route masks it on the way out
+ * (`toPublicChannelConfig`), and this store's upsert keeps the existing secret
+ * when the caller sends an empty one (write-only semantics), exactly like the
+ * routes API's "empty string = keep existing".
  *
  * Browser notifications stay in localStorage (per-browser by nature) and are
  * NOT a channel here — only outbound, server-reachable channels are.
@@ -44,6 +45,7 @@ import {
 } from './declarative/sources'
 import { getHealthDb } from './resolve-store'
 import { ErrorLogger } from '@chm/logger'
+import { sealSecret } from '@/lib/secrets/at-rest'
 
 const COMPONENT = 'alert-channel-config'
 const warn = (msg: string) =>
@@ -244,6 +246,10 @@ export async function upsertChannelConfig(
       if (trimmed) target[k] = trimmed
     }
     const now = Date.now()
+    // Write-only secret: an empty value must stay `''` so the SQL CASE keeps
+    // the existing (already sealed) secret. A non-empty one is sealed here.
+    const trimmedSecret = input.secret?.trim() || ''
+    const storedSecret = trimmedSecret ? await sealSecret(trimmedSecret) : ''
 
     await db
       .prepare(D1_UPSERT_CHANNEL_CONFIG_SQL)
@@ -253,7 +259,7 @@ export async function upsertChannelConfig(
         input.enabled ? 1 : 0,
         minSeverity,
         JSON.stringify(target),
-        input.secret?.trim() || '',
+        storedSecret,
         now
       )
       .run()

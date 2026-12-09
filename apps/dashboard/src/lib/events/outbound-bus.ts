@@ -48,6 +48,7 @@ import {
   fetchNoRedirect,
   RedirectBlockedError,
 } from '@/lib/net/no-redirect-fetch'
+import { openSecret } from '@/lib/secrets/at-rest'
 
 /** Bounded retry: exactly 3 attempts total, waiting this long BEFORE each. */
 const BACKOFF_DELAYS_MS = [0, 2000, 8000] as const
@@ -192,7 +193,9 @@ export async function deliver(
     }
 
     const body = JSON.stringify(evt)
-    const signature = await signPayload(sub.secret, body)
+    // The store keeps the HMAC key sealed at rest; open it only here, at the
+    // moment of signing. A legacy/plain value passes through unchanged.
+    const signature = await signPayload(await openSecret(sub.secret), body)
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'X-Chmonitor-Event': evt.type,

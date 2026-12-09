@@ -23,7 +23,15 @@ const {
   D1_UPDATE_SUBSCRIPTION_SQL,
   D1_DELETE_SUBSCRIPTION_SQL,
   D1_LIST_INSTANCE_SCOPED_SQL,
+  createSubscription,
+  listSubscriptions,
+  updateSubscription,
 } = await import('./subscription-store')
+const { openSecret } = await import('@/lib/secrets/at-rest')
+
+// A sealed-looking stored value (the store seals before writing): the IDOR
+// tests below prove a foreign write never overwrites the ciphertext.
+const ORIG_SEALED = 'v1:b3JpZy1zZWNyZXQ='
 
 function seed() {
   const db = new Database(':memory:')
@@ -35,9 +43,34 @@ function seed() {
     details INTEGER NOT NULL DEFAULT 0)`)
   db.run(
     `INSERT INTO webhook_subscriptions VALUES
-     ('sub-1','user-1','https://orig.example.com/hook','orig-secret','["connection.created"]',1,'user',1,1,0)`
+     ('sub-1','user-1','https://orig.example.com/hook','${ORIG_SEALED}','["connection.created"]',1,'user',1,1,0)`
   )
   return db
+}
+
+/** Minimal D1 facade over bun:sqlite so the STORE (which seals) runs on real SQL. */
+function sqliteD1(db: Database) {
+  return {
+    prepare(sql: string) {
+      return {
+        bind(...params: unknown[]) {
+          const args = params as never[]
+          return {
+            async run() {
+              const res = db.query(sql).run(...args)
+              return { meta: { changes: res.changes } }
+            },
+            async all<T>() {
+              return { results: db.query(sql).all(...args) as T[] }
+            },
+            async first<T>() {
+              return (db.query(sql).get(...args) ?? null) as T | null
+            },
+          }
+        },
+      }
+    },
+  }
 }
 
 describe('webhook_subscriptions UPDATE guard (real SQL)', () => {
@@ -68,7 +101,7 @@ describe('webhook_subscriptions UPDATE guard (real SQL)', () => {
     }
     expect(row.user_id).toBe('user-1')
     expect(row.url).toBe('https://orig.example.com/hook') // untouched
-    expect(row.secret).toBe('orig-secret') // untouched — not overwritten with the attacker's
+    expect(row.secret).toBe(ORIG_SEALED) // untouched — not overwritten with the attacker's
     expect(row.enabled).toBe(1)
   })
 
@@ -78,7 +111,7 @@ describe('webhook_subscriptions UPDATE guard (real SQL)', () => {
       .query(D1_UPDATE_SUBSCRIPTION_SQL)
       .run(
         'https://new.example.com/hook',
-        'orig-secret',
+        ORIG_SEALED,
         '["connection.deleted"]',
         0,
         2,
@@ -158,5 +191,68 @@ describe('D1_LIST_INSTANCE_SCOPED_SQL (real SQL, #2664)', () => {
     )
     const rows = db.query(D1_LIST_INSTANCE_SCOPED_SQL).all()
     expect(rows).toHaveLength(0)
+  })
+})
+
+describe('webhook_subscriptions secret sealed at rest', () => {
+  const KEY_ENV = 'CHM_USER_CONNECTIONS_ENCRYPTION_KEY'
+
+  test('create writes ciphertext, update re-seals it, openSecret yields the plaintext', async () => {
+    const db = seed()
+    installEventsPlatformMock(() => sqliteD1(db))
+    const savedKey = process.env[KEY_ENV]
+    // 32 zero bytes, base64
+    process.env[KEY_ENV] = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+
+    const readSecret = (id: string) =>
+      (
+        db
+          .query(`SELECT secret FROM webhook_subscriptions WHERE id = ?`)
+          .get(id) as { secret: string }
+      ).secret
+
+    try {
+      const created = await createSubscription('user-1', {
+        url: 'https://example.com/hook',
+        eventTypes: ['connection.created'],
+      })
+
+      // At rest: ciphertext, never the plaintext the create response reveals.
+      const atCreate = readSecret(created.id)
+      expect(atCreate.startsWith('v1:')).toBe(true)
+      expect(atCreate).not.toContain(created.secret)
+      // At use: the signing key opens back to the same plaintext.
+      expect(await openSecret(atCreate)).toBe(created.secret)
+
+      await updateSubscription('user-1', created.id, { enabled: false })
+
+      const atUpdate = readSecret(created.id)
+      expect(atUpdate.startsWith('v1:')).toBe(true)
+      expect(atUpdate).not.toContain(created.secret)
+      expect(atUpdate).not.toBe(atCreate) // re-sealed with a fresh IV
+      expect(await openSecret(atUpdate)).toBe(created.secret)
+    } finally {
+      if (savedKey === undefined) delete process.env[KEY_ENV]
+      else process.env[KEY_ENV] = savedKey
+    }
+  })
+
+  test('a legacy plaintext row still lists and opens unchanged (no key)', async () => {
+    const db = seed()
+    db.run(
+      `UPDATE webhook_subscriptions SET secret = 'legacy-secret' WHERE id = 'sub-1'`
+    )
+    installEventsPlatformMock(() => sqliteD1(db))
+    const savedKey = process.env[KEY_ENV]
+    delete process.env[KEY_ENV]
+    try {
+      const [sub] = await listSubscriptions('user-1')
+      expect(sub.secret).toBe('legacy-secret')
+      // deliver() opens before signing; a legacy value passes through.
+      expect(await openSecret(sub.secret)).toBe('legacy-secret')
+    } finally {
+      if (savedKey === undefined) delete process.env[KEY_ENV]
+      else process.env[KEY_ENV] = savedKey
+    }
   })
 })

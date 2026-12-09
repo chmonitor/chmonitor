@@ -14,7 +14,7 @@
  */
 
 import { installHealthPlatformMock } from './__tests__/platform-mock'
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 interface FakeRow {
   id: string
@@ -214,8 +214,23 @@ const TARGET: RouteMatchTarget = {
   hostName: 'prod-ch',
 }
 
+const savedEncryptionKey = process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY
+
 beforeEach(() => {
   currentDb = null
+  // Run every test with at-rest encryption available so both the sealed write
+  // path and legacy plaintext passthrough are exercised, not just the no-key
+  // fallback. 32 zero bytes, base64.
+  process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY =
+    'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+})
+
+afterEach(() => {
+  if (savedEncryptionKey === undefined) {
+    delete process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY
+  } else {
+    process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY = savedEncryptionKey
+  }
 })
 
 describe('matchRoutes (pure)', () => {
@@ -840,9 +855,16 @@ describe('D1-backed alert-routing CRUD', () => {
     expect(created?.ntfyUrl).toBe('https://ntfy.sh/my-topic')
     expect(created?.ntfyToken).toBe('tk_secret')
 
+    // At rest the token is sealed: the stored row holds ciphertext, not the
+    // secret the create response carried.
+    const stored = fakeDb._rows[0]
+    expect(stored.ntfy_token?.startsWith('v1:')).toBe(true)
+    expect(stored.ntfy_token).not.toBe('tk_secret')
+
     const [listed] = await listRoutes('owner-1')
     expect(listed.provider).toBe('ntfy')
     expect(listed.ntfyUrl).toBe('https://ntfy.sh/my-topic')
+    // The read path dispatch consumes opens it back to the plaintext.
     expect(listed.ntfyToken).toBe('tk_secret')
   })
 
@@ -988,7 +1010,8 @@ describe('resolveMatrixTargets (pure)', () => {
 
 describe('D1-backed alert-routing CRUD — matrix', () => {
   test('create -> list round-trip keeps the matrix fields in their columns', async () => {
-    currentDb = makeFakeD1()
+    const fakeDb = makeFakeD1()
+    currentDb = fakeDb
     await createRoute({
       ownerId: 'owner-mx',
       matchRule: '*',
@@ -1006,5 +1029,8 @@ describe('D1-backed alert-routing CRUD — matrix', () => {
     expect(listed?.matrixAccessToken).toBe('syt_secret')
     expect(listed?.matrixRoomId).toBe('!abc:example.org')
     expect(listed?.minSeverity).toBe('critical')
+    // At rest the access token is sealed, opened only for dispatch above.
+    expect(fakeDb._rows[0].matrix_access_token?.startsWith('v1:')).toBe(true)
+    expect(fakeDb._rows[0].matrix_access_token).not.toBe('syt_secret')
   })
 })
