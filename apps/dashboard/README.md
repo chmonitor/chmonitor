@@ -34,7 +34,7 @@ Same features, leaner substrate. Versus the former Next.js app (measured, post-m
 
 | | Next.js (v0.2) | TanStack (v0.3) |
 |---|---|---|
-| Worker bundle (gzip) | 2,708 KiB | **1,793 KiB** (−34%, 42% headroom under CF's 3 MiB cap) |
+| Worker bundle (gzip) | 2,708 KiB | **1,793 KiB** (−34%; gzip is reference only, not a limit) |
 | Build time | 116 s | **~9 s** |
 | Worker startup | — | **~25 ms** |
 | Dependencies | 142 | 83 |
@@ -50,7 +50,8 @@ Same features, leaner substrate. Versus the former Next.js app (measured, post-m
 - **Bundle discipline.** Client-only heavy libs (recharts, xyflow, assistant-ui,
   json-render, codemirror, streamdown, highlight.js, assistant-stream) are
   **stubbed out of the SSR/worker bundle** in `vite.config.ts` — they only run in
-  lazy client chunks, so they never count against the 3 MiB Worker limit.
+  lazy client chunks, so they never count against the uncompressed Worker
+  size budget (`.github/workflows/bundle-size.yml`).
 - **Dual build target** from one source: default → Cloudflare Worker;
   `BUILD_TARGET=node` → a Nitro node-server build (`.output/server`) for Docker.
 
