@@ -4,6 +4,7 @@
 
 import { isSenderAllowed, parseConfig } from './config'
 import { buildIssue, createGitHubIssue } from './github-issue'
+import { createLogger } from './log'
 import { parseEmail } from './parse-email'
 
 export interface Env {
@@ -36,6 +37,7 @@ export default {
     env: Env,
     ctx: ExecutionContext
   ): Promise<void> {
+    const log = createLogger(crypto.randomUUID())
     try {
       const config = parseConfig(env as Record<string, string | undefined>)
 
@@ -43,9 +45,10 @@ export default {
         config.targetAddress &&
         message.to.toLowerCase() !== config.targetAddress.toLowerCase()
       ) {
-        console.log(
-          `[bug-handler] ignoring mail to ${message.to} (expected ${config.targetAddress})`
-        )
+        log.info('ignored_recipient', {
+          to: message.to,
+          expected: config.targetAddress,
+        })
         return
       }
 
@@ -57,24 +60,20 @@ export default {
       //    so operators notice when legitimate mail is being dropped (e.g.
       //    BUG_ALLOWED_SENDERS misconfigured, or Sentry changed its sending domain).
       if (!isSenderAllowed(message.from, config.allowedSenders)) {
-        console.warn(
-          `[bug-handler] rejected envelope sender ${message.from} (subject: "${parsed.subject}") — not in allowedSenders list`
-        )
+        log.warn('rejected_sender', {
+          sender: message.from,
+          subject: parsed.subject,
+          reason: 'not_allowlisted',
+        })
         return
       }
 
       if (!config.githubRepo) {
-        console.error(
-          '[bug-handler] GITHUB_REPOSITORY is missing or malformed — ' +
-            'set it to "owner/repo".  No issue will be created.'
-        )
+        log.error('missing_config', { key: 'GITHUB_REPOSITORY' })
         return
       }
       if (!config.githubToken) {
-        console.error(
-          '[bug-handler] GITHUB_TOKEN is not set — ' +
-            'run `wrangler secret put GITHUB_TOKEN`.  No issue will be created.'
-        )
+        log.error('missing_config', { key: 'GITHUB_TOKEN' })
         return
       }
 
@@ -84,19 +83,20 @@ export default {
       ctx.waitUntil(
         createGitHubIssue(issue, config).then((result) => {
           if (result.ok) {
-            console.log(
-              `[bug-handler] GitHub issue created: ${result.url ?? '(no url)'}`
-            )
+            log.info('issue_created', { url: result.url })
           } else {
-            console.error(
-              `[bug-handler] GitHub API error ${result.status}: ${result.error}`
-            )
+            log.error('github_api_error', {
+              status: result.status,
+              error: result.error,
+            })
           }
         })
       )
     } catch (err) {
       // Never re-throw: avoids an unhandled rejection in the runtime.
-      console.error('[bug-handler] unexpected error:', err)
+      log.error('unexpected_error', {
+        error: err instanceof Error ? err.message : String(err),
+      })
     }
   },
 }
