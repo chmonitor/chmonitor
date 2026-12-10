@@ -5,6 +5,7 @@ import {
   invalidateActiveQueriesInBatches,
   REFRESH_BATCH_SIZE,
   shouldDehydrateQuery,
+  shouldGlobalRefresh,
 } from '../provider'
 import { createQueryClient } from '../query-client'
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
@@ -74,6 +75,104 @@ describe('invalidateActiveQueriesInBatches', () => {
 
   it('does not call invalidateQueries before the batch helper runs', () => {
     expect(invalidateSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('shouldGlobalRefresh', () => {
+  it('lets the global tick refresh a query that declares no cadence', () => {
+    expect(shouldGlobalRefresh({})).toBe(true)
+    expect(shouldGlobalRefresh({ options: {} })).toBe(true)
+    expect(
+      shouldGlobalRefresh({ options: { refetchInterval: undefined } })
+    ).toBe(true)
+  })
+
+  it('leaves a numeric interval to the query that declared it', () => {
+    expect(shouldGlobalRefresh({ options: { refetchInterval: 300_000 } })).toBe(
+      false
+    )
+  })
+
+  it('treats a dynamic interval function as a declared cadence', () => {
+    // Visibility-aware intervals are functions; pausing returns false from
+    // inside them, so the function itself must still count as declared.
+    expect(
+      shouldGlobalRefresh({ options: { refetchInterval: () => 30_000 } })
+    ).toBe(false)
+  })
+
+  it('never auto-refreshes a query that opted out with false', () => {
+    expect(shouldGlobalRefresh({ options: { refetchInterval: false } })).toBe(
+      false
+    )
+  })
+})
+
+describe('invalidateActiveQueriesInBatches refresh reasons', () => {
+  let queryClient: QueryClient
+  let invalidateSpy: ReturnType<typeof spyOn>
+  const unsubs: Array<() => void> = []
+
+  beforeEach(() => {
+    // Deliberately no client-wide refetchInterval default: a default is
+    // merged into every query's options and would hide the declared/undeclared
+    // distinction this suite is about.
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    invalidateSpy = spyOn(queryClient, 'invalidateQueries')
+  })
+
+  afterEach(() => {
+    for (const unsub of unsubs) unsub()
+    unsubs.length = 0
+    invalidateSpy.mockRestore()
+    queryClient.clear()
+  })
+
+  async function seedActiveQuery(
+    key: readonly unknown[],
+    options: { refetchInterval?: number | false } = {}
+  ) {
+    const { QueryObserver } = await import('@tanstack/react-query')
+    queryClient.setQueryData(key, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: async () => 1,
+      staleTime: Number.POSITIVE_INFINITY,
+      ...options,
+    })
+    unsubs.push(observer.subscribe(() => {}))
+  }
+
+  const invalidatedKeys = () =>
+    invalidateSpy.mock.calls.map(
+      (call) => (call as [{ queryKey: readonly unknown[] }])[0].queryKey
+    )
+
+  it('a timer tick skips queries with their own interval, keeps default ones', async () => {
+    await seedActiveQuery(['default'])
+    await seedActiveQuery(['slow'], { refetchInterval: 300_000 })
+
+    await invalidateActiveQueriesInBatches(queryClient, {
+      delayMs: 0,
+      reason: 'timer',
+    })
+
+    expect(invalidatedKeys()).toEqual([['default']])
+  })
+
+  it('a manual refresh invalidates every active query', async () => {
+    await seedActiveQuery(['default'])
+    await seedActiveQuery(['slow'], { refetchInterval: 300_000 })
+    await seedActiveQuery(['never'], { refetchInterval: false })
+
+    await invalidateActiveQueriesInBatches(queryClient, {
+      delayMs: 0,
+      reason: 'manual',
+    })
+
+    expect(invalidatedKeys()).toEqual([['default'], ['slow'], ['never']])
   })
 })
 

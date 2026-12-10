@@ -1,5 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 
+import type { RefreshEventDetail, RefreshReason } from '@/lib/query/provider'
+
 import { useRefreshTimer } from './hooks'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -17,6 +19,19 @@ import { cn } from '@/lib/utils'
 const SECOND = 1000
 const MINUTE = 60 * SECOND
 
+/**
+ * Ask the QueryProvider to revalidate. The reason decides the scope: `timer`
+ * only refreshes queries that declare no cadence of their own, `manual`
+ * refreshes everything.
+ */
+function dispatchRefresh(reason: RefreshReason) {
+  window.dispatchEvent(
+    new CustomEvent<RefreshEventDetail>('swr:revalidate', {
+      detail: { reason },
+    })
+  )
+}
+
 export const RefreshCountdown = function RefreshCountdown() {
   const { reloadInterval, setReloadInterval } = useAppContext()
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -26,14 +41,14 @@ export const RefreshCountdown = function RefreshCountdown() {
     enabled: reloadInterval != null,
     onRefresh: () => {
       setIsRefreshing(true)
-      window.dispatchEvent(new CustomEvent('swr:revalidate'))
+      dispatchRefresh('timer')
       setTimeout(() => setIsRefreshing(false), 1000)
     },
   })
 
   const handleRefresh = () => {
     setIsRefreshing(true)
-    window.dispatchEvent(new CustomEvent('swr:revalidate'))
+    dispatchRefresh('manual')
     setTimeout(() => {
       setIsRefreshing(false)
       reset()

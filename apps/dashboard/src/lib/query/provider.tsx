@@ -14,13 +14,57 @@ export const REFRESH_BATCH_SIZE = 6
 /** Pause between refresh batches so the Worker/ClickHouse burst stays bounded. */
 export const REFRESH_BATCH_DELAY_MS = 50
 
+/**
+ * Why a refresh was requested. `timer` is the global auto-refresh countdown and
+ * must respect each query's own cadence; `manual` is anything a person
+ * triggers (the "Refresh now" menu item, hotkeys) and refreshes everything.
+ */
+export type RefreshReason = 'timer' | 'manual'
+
+/** Payload of the `swr:revalidate` window event. Missing reason means manual. */
+export interface RefreshEventDetail {
+  reason?: RefreshReason
+}
+
+/**
+ * Whether the global (timer-driven) refresh should invalidate this query.
+ *
+ * A query that declares its own `refetchInterval` owns its cadence: charts
+ * deliberately run at 2-5 minutes or never (see lib/swr/chart-freshness.ts),
+ * so the 30s global tick must not override them. A query that declares none
+ * still gets the global tick. `refetchInterval` can be a number, `false`, or a
+ * function (visibility-aware / dynamic interval) - all count as declared.
+ */
+export function shouldGlobalRefresh(query: {
+  options?: { refetchInterval?: unknown }
+}): boolean {
+  return query.options?.refetchInterval === undefined
+}
+
 export async function invalidateActiveQueriesInBatches(
   queryClient: QueryClient,
-  options?: { batchSize?: number; delayMs?: number }
+  options?: {
+    batchSize?: number
+    delayMs?: number
+    reason?: RefreshReason
+  }
 ): Promise<void> {
   const batchSize = options?.batchSize ?? REFRESH_BATCH_SIZE
   const delayMs = options?.delayMs ?? REFRESH_BATCH_DELAY_MS
-  const active = queryClient.getQueryCache().findAll({ type: 'active' })
+  const reason = options?.reason ?? 'manual'
+  const active = queryClient
+    .getQueryCache()
+    .findAll({ type: 'active' })
+    .filter(
+      (query) =>
+        reason === 'manual' ||
+        shouldGlobalRefresh({
+          // refetchInterval is an observer option: QueryObserver merges it
+          // into query.options at runtime, but the QueryOptions type does not
+          // declare it, so it is read through one narrow projection.
+          options: query.options as { refetchInterval?: unknown },
+        })
+    )
 
   for (let i = 0; i < active.length; i += batchSize) {
     const batch = active.slice(i, i + batchSize)
@@ -140,15 +184,24 @@ export function QueryProvider({ children }: QueryProviderProps) {
     }
   }, [])
 
-  // Listen for the custom "swr:revalidate" event to trigger TanStack Query revalidations.
-  // This supports the manual refresh button, auto-refresh countdown, and hotkeys.
+  // Listen for the custom "swr:revalidate" event to trigger TanStack Query
+  // revalidations. This supports the manual refresh button, auto-refresh
+  // countdown, and hotkeys. Only the countdown tick is cadence-aware; an event
+  // with no reason (hotkeys, older dispatchers) is treated as manual.
   useEffect(() => {
     if (typeof window === 'undefined') return
 
-    const handleRevalidate = () => {
-      void invalidateActiveQueriesInBatches(queryClient).catch((err) => {
-        console.error('[QueryProvider] batched refresh invalidate failed', err)
-      })
+    const handleRevalidate = (event: Event) => {
+      const reason =
+        (event as CustomEvent<RefreshEventDetail>).detail?.reason ?? 'manual'
+      void invalidateActiveQueriesInBatches(queryClient, { reason }).catch(
+        (err) => {
+          console.error(
+            '[QueryProvider] batched refresh invalidate failed',
+            err
+          )
+        }
+      )
     }
 
     window.addEventListener('swr:revalidate', handleRevalidate)
