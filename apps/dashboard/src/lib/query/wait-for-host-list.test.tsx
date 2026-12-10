@@ -74,6 +74,7 @@ afterAll(async () => {
 })
 
 afterEach(() => {
+  mock.restore()
   requests.length = 0
   hostList.hosts = []
   hostList.isLoading = true
