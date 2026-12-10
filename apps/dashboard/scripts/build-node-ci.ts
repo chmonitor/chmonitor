@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 
+import { buildNodeEnv } from './build-node-env'
 import { spawn } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
 
@@ -18,8 +19,11 @@ const GRACE_MS = 5_000
 // Docker hangs until the CI timeout. We detect completion from the prerender
 // marker + the on-disk artifacts, then reap the lingering process group and
 // exit 0.
+// buildNodeEnv drops the hosted product's analytics/Sentry keys (Docker runs
+// with NODE_ENV=production, which makes Bun load .env.production); opt in with
+// CHM_HOSTED_TELEMETRY_BUILD=true if a build really wants them.
 const CHILD_ENV = {
-  ...process.env,
+  ...buildNodeEnv(process.env),
   BUILD_TARGET: 'node',
 }
 const WAIT_FOR_PRERENDER_MARKER = CHILD_ENV.CHM_SKIP_PRERENDER !== '1'
