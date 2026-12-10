@@ -30,8 +30,12 @@ import { redactHostCredentials } from '@chm/clickhouse-client/redact-host'
 import { debug } from '@chm/logger'
 import { listBaselines } from '@/lib/insights/baseline-store'
 import { resolveInsightsStore } from '@/lib/insights/store/resolve-store'
+import { mapWithPool } from '@/lib/peerdb/sweep-pool'
 
 const CATALOG_KEYS = Object.keys(METRIC_CATALOG) as MetricKey[]
+
+/** Hosts evaluated at once. Each host already fans out its own probes. */
+const HOST_CONCURRENCY = 3
 
 /** Lookback window for recurring insight findings. */
 const FINDINGS_LOOKBACK = '7 DAY'
@@ -116,20 +120,65 @@ async function probeClusterShape(hostId: number): Promise<ClusterShape | null> {
   }
 }
 
+/**
+ * One `UNION ALL` statement sampling every given catalog metric: each branch is
+ * the vetted catalog SQL wrapped with a constant label. Every catalog query is
+ * a scalar aggregate, so each branch yields exactly one row. `toFloat64` gives
+ * every branch the same column type (a bare `max()` can be Nullable) so the
+ * union type-checks; it is a no-op on the numeric values the catalog returns.
+ */
+function buildMetricBatchSql(metrics: readonly MetricKey[]): string {
+  return metrics
+    .map((metric) => {
+      const entry = METRIC_CATALOG[metric]
+      return `SELECT '${metric}' AS metric, toFloat64(${entry.valueKey}) AS value FROM (${entry.sql})`
+    })
+    .join('\nUNION ALL\n')
+}
+
 /** Sample the current value of every catalog metric whose table exists. */
 async function probeMetricValues(
   hostId: number,
   tables: Set<string> | null
 ): Promise<Partial<Record<MetricKey, number>>> {
   const values: Partial<Record<MetricKey, number>> = {}
-  for (const metric of CATALOG_KEYS) {
+  const metrics = CATALOG_KEYS.filter((metric) => {
     const entry = METRIC_CATALOG[metric]
-    if (entry.tableCheck && tables && !tables.has(entry.tableCheck)) continue
-    const rows = await runReadonly<Record<string, unknown>>(entry.sql, hostId)
-    const raw = rows?.[0]?.[entry.valueKey]
-    if (raw === null || raw === undefined) continue
+    return !(entry.tableCheck && tables && !tables.has(entry.tableCheck))
+  })
+  if (metrics.length === 0) return values
+
+  const record = (metric: MetricKey, raw: unknown) => {
+    if (raw === null || raw === undefined) return
     const num = Number(raw)
     if (Number.isFinite(num)) values[metric] = num
+  }
+
+  // One round trip for the whole catalog instead of one per metric.
+  const rows = await runReadonly<{ metric: unknown; value: unknown }>(
+    buildMetricBatchSql(metrics),
+    hostId
+  )
+  if (rows) {
+    for (const row of rows) {
+      if (typeof row.metric !== 'string' || !(row.metric in METRIC_CATALOG)) {
+        continue
+      }
+      record(row.metric as MetricKey, row.value)
+    }
+    return values
+  }
+
+  // The batch failed as a whole (one missing optional table is enough), so
+  // fall back to the per-metric probes: a flaky metric must never zero the
+  // whole panel.
+  for (const metric of metrics) {
+    const entry = METRIC_CATALOG[metric]
+    const fallbackRows = await runReadonly<Record<string, unknown>>(
+      entry.sql,
+      hostId
+    )
+    record(metric, fallbackRows?.[0]?.[entry.valueKey])
   }
   return values
 }
@@ -224,30 +273,40 @@ export async function computeAlertSuggestions(
   const existing = await existingRuleMetrics(ownerId)
   const configs = getClickHouseConfigs()
 
-  const hosts: HostSignals[] = []
-  for (const config of configs) {
-    const hostId = config.id
-    // Shared capability cache (#3682) — this module used to run its own copy of
-    // the `system.tables` probe, so the suggestion engine, the Active Alerts
-    // panel and the cron sweep each asked the same host the same question.
-    const tables = await getExistingTables(hostId)
-    const [clusterShape, metricValues, baselines, recurringFindings] =
-      await Promise.all([
-        probeClusterShape(hostId),
-        probeMetricValues(hostId, tables),
-        gatherBaselines(hostId),
-        gatherRecurringFindings(hostId),
-      ])
-    hosts.push({
-      hostId,
-      hostName: hostLabel(config),
-      existingRuleMetrics: existing,
-      clusterShape,
-      metricValues,
-      baselines,
-      recurringFindings,
-    })
-  }
+  // Bounded fan-out across hosts instead of one host at a time; mapWithPool
+  // preserves input order, so suggestions stay in host order.
+  const outcomes = await mapWithPool(
+    configs,
+    HOST_CONCURRENCY,
+    async (config): Promise<HostSignals> => {
+      const hostId = config.id
+      // Shared capability cache (#3682) — this module used to run its own copy
+      // of the `system.tables` probe, so the suggestion engine, the Active
+      // Alerts panel and the cron sweep each asked the same host the same
+      // question.
+      const tables = await getExistingTables(hostId)
+      const [clusterShape, metricValues, baselines, recurringFindings] =
+        await Promise.all([
+          probeClusterShape(hostId),
+          probeMetricValues(hostId, tables),
+          gatherBaselines(hostId),
+          gatherRecurringFindings(hostId),
+        ])
+      return {
+        hostId,
+        hostName: hostLabel(config),
+        existingRuleMetrics: existing,
+        clusterShape,
+        metricValues,
+        baselines,
+        recurringFindings,
+      }
+    }
+  )
+  // No abort signal is passed, so every host ran; keep only real outcomes.
+  const hosts: HostSignals[] = outcomes.flatMap((outcome) =>
+    outcome.kind === 'done' ? [outcome.value] : []
+  )
 
   const all = buildSuggestions(hosts)
 
