@@ -178,6 +178,133 @@ describe('cleanupStaleClients', () => {
   })
 })
 
+describe('pool size cap', () => {
+  beforeEach(() => {
+    clientPool.clear()
+  })
+
+  afterAll(() => {
+    clientPool.clear()
+  })
+
+  function makeConfig(index: number) {
+    return {
+      id: index,
+      host: `http://cap-host-${index}:8123`,
+      user: 'admin',
+      password: 'pw',
+    }
+  }
+
+  it('never exceeds the cap while idle entries exist', () => {
+    const cap = getConnectionPoolStats().maxPoolSize
+    const fakeClient = { query: mock(() => {}) }
+
+    for (let i = 0; i < cap + 5; i++) {
+      getPooledClient(fakeClient, makeConfig(i), false)
+    }
+
+    expect(clientPool.size).toBeLessThanOrEqual(cap)
+  })
+
+  it('evicts the least-recently-used idle entry first', () => {
+    const cap = getConnectionPoolStats().maxPoolSize
+    const fakeClient = { query: mock(() => {}) }
+    for (let i = 0; i < cap; i++) {
+      getPooledClient(fakeClient, makeConfig(i), false)
+    }
+
+    const now = Date.now()
+    clientPool.get(getPoolKey(makeConfig(0), false))!.lastUsed = now - 10_000
+    clientPool.get(getPoolKey(makeConfig(1), false))!.lastUsed = now - 5_000
+
+    getPooledClient(fakeClient, makeConfig(cap), false)
+
+    expect(clientPool.has(getPoolKey(makeConfig(0), false))).toBe(false)
+    expect(clientPool.has(getPoolKey(makeConfig(1), false))).toBe(true)
+    expect(clientPool.size).toBe(cap)
+  })
+
+  it('refreshes lastUsed on reuse, so a recently used entry is not evicted first', () => {
+    const cap = getConnectionPoolStats().maxPoolSize
+    const fakeClient = { query: mock(() => {}) }
+    for (let i = 0; i < cap; i++) {
+      getPooledClient(fakeClient, makeConfig(i), false)
+    }
+
+    const now = Date.now()
+    clientPool.get(getPoolKey(makeConfig(0), false))!.lastUsed = now - 10_000
+    clientPool.get(getPoolKey(makeConfig(1), false))!.lastUsed = now - 5_000
+
+    getPooledClient(fakeClient, makeConfig(0), false) // reuse refreshes entry 0
+    getPooledClient(fakeClient, makeConfig(cap), false)
+
+    expect(clientPool.has(getPoolKey(makeConfig(0), false))).toBe(true)
+    expect(clientPool.has(getPoolKey(makeConfig(1), false))).toBe(false)
+  })
+
+  it('never evicts an in-use client, even when it is the least recently used', () => {
+    const cap = getConnectionPoolStats().maxPoolSize
+    const fakeClient = { query: mock(() => {}) }
+    const heldConfig = makeConfig(0)
+    const held = getPooledClient(fakeClient, heldConfig, false)
+    held.inUse = 1
+    held.lastUsed = Date.now() - 60_000 // older than every other entry
+
+    for (let i = 1; i <= cap + 5; i++) {
+      getPooledClient(fakeClient, makeConfig(i), false)
+    }
+
+    expect(clientPool.get(getPoolKey(heldConfig, false))).toBe(held)
+  })
+
+  it('allows a temporary overflow when every entry is in use, with honest stats', () => {
+    const cap = getConnectionPoolStats().maxPoolSize
+    const fakeClient = { query: mock(() => {}) }
+    for (let i = 0; i <= cap; i++) {
+      getPooledClient(fakeClient, makeConfig(i), false).inUse = 1
+    }
+
+    expect(clientPool.size).toBe(cap + 1)
+    const stats = getConnectionPoolStats()
+    expect(stats.poolSize).toBe(cap + 1)
+    expect(stats.maxPoolSize).toBe(cap)
+    expect(stats.totalInUse).toBe(cap + 1)
+    expect(stats.totalIdle).toBe(0)
+  })
+
+  it('closes each evicted client exactly once', () => {
+    const cap = getConnectionPoolStats().maxPoolSize
+    const closes = Array.from({ length: cap + 2 }, () =>
+      mock(() => Promise.resolve())
+    )
+
+    for (let i = 0; i < cap; i++) {
+      getPooledClient(
+        { query: mock(() => {}), close: closes[i] },
+        makeConfig(i),
+        false
+      )
+    }
+    // Two inserts past the cap evict the two oldest entries (0 then 1).
+    getPooledClient(
+      { query: mock(() => {}), close: closes[cap] },
+      makeConfig(cap),
+      false
+    )
+    getPooledClient(
+      { query: mock(() => {}), close: closes[cap + 1] },
+      makeConfig(cap + 1),
+      false
+    )
+
+    expect(closes[0]).toHaveBeenCalledTimes(1)
+    expect(closes[1]).toHaveBeenCalledTimes(1)
+    expect(closes[2]).not.toHaveBeenCalled()
+    expect(clientPool.size).toBe(cap)
+  })
+})
+
 describe('getConnectionPoolStats', () => {
   beforeEach(() => {
     clientPool.clear()
