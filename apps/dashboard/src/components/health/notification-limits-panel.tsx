@@ -17,15 +17,49 @@ import {
   type DeliveryLimits,
   notificationLimitsSchema,
 } from '@/lib/health/notification-limits'
-import { useHealthStoreAvailability } from '@/lib/health/store-availability'
+import {
+  isNotConfiguredError,
+  useHealthStoreAvailability,
+} from '@/lib/health/store-availability'
 import {
   useNotificationLimits,
   useNotificationLimitsMutation,
 } from '@/lib/hooks/use-notification-limits'
 import { describeError } from '@/lib/swr/fetch-error'
 
-/** Blank = not saved; anything else must be a number the schema accepts. */
-const toValue = (draft: string) => (draft.trim() === '' ? null : Number(draft))
+/**
+ * What one draft field currently means. `untouched` is never `null`: a blank
+ * field keeps the server value unless the user emptied a field that had one
+ * (an explicit clear, the only way to produce `null`).
+ */
+type DraftValue =
+  | { state: 'untouched' }
+  | { state: 'invalid' }
+  | { state: 'value'; value: number }
+
+function parseDraft(draft: string): DraftValue {
+  const trimmed = draft.trim()
+  if (trimmed === '') return { state: 'untouched' }
+  const value = Number(trimmed)
+  // `0` is valid: the API defines it as "cap off" / "fixed interval".
+  if (!Number.isFinite(value) || value < 0) return { state: 'invalid' }
+  return { state: 'value', value }
+}
+
+/**
+ * The value to send for one field. The PUT contract requires both keys, so an
+ * untouched field sends the saved value back (omitting it is a 400 and `null`
+ * would clear it); a field the user emptied on purpose sends `null`, which the
+ * API reads as "use the server value".
+ */
+function resolveField(
+  parsed: DraftValue,
+  clearedOnPurpose: boolean,
+  savedValue: number | null
+): number | null {
+  if (parsed.state === 'value') return parsed.value
+  return clearedOnPurpose ? null : savedValue
+}
 
 function backoffDefaultText(inherited: DeliveryLimits): string {
   const value = inherited.backoffMaxMinutes
@@ -39,6 +73,7 @@ function LimitField({
   value,
   placeholder,
   disabled,
+  error,
   onChange,
 }: {
   id: string
@@ -47,6 +82,7 @@ function LimitField({
   value: string
   placeholder: string
   disabled: boolean
+  error?: string
   onChange: (value: string) => void
 }) {
   return (
@@ -56,19 +92,26 @@ function LimitField({
       </Label>
       <Input
         id={id}
-        type="number"
-        min={0}
+        type="text"
         inputMode="numeric"
         value={value}
         placeholder={placeholder}
         disabled={disabled}
+        aria-invalid={error ? true : undefined}
         onChange={(e) => onChange(e.target.value)}
         className="max-w-[16rem]"
       />
+      {error ? (
+        <span className="text-xs text-destructive" data-limit-field-error={id}>
+          {error}
+        </span>
+      ) : null}
       <span className="text-xs text-muted-foreground">{help}</span>
     </div>
   )
 }
+
+const INVALID_FIELD_TEXT = 'Enter a number of 0 or more'
 
 export function NotificationLimitsPanel() {
   const { config, isLoading, error } = useNotificationLimits()
@@ -79,6 +122,8 @@ export function NotificationLimitsPanel() {
 
   const [cap, setCap] = useState('')
   const [backoff, setBackoff] = useState('')
+  /** The hydrated drafts, to tell an untouched blank from a deliberate clear. */
+  const [initial, setInitial] = useState({ cap: '', backoff: '' })
   const [saving, setSaving] = useState(false)
 
   // Hydrate the draft from the server config whenever it (re)loads. A
@@ -86,14 +131,44 @@ export function NotificationLimitsPanel() {
   useEffect(() => {
     if (!config) return
     const shown = config.editable ? config.saved : config.effective
-    setCap(shown.maxPerDestination?.toString() ?? '')
-    setBackoff(shown.backoffMaxMinutes?.toString() ?? '')
+    const nextCap = shown.maxPerDestination?.toString() ?? ''
+    const nextBackoff = shown.backoffMaxMinutes?.toString() ?? ''
+    setCap(nextCap)
+    setBackoff(nextBackoff)
+    setInitial({ cap: nextCap, backoff: nextBackoff })
   }, [config])
 
+  const capParsed = parseDraft(cap)
+  const backoffParsed = parseDraft(backoff)
+  const capInvalid = capParsed.state === 'invalid'
+  const backoffInvalid = backoffParsed.state === 'invalid'
+
+  // A failed GET leaves the fields blank; saving then would clear both saved
+  // limits. A 501 is the store saying it is not configured (handled by the
+  // availability notice), anything else is a load failure we must surface.
+  const loadFailed = error != null && !isNotConfiguredError(error)
+  const loadErrorDetail = loadFailed ? describeError(error) : undefined
+  const loadErrorText = loadFailed
+    ? `Could not load notification limits${loadErrorDetail ? `: ${loadErrorDetail}` : ''}. Reload the page before saving.`
+    : null
+
   const handleSave = async () => {
+    if (capInvalid || backoffInvalid || loadFailed) return
+    const saved = config?.saved ?? {
+      maxPerDestination: null,
+      backoffMaxMinutes: null,
+    }
     const parsed = notificationLimitsSchema.safeParse({
-      maxPerDestination: toValue(cap),
-      backoffMaxMinutes: toValue(backoff),
+      maxPerDestination: resolveField(
+        capParsed,
+        capParsed.state === 'untouched' && initial.cap !== '',
+        saved.maxPerDestination
+      ),
+      backoffMaxMinutes: resolveField(
+        backoffParsed,
+        backoffParsed.state === 'untouched' && initial.backoff !== '',
+        saved.backoffMaxMinutes
+      ),
     })
     if (!parsed.success) {
       toast.error('Use whole numbers of 0 or more, or leave a field blank')
@@ -113,6 +188,13 @@ export function NotificationLimitsPanel() {
   }
 
   const disabled = isLoading || !editable
+  const saveDisabled =
+    saving ||
+    isLoading ||
+    !canWrite ||
+    capInvalid ||
+    backoffInvalid ||
+    loadFailed
 
   return (
     <div className="flex flex-col gap-3 rounded-md border p-3">
@@ -125,6 +207,7 @@ export function NotificationLimitsPanel() {
           config ? `Default: ${config.inherited.maxPerDestination}` : ''
         }
         disabled={disabled}
+        error={capInvalid ? INVALID_FIELD_TEXT : undefined}
         onChange={setCap}
       />
       <LimitField
@@ -136,8 +219,19 @@ export function NotificationLimitsPanel() {
           config ? `Default: ${backoffDefaultText(config.inherited)}` : ''
         }
         disabled={disabled}
+        error={backoffInvalid ? INVALID_FIELD_TEXT : undefined}
         onChange={setBackoff}
       />
+
+      {loadErrorText ? (
+        <p
+          role="alert"
+          className="text-xs text-destructive"
+          data-limits-load-error=""
+        >
+          {loadErrorText}
+        </p>
+      ) : null}
 
       {editable ? (
         <>
@@ -150,7 +244,7 @@ export function NotificationLimitsPanel() {
             <Button
               size="sm"
               onClick={() => void handleSave()}
-              disabled={saving || isLoading || !canWrite}
+              disabled={saveDisabled}
             >
               Save
             </Button>
