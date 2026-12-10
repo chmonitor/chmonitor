@@ -13,8 +13,10 @@ import {
   createSuccessResponse,
 } from '@/lib/api/shared/response-builder'
 import { ApiErrorType } from '@/lib/api/types'
+import { isAuthenticatedRequest } from '@/lib/auth/api-guard'
 import { executeConnectionTableConfig } from '@/lib/connection-query/execute-connection-table'
 import { resolveProxyCredentials } from '@/lib/connection-query/resolve-credentials'
+import { resolveSessionOwner } from '@/lib/connection-sessions/owner'
 import { authorizeFeatureRequest } from '@/lib/feature-permissions/server'
 import { getQueryConfigByName } from '@/lib/query-config'
 import { ensurePacksLoaded } from '@/lib/query-config/declarative/pack-registry'
@@ -69,9 +71,15 @@ export async function handlePost(
     )
   }
 
+  // Bind a session token to the user who minted it when this request has an
+  // identity (cloud + signed in). Anonymous and self-hosted callers keep the
+  // previous unowned behaviour.
+  const owner = (await isAuthenticatedRequest(request))
+    ? await resolveSessionOwner(request)
+    : null
   const credentials = await resolveProxyCredentials(
     { connection: body.connection, sessionToken: body.sessionToken },
-    null
+    owner
   )
   if (!credentials) {
     return createValidationError(
