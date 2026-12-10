@@ -10,7 +10,7 @@
  * module and relies on `bun test --isolate` to keep them local.
  */
 
-import { describe, expect, mock, test } from 'bun:test'
+import { afterAll, describe, expect, mock, test } from 'bun:test'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -96,6 +96,10 @@ mock.module('@/lib/api/clickhouse-config', () => ({
 }))
 
 const { resolveMergedDiffHosts } = await import('./merged-diff-hosts')
+
+afterAll(() => {
+  mock.restore()
+})
 
 const POOL_WIDTH = 3
 
