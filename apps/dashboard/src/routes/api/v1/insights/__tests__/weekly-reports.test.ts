@@ -106,7 +106,11 @@ describe('GET /api/v1/insights/weekly-reports', () => {
     const res = await get('?host=0')
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ hostId: 0, reports: [] })
+    const body = (await res.json()) as {
+      hostId: number
+      reports: Array<Record<string, unknown>>
+    }
+    expect(body).toEqual({ hostId: 0, reports: [] })
   })
 
   test('rejects a host that is not a non-negative integer', async () => {
