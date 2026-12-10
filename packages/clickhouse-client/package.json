@@ -38,7 +38,8 @@
     "typescript": "^6.0.0"
   },
   "scripts": {
-    "verify:readonly": "bun scripts/verify-readonly-mode.ts"
+    "verify:readonly": "bun scripts/verify-readonly-mode.ts",
+    "type-check": "tsc --noEmit"
   },
   "files": [
     "src",

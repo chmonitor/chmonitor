@@ -61,6 +61,9 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      - name: Type-check
+        run: pnpm run types:check
+
       - name: Install Chromium (for smoke test)
         run: pnpm exec playwright-core install --with-deps chromium
 

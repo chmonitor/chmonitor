@@ -15,6 +15,9 @@
     "./auth/timing": "./src/auth/timing.ts",
     "./data": "./src/data/mcp-tools-data.ts"
   },
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
   "dependencies": {
     "@chm/clickhouse-client": "workspace:*",
     "@chm/query-advisor-core": "workspace:*",

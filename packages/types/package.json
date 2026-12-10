@@ -15,6 +15,9 @@
     "./telemetry": "./src/telemetry.ts",
     "./docs": "./src/docs.ts"
   },
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
   "dependencies": {
     "lucide-react": "^1.0.0",
     "@radix-ui/react-icons": "^1.3.2"

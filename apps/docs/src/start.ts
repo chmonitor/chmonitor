@@ -55,7 +55,7 @@ const canonicalUrlMiddleware = createMiddleware().server(
     // /robots.txt reaches the Worker (run_worker_first in wrangler.toml), so
     // preview hosts answer Disallow: / and production serves the public file.
     if (url.pathname === '/robots.txt') {
-      return { response: robotsResponse(url.hostname, robotsTxt) }
+      return robotsResponse(url.hostname, robotsTxt)
     }
 
     const dest = docsCanonicalRedirect(url.pathname)
