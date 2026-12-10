@@ -46,7 +46,13 @@ export function createQueryClient(): QueryClient {
         // Exponential backoff from 1 s, doubling per 0-based attempt, capped at 30 s.
         retryDelay: (attempt) => Math.min(30_000, 1_000 * 2 ** attempt),
 
-        refetchInterval: false,
+        // No refetchInterval default: per-query cadence is authoritative.
+        // TanStack only arms a poll timer for a numeric interval (it falls
+        // back to false), so leaving this unset already means no polling. A
+        // client-wide `false` would be merged into every query's options and
+        // make an inherited default indistinguishable from a query that
+        // explicitly opted out - which is exactly what the global refresh tick
+        // (shouldGlobalRefresh in provider.tsx) must tell apart.
       },
     },
   })

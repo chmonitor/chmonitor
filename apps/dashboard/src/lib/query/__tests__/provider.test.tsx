@@ -114,12 +114,10 @@ describe('invalidateActiveQueriesInBatches refresh reasons', () => {
   const unsubs: Array<() => void> = []
 
   beforeEach(() => {
-    // Deliberately no client-wide refetchInterval default: a default is
-    // merged into every query's options and would hide the declared/undeclared
-    // distinction this suite is about.
-    queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
+    // The real app client on purpose: its defaults are merged into every
+    // query's options, so this is what guards against a client-wide
+    // refetchInterval default hiding the declared/undeclared distinction.
+    queryClient = createQueryClient()
     invalidateSpy = spyOn(queryClient, 'invalidateQueries')
   })
 
@@ -150,9 +148,10 @@ describe('invalidateActiveQueriesInBatches refresh reasons', () => {
       (call) => (call as [{ queryKey: readonly unknown[] }])[0].queryKey
     )
 
-  it('a timer tick skips queries with their own interval, keeps default ones', async () => {
+  it('a timer tick refreshes only queries that declare no cadence', async () => {
     await seedActiveQuery(['default'])
     await seedActiveQuery(['slow'], { refetchInterval: 300_000 })
+    await seedActiveQuery(['never'], { refetchInterval: false })
 
     await invalidateActiveQueriesInBatches(queryClient, {
       delayMs: 0,
