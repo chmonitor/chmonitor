@@ -13,7 +13,12 @@ import {
   RATE_LIMIT_BINDING_BROWSER_CONN,
   rateLimitResponse,
 } from '@/lib/api/rate-limiter'
-import { isAuthenticatedRequest, jsonError } from '@/lib/auth/api-guard'
+import {
+  hasValidChmApiKey,
+  isAuthenticatedRequest,
+  jsonError,
+} from '@/lib/auth/api-guard'
+import { isClerkAuthProvider } from '@/lib/auth/provider'
 import { validateHostUrl } from '@/lib/browser-connections/host-url'
 import { isCloudModeServer } from '@/lib/cloud/cloud-mode'
 import { queryConnection } from '@/lib/connection-query/connection-client'
@@ -24,6 +29,7 @@ import {
   SESSION_TTL_MS,
 } from '@/lib/connection-sessions/types'
 import { isEncryptionConfigured } from '@/lib/connection-store/crypto'
+import { resolveUserId } from '@/lib/conversation-store/auth'
 
 const ROUTE_CONTEXT = {
   route: '/api/v1/browser-connections/sessions',
@@ -53,6 +59,23 @@ interface SessionRequest {
   host: string
   user: string
   password: string
+}
+
+/**
+ * The user a minted session token belongs to, or null when this request has
+ * no per-user identity to bind.
+ *
+ * A browser-connection session token is a bearer credential for stored
+ * ClickHouse credentials, so in cloud mode (where this route already requires
+ * sign-in) it is bound to the signed-in Clerk user. Self-hosted keeps the
+ * anonymous flow, and a `chm_` API-key caller (or a non-Clerk provider) has no
+ * Clerk user id, so both keep the previous unowned behaviour.
+ */
+async function resolveSessionOwner(request: Request): Promise<string | null> {
+  if (!isCloudModeServer()) return null
+  if (!isClerkAuthProvider()) return null
+  if (await hasValidChmApiKey(request)) return null
+  return (await resolveUserId(request)) || null
 }
 
 async function handlePost(request: Request): Promise<Response> {
@@ -123,7 +146,10 @@ async function handlePost(request: Request): Promise<Response> {
   }
 
   const payload = toSessionPayload(credentials)
-  const session = await createConnectionSession(payload, null)
+  const session = await createConnectionSession(
+    payload,
+    await resolveSessionOwner(request)
+  )
 
   return Response.json({
     success: true,

@@ -97,7 +97,9 @@ export async function resolveConnectionSession(
       return null
     }
 
-    if (expectedUserId && row.user_id && row.user_id !== expectedUserId) {
+    // An expected owner rejects a session with no stored owner too: a token
+    // minted without an owner must not be usable by a caller we can identify.
+    if (expectedUserId && row.user_id !== expectedUserId) {
       return null
     }
     if (expectedFingerprint && row.fingerprint !== expectedFingerprint) {
@@ -115,7 +117,8 @@ export async function resolveConnectionSession(
     return null
   }
 
-  if (expectedUserId && session.userId && session.userId !== expectedUserId) {
+  // Same rule as the D1 path: an expected owner rejects a missing owner.
+  if (expectedUserId && session.userId !== expectedUserId) {
     return null
   }
   if (
