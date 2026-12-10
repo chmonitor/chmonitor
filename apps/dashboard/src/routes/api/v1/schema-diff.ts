@@ -13,6 +13,7 @@ import { env } from 'cloudflare:workers'
 import { generateRequestId } from '@chm/logger'
 import { createInternalErrorResponse } from '@/lib/api/error-handler/error-response-builder'
 import { bridgeClickHouseEnv } from '@/lib/api/server-env' // pragma: allowlist secret
+import { isAuthenticatedRequest } from '@/lib/auth/api-guard'
 import { demoHiddenUnavailable } from '@/lib/cloud/reject-demo-host'
 import { loadClusterNodes } from '@/lib/cluster/load-cluster-nodes'
 import { pickFanoutCluster } from '@/lib/cluster/pick-fanout-cluster'
@@ -33,6 +34,7 @@ import {
   resolveCompareScope,
   resolvePair,
 } from '@/lib/compare/scope'
+import { resolveSessionOwner } from '@/lib/connection-sessions/owner'
 import {
   assembleCatalog,
   buildChangePlan,
@@ -187,9 +189,16 @@ async function runSchemaDiff(request: Request): Promise<Response> {
   bridgeClickHouseEnv(env as Record<string, string | undefined>) // pragma: allowlist secret
 
   const { search, browserSessions } = await readDiffRequest(request)
+  // Bind a session token to the user who minted it when this request has an
+  // identity (cloud + signed in). Anonymous and self-hosted callers keep the
+  // previous unowned behaviour.
+  const owner = (await isAuthenticatedRequest(request))
+    ? await resolveSessionOwner(request)
+    : null
   const { peers, demoBlocked } = await resolveMergedDiffHosts({
     bindings: env as Record<string, string | undefined>,
     browserSessions,
+    owner,
   })
 
   const hosts = peers.map(toHostInfo)
