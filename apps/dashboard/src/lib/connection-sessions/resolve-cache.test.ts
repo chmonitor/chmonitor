@@ -13,6 +13,7 @@
  */
 
 import {
+  afterAll,
   afterEach,
   beforeEach,
   describe,
@@ -101,6 +102,10 @@ afterEach(() => {
   }
   clearResolveCache()
   setSystemTime()
+})
+
+afterAll(() => {
+  mock.restore()
 })
 
 async function seedSession(token: string, userId: string | null) {
