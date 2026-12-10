@@ -1,5 +1,6 @@
 import type { ConnectionSessionPayload } from './types'
 
+import { cachedResolve, clearResolveCache } from './resolve-cache'
 import { SESSION_TTL_MS } from './types'
 import { getPlatformBindings } from '@chm/platform'
 import {
@@ -72,7 +73,23 @@ export async function createConnectionSession(
   return { token, expiresAt }
 }
 
-export async function resolveConnectionSession(
+/** Thrown for a miss so `cachedResolve` never stores it. */
+class SessionLookupMiss extends Error {}
+
+function sessionCacheKey(
+  token: string,
+  expectedFingerprint?: string,
+  expectedUserId?: string | null
+): string {
+  // The caller's expected identity is part of the key: a hit must never skip
+  // the owner/fingerprint checks on behalf of a different caller.
+  return `session:${token}:${JSON.stringify([
+    expectedUserId ?? null,
+    expectedFingerprint ?? null,
+  ])}`
+}
+
+async function loadConnectionSession(
   token: string,
   expectedFingerprint?: string,
   expectedUserId?: string | null
@@ -131,6 +148,34 @@ export async function resolveConnectionSession(
   return session.payload
 }
 
+export async function resolveConnectionSession(
+  token: string,
+  expectedFingerprint?: string,
+  expectedUserId?: string | null
+): Promise<ConnectionSessionPayload | null> {
+  try {
+    const payload = await cachedResolve(
+      sessionCacheKey(token, expectedFingerprint, expectedUserId),
+      async () => {
+        const resolved = await loadConnectionSession(
+          token,
+          expectedFingerprint,
+          expectedUserId
+        )
+        // A miss (absent, expired, wrong owner/fingerprint) is a rejection and
+        // must not be cached: throw so the entry is evicted.
+        if (!resolved) throw new SessionLookupMiss()
+        return resolved
+      }
+    )
+    // The cached payload is shared across callers; hand each its own copy.
+    return structuredClone(payload)
+  } catch (error) {
+    if (error instanceof SessionLookupMiss) return null
+    throw error
+  }
+}
+
 export async function revokeConnectionSessionsForFingerprint(
   fingerprint: string
 ): Promise<void> {
@@ -140,6 +185,7 @@ export async function revokeConnectionSessionsForFingerprint(
       .prepare(`DELETE FROM connection_sessions WHERE fingerprint = ?1`)
       .bind(fingerprint)
       .run()
+    clearResolveCache('session:')
     return
   }
 
@@ -148,4 +194,5 @@ export async function revokeConnectionSessionsForFingerprint(
       memorySessions.delete(token)
     }
   }
+  clearResolveCache('session:')
 }
