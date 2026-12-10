@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "devDependencies": {
+    "@types/node": "^26.0.0",
     "typescript": "^6.0.0"
   },
   "files": [

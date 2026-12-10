@@ -1,7 +1,7 @@
 import type { QueryParams } from '@clickhouse/client'
 
 import type { QueryConfigLike } from '@chm/sql-builder'
-import type { FetchDataResult } from './types'
+import type { FetchDataResult, SharedClickHouseSettings } from './types'
 
 import { attributionHostName, displaySql } from '../attribution/scope'
 import {
@@ -92,10 +92,10 @@ export const fetchJsonEachRowAsNormalizedJson = async ({
         query: QUERY_COMMENT + effectiveQuery,
         format: 'JSONEachRow',
         query_params,
-        clickhouse_settings: await gateSessionTimezone(
+        clickhouse_settings: (await gateSessionTimezone(
           clickhouse_settings,
           currentHostId
-        ),
+        )) as SharedClickHouseSettings | undefined,
       })
 
       const queryId = resultSet.query_id

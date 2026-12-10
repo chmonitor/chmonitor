@@ -1,4 +1,5 @@
-import type { QueryParams } from '@clickhouse/client'
+import type { ClickHouseSettings, QueryParams } from '@clickhouse/client'
+import type { ClickHouseSettings as WebClickHouseSettings } from '@clickhouse/client-web'
 
 export type ClickHouseConfig = {
   id: number
@@ -14,6 +15,15 @@ export type ClickHouseConfig = {
    */
   database?: string
 }
+
+/**
+ * Settings accepted by BOTH ClickHouse clients. The node and web packages each
+ * declare their own nominal `SettingsMap` class (private members), so a
+ * settings object typed with one is not assignable to the other; their
+ * intersection is assignable to both.
+ */
+export type SharedClickHouseSettings = ClickHouseSettings &
+  WebClickHouseSettings
 
 /** @deprecated Reserved for future use */
 type _QuerySettings = QueryParams['clickhouse_settings'] &
