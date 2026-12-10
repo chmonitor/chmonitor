@@ -72,9 +72,13 @@ export const DateRangeSelector = function DateRangeSelector({
         <ChevronDown className="size-3" />
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="start" className="p-1.5">
+      {/* `align="end"`: the trigger sits in a card's right-hand header
+          cluster, so the menu must grow leftwards from it instead of past
+          the card's right edge. `w-auto` drops the primitive's
+          anchor-width sizing so the grid below decides the width. */}
+      <DropdownMenuContent align="end" className="w-auto min-w-0 p-1.5">
         <div
-          className="flex items-center gap-1"
+          className="grid max-w-[calc(100vw-2rem)] grid-cols-4 gap-1"
           role="radiogroup"
           aria-label="Select date range"
         >
@@ -90,7 +94,7 @@ export const DateRangeSelector = function DateRangeSelector({
                 onClick={() => handleSelect(option.value)}
                 title={option.description}
                 className={cn(
-                  'min-h-11 min-w-11 px-2.5 py-1 text-xs font-medium rounded-md transition-colors sm:min-h-0 sm:min-w-0',
+                  'min-h-11 min-w-11 px-2 py-1 text-xs font-medium rounded-md transition-colors sm:min-h-0 sm:min-w-0',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isActive
                     ? 'bg-primary text-primary-foreground'

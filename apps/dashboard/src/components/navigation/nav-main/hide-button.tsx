@@ -1,5 +1,6 @@
 import { EyeOff } from 'lucide-react'
 
+import { rightEdge } from './right-edge-slots'
 import { useCallback, useRef } from 'react'
 import { useOpenSettings } from '@/components/settings/settings-dialog-provider'
 import { SidebarMenuAction } from '@/components/ui/sidebar'
@@ -62,8 +63,9 @@ export function HideButton({ href, title, hasBadge }: HideButtonProps) {
       showOnHover
       data-testid="hide-menu-item"
       className={cn(
-        'right-7 max-lg:hidden [&>svg]:size-3',
-        hasBadge && 'right-12'
+        rightEdge.hide,
+        'max-lg:hidden [&>svg]:size-3',
+        hasBadge && rightEdge.hideBesideBadge
       )}
       onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
         event.preventDefault()
@@ -100,8 +102,9 @@ export function SubHideButton({ href, title, hasBadge }: SubHideButtonProps) {
       }}
       aria-label={`Hide ${title} from menu`}
       className={cn(
-        'absolute top-1/2 right-7 flex aspect-square size-5 -translate-y-1/2 items-center justify-center rounded-md p-0 text-sidebar-foreground opacity-0 outline-hidden transition-opacity hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:ring-2 group-hover/menu-sub-item:opacity-100 group-focus-within/menu-sub-item:opacity-100 group-data-[collapsible=icon]:hidden max-lg:hidden',
-        hasBadge && 'right-12'
+        'absolute top-1/2 flex aspect-square size-5 -translate-y-1/2 items-center justify-center rounded-md p-0 text-sidebar-foreground opacity-0 outline-hidden transition-opacity hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:ring-2 group-hover/menu-sub-item:opacity-100 group-focus-within/menu-sub-item:opacity-100 group-data-[collapsible=icon]:hidden max-lg:hidden',
+        rightEdge.hide,
+        hasBadge && rightEdge.hideBesideBadge
       )}
     >
       <EyeOff className="size-3" />

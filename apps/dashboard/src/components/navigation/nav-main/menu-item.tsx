@@ -11,6 +11,7 @@ import { GroupCustomizeButton } from './group-customize-dialog'
 import { GroupHoverFlyout, GroupTouchQuickLinks } from './group-quick-links'
 import { HideButton, SubHideButton } from './hide-button'
 import { PinButton, SubPinButton } from './pin-button'
+import { rightEdge } from './right-edge-slots'
 import { RowActionsMenu } from './row-actions-menu'
 import { lazy, Suspense, useEffect, useId, useState } from 'react'
 import {
@@ -186,14 +187,14 @@ const SingleMenuItem = function SingleMenuItem({
         />
       ) : null}
       {item.isNew && (
-        <SidebarMenuBadge className={badgeHiddenClasses}>
+        <SidebarMenuBadge className={cn(badgeHiddenClasses, rightEdge.badge)}>
           <Suspense fallback={null}>
             <NewBadge href={item.href} isNew={item.isNew} />
           </Suspense>
         </SidebarMenuBadge>
       )}
       {item.countKey && (
-        <SidebarMenuBadge className={badgeHiddenClasses}>
+        <SidebarMenuBadge className={cn(badgeHiddenClasses, rightEdge.badge)}>
           <Suspense fallback={null}>
             <CountBadge
               countKey={item.countKey}
@@ -485,7 +486,10 @@ const CollapsibleMenuItem = function CollapsibleMenuItem({
             <CollapsibleTrigger
               aria-label={`${open ? 'Collapse' : 'Expand'} ${item.title}`}
               data-testid="group-expand-button"
-              className="absolute top-1/2 right-1 flex aspect-square w-6 -translate-y-1/2 items-center justify-center rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 group-data-[collapsible=icon]:hidden"
+              className={cn(
+                'absolute top-1/2 flex aspect-square w-6 -translate-y-1/2 items-center justify-center rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 group-data-[collapsible=icon]:hidden',
+                rightEdge.chevron
+              )}
             >
               <ChevronRight className="size-4 shrink-0 transition-transform duration-200 group-data-open/collapsible:rotate-90" />
             </CollapsibleTrigger>
@@ -503,15 +507,30 @@ const CollapsibleMenuItem = function CollapsibleMenuItem({
             {item.icon && <item.icon className="size-4" />}
             {/* pr-7 reserves the customize button's slot: it is an absolutely
             positioned sibling now (a <button> cannot nest inside the trigger's
-            <button>), so it no longer takes flex space. */}
-            <span className="min-w-0 truncate pr-7">{item.title}</span>
+            <button>), so it no longer takes flex space. When the count badge
+            shows, it shares that slot, so the title reserves pr-14 instead. */}
+            <span
+              className={cn(
+                'min-w-0 truncate',
+                item.countKey && !open ? 'pr-14' : 'pr-7'
+              )}
+            >
+              {item.title}
+            </span>
             <ChevronRight className="ml-auto shrink-0 transition-transform duration-200 group-data-open/collapsible:rotate-90" />
           </CollapsibleTrigger>
         )}
       </GroupHoverFlyout>
       <GroupCustomizeButton groupTitle={item.title} />
       {item.countKey && !open && (
-        <SidebarMenuBadge className={cn(badgeHiddenClasses, 'max-lg:hidden')}>
+        <SidebarMenuBadge
+          className={cn(
+            badgeHiddenClasses,
+            'max-lg:hidden',
+            // The chevron owns the innermost corner on this row.
+            rightEdge.badgeBesideChevron
+          )}
+        >
           <Suspense fallback={null}>
             <CountBadge
               countKey={item.countKey}

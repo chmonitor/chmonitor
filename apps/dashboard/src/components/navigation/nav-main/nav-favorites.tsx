@@ -4,6 +4,7 @@ import type { DragEndEvent } from '@dnd-kit/core'
 import type { MenuItem as MenuItemType } from '@/components/menu/types'
 
 import { MenuItem } from './menu-item'
+import { rightEdge } from './right-edge-slots'
 import { FavoritesOrderProvider } from './row-actions-menu'
 import {
   closestCenter,
@@ -55,8 +56,9 @@ function FavoriteDragHandle({
       type="button"
       aria-label="Reorder favorite"
       className={cn(
-        'absolute top-1/2 right-7 z-10 flex size-5 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground opacity-0 outline-hidden transition-opacity hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:ring-2 active:cursor-grabbing group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100 group-data-[collapsible=icon]:hidden max-lg:hidden',
-        hasBadge && 'right-12'
+        'absolute top-1/2 z-10 flex size-5 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground opacity-0 outline-hidden transition-opacity hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:ring-2 active:cursor-grabbing group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100 group-data-[collapsible=icon]:hidden max-lg:hidden',
+        rightEdge.hide,
+        hasBadge && rightEdge.hideBesideBadge
       )}
       {...attributes}
       {...listeners}

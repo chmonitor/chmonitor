@@ -243,7 +243,11 @@ function OverviewPageContent() {
         >
           <div className="flex min-w-0 items-center gap-2">
             <div className="scrollbar-hide min-w-0 w-full flex-1 overflow-x-auto py-0.5">
-              <TabsList className="inline-flex h-auto w-max min-w-full flex-nowrap items-center justify-start gap-1 rounded-none border-b border-border bg-transparent p-0 text-muted-foreground">
+              {/* One source of horizontal rhythm: the trigger's px-3. The
+                  list adds no gap/padding of its own, so every label sits in
+                  an equal 24px gutter and the active underline (the
+                  trigger's border) stays centered under its label. */}
+              <TabsList className="inline-flex h-auto w-max min-w-full flex-nowrap items-center justify-start gap-0 rounded-none border-b border-border bg-transparent p-0 text-muted-foreground">
                 {OVERVIEW_TABS.map((tab) => (
                   <TabsTrigger
                     key={tab.value}

@@ -3,6 +3,7 @@ import { ArrowUpRight, Plus } from 'lucide-react'
 import type { MenuItem } from '@/components/menu/types'
 
 import { overlayActionClasses } from './overlay-action'
+import { rightEdge } from './right-edge-slots'
 import { useRef, useState } from 'react'
 import { HostPrefixedLink } from '@/components/menu/link-with-context'
 import { useOpenSettings } from '@/components/settings/settings-dialog-provider'
@@ -47,7 +48,8 @@ export function GroupCustomizeButton({
         data-group={groupTitle}
         className={cn(
           overlayActionClasses,
-          'absolute top-1/2 right-8 flex aspect-square w-5 -translate-y-1/2 items-center justify-center rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-3 [&>svg]:shrink-0'
+          'absolute top-1/2 flex aspect-square w-5 -translate-y-1/2 items-center justify-center rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-3 [&>svg]:shrink-0',
+          rightEdge.customize
         )}
         aria-label={`Customize ${groupTitle}`}
         onClick={() => setOpen(true)}
