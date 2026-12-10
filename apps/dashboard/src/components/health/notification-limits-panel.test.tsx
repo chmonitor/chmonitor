@@ -90,6 +90,7 @@ beforeAll(() => {
 afterAll(async () => {
   globalThis.fetch = realFetch
   await GlobalRegistrator.unregister()
+  mock.restore()
 })
 
 afterEach(() => {
