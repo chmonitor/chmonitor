@@ -277,6 +277,8 @@ describe('MenuItem group count badge', () => {
   }
   const groupBadges = (container: HTMLElement) =>
     container.querySelectorAll('[data-sidebar="menu-badge"]').length
+  const classList = (el: Element | null) =>
+    (el?.getAttribute('class') ?? '').split(/\s+/)
 
   test('an open group leaves the count to its child row, so it is not shown twice', async () => {
     const m = await mount({ item: countedGroup })
@@ -291,6 +293,16 @@ describe('MenuItem group count badge', () => {
       })
       expect(m.subLinks()).toEqual([])
       expect(groupBadges(m.container)).toBe(1)
+
+      // The chevron owns the innermost corner of the row; the badge steps
+      // left of it instead of stacking on top (right-1).
+      const badge = m.container.querySelector('[data-sidebar="menu-badge"]')
+      expect(classList(badge)).toContain('right-8')
+      expect(
+        classList(
+          m.container.querySelector('[data-testid="group-expand-button"]')
+        )
+      ).toContain('right-1')
     } finally {
       await m.cleanup()
     }

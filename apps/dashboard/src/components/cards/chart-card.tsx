@@ -160,7 +160,10 @@ function ChartCardContent({
                 <ArrowUpRight className="size-3.5 opacity-0 -translate-x-1 translate-y-1 group-hover/title:opacity-60 group-hover/title:translate-x-0 group-hover/title:translate-y-0 transition-all duration-300 text-muted-foreground shrink-0" />
               )}
             </div>
-            <div className="flex items-center gap-1 shrink-0">
+            {/* Actions wrap inside the card instead of overflowing its right
+                edge on narrow (md) cards; the title keeps min-w-0 so it
+                truncates first. */}
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
               {staleError && onRetry && (
                 <ChartStaleIndicator error={staleError} onRetry={onRetry} />
               )}

@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, EyeOff, MoreHorizontal, Pin } from 'lucide-react'
 
 import { useHideMenuItem } from './hide-button'
+import { rightEdge } from './right-edge-slots'
 import { createContext, useContext } from 'react'
 import {
   DropdownMenu,
@@ -54,8 +55,9 @@ export function RowActionsMenu({ href, title, hasBadge }: RowActionsMenuProps) {
         aria-label="Page actions"
         title={`${title} actions`}
         className={cn(
-          'absolute top-1/2 right-1 flex size-9 -translate-y-1/2 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-expanded:bg-sidebar-accent group-data-[collapsible=icon]:hidden lg:hidden',
-          hasBadge && 'right-8'
+          'absolute top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-expanded:bg-sidebar-accent group-data-[collapsible=icon]:hidden lg:hidden',
+          rightEdge.rowActions,
+          hasBadge && rightEdge.rowActionsBesideBadge
         )}
       >
         <MoreHorizontal className="size-4" />
