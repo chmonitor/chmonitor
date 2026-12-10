@@ -142,6 +142,7 @@ const PUBLIC: Record<string, string> = {
   'GET /api/v1/insights/query-patterns': DEMO,
   'GET /api/v1/insights/query-patterns/$hash': DEMO,
   'GET /api/v1/insights/weekly-report': DEMO,
+  'GET /api/v1/insights/weekly-reports': DEMO,
   'GET /api/v1/notifications': DEMO,
   'GET /api/v1/dashboard/settings': DEMO,
   'GET /api/v1/advisor': DEMO,
