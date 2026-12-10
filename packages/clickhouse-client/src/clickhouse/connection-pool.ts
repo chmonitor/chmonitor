@@ -59,6 +59,49 @@ export function getPoolKey(config: ClickHouseConfig, web: boolean): PoolKey {
   return config.database ? `${base}:db=${config.database}` : base
 }
 
+/**
+ * Remove one entry from the pool and dispose its client.
+ *
+ * Only ever called for an entry with `inUse === 0`: `getClient()` increments
+ * `inUse` before handing the client out and `releaseClient()` decrements it in
+ * a `finally` after the request, so a zero count means no caller holds it.
+ */
+function evictEntry(key: PoolKey, reason: string): void {
+  const pooled = clientPool.get(key)
+  if (!pooled) return
+
+  clientPool.delete(key)
+  try {
+    const closable = pooled.client as { close?: () => unknown }
+    void Promise.resolve(closable.close?.()).catch(() => {})
+  } catch (err) {
+    debug(`[Connection Pool] Failed to close evicted client: ${key}`, err)
+  }
+  debug(`[Connection Pool] ${reason}: ${key}`)
+}
+
+/**
+ * Evict the least-recently-used idle entry, if any. Returns the evicted key,
+ * or `null` when every entry is in use (the caller then allows an overflow).
+ */
+function evictLeastRecentlyUsedIdle(): PoolKey | null {
+  let lruKey: PoolKey | null = null
+  let lruLastUsed = Number.POSITIVE_INFINITY
+
+  for (const [key, pooled] of clientPool.entries()) {
+    if (pooled.inUse > 0) continue
+    if (pooled.lastUsed < lruLastUsed) {
+      lruKey = key
+      lruLastUsed = pooled.lastUsed
+    }
+  }
+
+  if (lruKey !== null) {
+    evictEntry(lruKey, 'Evicted least-recently-used idle client')
+  }
+  return lruKey
+}
+
 export function cleanupStaleClients(): void {
   const now = Date.now()
   const staleKeys: PoolKey[] = []
@@ -70,8 +113,7 @@ export function cleanupStaleClients(): void {
   }
 
   for (const key of staleKeys) {
-    clientPool.delete(key)
-    debug(`[Connection Pool] Cleaned up stale client: ${key}`)
+    evictEntry(key, 'Cleaned up stale client')
   }
 }
 
@@ -84,6 +126,12 @@ export function getPooledClient(
   let pooled = clientPool.get(key)
 
   if (!pooled) {
+    // Enforce the advertised cap before inserting. Only idle entries are
+    // evicted, so a live query's client is never closed; if every entry is in
+    // use the pool temporarily overflows (and the stats report the real size).
+    while (clientPool.size >= MAX_POOL_SIZE) {
+      if (evictLeastRecentlyUsedIdle() === null) break
+    }
     pooled = {
       client,
       createdAt: Date.now(),
