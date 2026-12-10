@@ -18,6 +18,21 @@ mock.module('@chm/clickhouse-client', () => ({
         error: undefined,
       }
     }
+    // The scalar rules ride one batched statement (plan 188): its outer select
+    // reads `rule_id`, `value` and `affected` from each rule's subquery.
+    if (args.query.includes('AS rule_id')) {
+      return {
+        data: [
+          {
+            rule_id: 'failed-mutations',
+            value: '2',
+            affected: ['db.a', 'db.b'],
+          },
+        ],
+        metadata: {},
+        error: undefined,
+      }
+    }
     if (args.query.includes('FROM system.mutations')) {
       return {
         data: [{ failed_count: '2', affected: ['db.a', 'db.b'] }],
