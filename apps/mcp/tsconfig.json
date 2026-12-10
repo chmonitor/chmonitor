@@ -5,7 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "noEmit": true,
-    "types": ["@cloudflare/workers-types"],
+    "types": ["node", "@cloudflare/workers-types"],
     "paths": {
       "@chm/types": ["../../packages/types/src"],
       "@chm/types/*": ["../../packages/types/src/*"],
@@ -18,5 +18,6 @@
       "@chm/mcp-server/*": ["../../packages/mcp-server/src/*"]
     }
   },
-  "include": ["./src/**/*.ts"]
+  "include": ["./src/**/*.ts"],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx", "**/__tests__/**"]
 }

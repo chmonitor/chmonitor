@@ -5,7 +5,7 @@ import {
   type ClickHouseClient as WebClickHouseClient,
 } from '@clickhouse/client-web'
 
-import type { ClickHouseConfig } from './types'
+import type { ClickHouseConfig, SharedClickHouseSettings } from './types'
 
 import {
   attributionHostName,
@@ -70,7 +70,7 @@ export const getClient = async ({
         max_execution_time:
           validateClickHouseEnv().CLICKHOUSE_MAX_EXECUTION_TIME,
         ...clickhouseSettings,
-      }),
+      }) as SharedClickHouseSettings,
     })
 
     // Call sites keep passing `readonly: '1'` — they state intent, and the rule

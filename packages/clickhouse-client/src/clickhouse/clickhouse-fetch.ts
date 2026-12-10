@@ -1,7 +1,7 @@
 import type { QueryParams } from '@clickhouse/client'
 
 import type { QueryConfigLike } from '@chm/sql-builder'
-import type { FetchDataResult } from './types'
+import type { FetchDataResult, SharedClickHouseSettings } from './types'
 
 import { attributionHostName, displaySql } from '../attribution/scope'
 import { getClient, releaseClient } from './clickhouse-client'
@@ -107,10 +107,10 @@ export const fetchData = async <
         query: QUERY_COMMENT + effectiveQuery,
         format,
         query_params,
-        clickhouse_settings: await gateSessionTimezone(
+        clickhouse_settings: (await gateSessionTimezone(
           clickhouse_settings,
           currentHostId
-        ),
+        )) as SharedClickHouseSettings | undefined,
       })
 
       const query_id = resultSet.query_id
