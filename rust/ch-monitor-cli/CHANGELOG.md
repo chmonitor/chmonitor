@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/chmonitor/chmonitor/compare/chm-v0.1.6...chm-v0.1.7) (2026-12-10)
+
+
+### Bug Fixes
+
+* **cli:** keep credential files owner-only ([#4483](https://github.com/chmonitor/chmonitor/issues/4483)) ([c6b29b2](https://github.com/chmonitor/chmonitor/commit/c6b29b27ad2924ca4aa3d80d05dd9d4b6ba42b14))
+
 ## [0.1.6](https://github.com/chmonitor/chmonitor/compare/chm-v0.1.5...chm-v0.1.6) (2026-12-03)
 
 
