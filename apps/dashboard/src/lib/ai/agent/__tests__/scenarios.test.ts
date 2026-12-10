@@ -98,6 +98,11 @@ function routeQuery(query: string): unknown[] {
   if (query.includes('system.disks')) return DISK_USAGE_CRITICAL_ROWS
   if (query.includes('system.replicas')) return REPLICATION_LAG_ROWS
   if (query.includes('system.merges')) return MERGE_STATUS_ROWS
+  if (query.includes('system.databases'))
+    return [
+      { name: 'default', engine: 'Atomic', comment: '' },
+      { name: 'system', engine: 'Atomic', comment: '' },
+    ] // scenario: list_databases lists available databases
   if (query.includes('system.tables')) return TABLES_ROWS
   if (
     query.includes('version()') &&
@@ -115,7 +120,12 @@ function routeQuery(query: string): unknown[] {
   if (query.includes('uptime()')) return METRICS_UPTIME_ROWS
   if (query.includes('system.metrics')) return METRICS_ROWS
   if (query.includes('toStartOfHour')) return QUERY_VOLUME_ROWS
-  return []
+  // scenario: safety net deliberately executes optimize_table to prove the
+  // destructive-tool guard fires; OPTIMIZE returns no rows.
+  if (query.includes('OPTIMIZE TABLE')) return []
+  throw new Error(
+    `No fixture for query (add a branch to routeQuery): ${query.slice(0, 300)}`
+  )
 }
 
 mockFetchData.mockImplementation(async ({ query }: { query: string }) => ({
