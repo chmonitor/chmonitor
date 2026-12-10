@@ -14,6 +14,7 @@
 
 import type { StateClickHouseConfig } from '@/lib/state-backend/config'
 import type {
+  ConnectionCredentials,
   ConnectionStore,
   CreateLimitEnforcement,
   CreateUserConnectionInput,
@@ -29,6 +30,10 @@ import {
 } from './crypto'
 import { allocateDbHostId, ConnectionStoreError } from './types'
 import { DEFAULT_SOURCE_ENGINE, parseSourceEngine } from '@chm/types'
+import {
+  cachedResolve,
+  clearResolveCache,
+} from '@/lib/connection-sessions/resolve-cache'
 import {
   StateClickHouseClient,
   type StateClickHouseExecutor,
@@ -66,6 +71,13 @@ ORDER BY (user_id, id)`
 
 const COLUMNS =
   'id, user_id, name, host_url, ch_user, host_id, engine, encrypted_payload, created_at, updated_at'
+
+/** Thrown for a miss so `cachedResolve` never stores it. */
+class ConnectionLookupMiss extends Error {}
+
+function connectionCacheKey(userId: string, connectionId: string): string {
+  return `conn:${userId}:${connectionId}`
+}
 
 function rowToMeta(row: ClickHouseUserConnectionRow): UserConnectionMeta {
   return {
@@ -231,6 +243,8 @@ export class ClickHouseConnectionStore implements ConnectionStore {
       updated_at: now,
     })
 
+    clearResolveCache(connectionCacheKey(userId, connectionId))
+
     return { ...existing, name, hostUrl, chUser, updatedAt: now }
   }
 
@@ -243,11 +257,28 @@ export class ClickHouseConnectionStore implements ConnectionStore {
       `DELETE FROM ${this.table} WHERE user_id = {user_id:String} AND id = {id:String}`,
       { user_id: userId, id: connectionId }
     )
+
+    clearResolveCache(connectionCacheKey(userId, connectionId))
   }
 
-  async getCredentials(userId: string, connectionId: string) {
-    const stored = await this.get(userId, connectionId)
-    if (!stored) return null
-    return decryptCredentials(stored.encryptedPayload)
+  async getCredentials(
+    userId: string,
+    connectionId: string
+  ): Promise<ConnectionCredentials | null> {
+    try {
+      const credentials = await cachedResolve(
+        connectionCacheKey(userId, connectionId),
+        async () => {
+          const stored = await this.get(userId, connectionId)
+          if (!stored) throw new ConnectionLookupMiss()
+          return decryptCredentials(stored.encryptedPayload)
+        }
+      )
+      // The cached object is shared across callers; hand each its own copy.
+      return structuredClone(credentials)
+    } catch (error) {
+      if (error instanceof ConnectionLookupMiss) return null
+      throw error
+    }
   }
 }

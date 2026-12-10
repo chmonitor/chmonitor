@@ -8,7 +8,7 @@
 import type { StateClickHouseExecutor } from '@/lib/state-backend/clickhouse-client'
 import type { StateClickHouseConfig } from '@/lib/state-backend/config'
 
-import { describe, expect, mock, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 
 mock.module('@chm/platform', () => ({
   getPlatformBindings: () => ({ getD1Database: () => undefined }),
@@ -18,6 +18,9 @@ const { buildConnectionsDdl, ClickHouseConnectionStore } = await import(
   './clickhouse-store'
 )
 const { ConnectionStoreError } = await import('./types')
+const { clearResolveCache } = await import(
+  '@/lib/connection-sessions/resolve-cache'
+)
 
 const CONFIG: StateClickHouseConfig = {
   url: 'http://ch:8123',
@@ -129,5 +132,247 @@ describe('ClickHouseConnectionStore SQL', () => {
     await expect(store.delete('user-a', 'missing')).rejects.toThrow(
       ConnectionStoreError
     )
+  })
+})
+
+/**
+ * In-memory executor for the getCredentials cache: rows keyed by the bound
+ * params, writes applied like the real store (ReplacingMergeTree insert,
+ * lightweight delete), and a read counter.
+ */
+function cacheExecutor() {
+  const rows: Array<Record<string, string | number>> = []
+  let reads = 0
+  let failNextQuery: Error | null = null
+
+  const executor: StateClickHouseExecutor = {
+    async command(sql, params) {
+      if (sql.startsWith('INSERT INTO')) {
+        const row = { ...ROW, ...params }
+        const index = rows.findIndex(
+          (r) => r.id === row.id && r.user_id === row.user_id
+        )
+        if (index === -1) rows.push(row)
+        else rows[index] = row
+      }
+      if (sql.startsWith('DELETE FROM')) {
+        const index = rows.findIndex(
+          (r) => r.user_id === params?.user_id && r.id === params?.id
+        )
+        if (index !== -1) rows.splice(index, 1)
+      }
+    },
+    async query<T>(_sql: string, params?: Record<string, string | number>) {
+      reads++
+      if (failNextQuery) {
+        const error = failNextQuery
+        failNextQuery = null
+        throw error
+      }
+      return rows.filter(
+        (r) =>
+          r.user_id === params?.user_id &&
+          (params?.id === undefined || r.id === params.id)
+      ) as T[]
+    },
+  }
+
+  return {
+    executor,
+    reads: () => reads,
+    failNextQuery(error: Error) {
+      failNextQuery = error
+    },
+  }
+}
+
+describe('ClickHouseConnectionStore getCredentials cache', () => {
+  const originalKey = process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY
+
+  beforeEach(() => {
+    process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY =
+      'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+    clearResolveCache()
+  })
+
+  afterEach(() => {
+    if (originalKey === undefined) {
+      delete process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY
+    } else {
+      process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY = originalKey
+    }
+  })
+
+  test('repeated gets within the TTL read once', async () => {
+    const { executor, reads } = cacheExecutor()
+    const store = new ClickHouseConnectionStore(CONFIG, executor)
+    // Seed through the public create() path so the executor owns the row.
+    await store.create('user-a', {
+      name: 'Prod',
+      hostUrl: 'https://ch.example',
+      chUser: 'monitor',
+      credentials: {
+        host: 'https://ch.example',
+        user: 'monitor',
+        password: 'pw',
+      },
+    })
+    const [meta] = await store.list('user-a')
+    const before = reads()
+
+    const first = await store.getCredentials('user-a', meta.id)
+    const second = await store.getCredentials('user-a', meta.id)
+
+    expect(first?.password).toBe('pw')
+    expect(second).toEqual(first)
+    expect(reads() - before).toBe(1)
+  })
+
+  test('a rejected read is not cached', async () => {
+    const { executor, reads, failNextQuery } = cacheExecutor()
+    const store = new ClickHouseConnectionStore(CONFIG, executor)
+    await store.create('user-a', {
+      name: 'Prod',
+      hostUrl: 'https://ch.example',
+      chUser: 'monitor',
+      credentials: {
+        host: 'https://ch.example',
+        user: 'monitor',
+        password: 'pw',
+      },
+    })
+    const [meta] = await store.list('user-a')
+    const before = reads()
+
+    failNextQuery(new Error('ch down'))
+    await expect(store.getCredentials('user-a', meta.id)).rejects.toThrow(
+      'ch down'
+    )
+
+    expect((await store.getCredentials('user-a', meta.id))?.password).toBe('pw')
+    expect(reads() - before).toBe(2)
+  })
+
+  test('a miss is not cached', async () => {
+    const { executor, reads } = cacheExecutor()
+    const store = new ClickHouseConnectionStore(CONFIG, executor)
+
+    expect(await store.getCredentials('user-a', 'missing')).toBeNull()
+    expect(await store.getCredentials('user-a', 'missing')).toBeNull()
+
+    expect(reads()).toBe(2)
+  })
+
+  test('different users do not share entries', async () => {
+    const { executor, reads } = cacheExecutor()
+    const store = new ClickHouseConnectionStore(CONFIG, executor)
+    await store.create('user-a', {
+      name: 'A',
+      hostUrl: 'https://a.example',
+      chUser: 'monitor',
+      credentials: {
+        host: 'https://a.example',
+        user: 'monitor',
+        password: 'a',
+      },
+    })
+    await store.create('user-b', {
+      name: 'B',
+      hostUrl: 'https://b.example',
+      chUser: 'monitor',
+      credentials: {
+        host: 'https://b.example',
+        user: 'monitor',
+        password: 'b',
+      },
+    })
+    const [metaA] = await store.list('user-a')
+    const [metaB] = await store.list('user-b')
+    const before = reads()
+
+    expect((await store.getCredentials('user-a', metaA.id))?.password).toBe('a')
+    expect((await store.getCredentials('user-b', metaB.id))?.password).toBe('b')
+
+    expect(reads() - before).toBe(2)
+  })
+
+  test('update invalidates the cached credentials', async () => {
+    const { executor } = cacheExecutor()
+    const store = new ClickHouseConnectionStore(CONFIG, executor)
+    await store.create('user-a', {
+      name: 'Prod',
+      hostUrl: 'https://ch.example',
+      chUser: 'monitor',
+      credentials: {
+        host: 'https://ch.example',
+        user: 'monitor',
+        password: 'old',
+      },
+    })
+    const [meta] = await store.list('user-a')
+
+    expect((await store.getCredentials('user-a', meta.id))?.password).toBe(
+      'old'
+    )
+
+    await store.update('user-a', meta.id, {
+      credentials: {
+        host: 'https://ch.example',
+        user: 'monitor',
+        password: 'new',
+      },
+    })
+
+    expect((await store.getCredentials('user-a', meta.id))?.password).toBe(
+      'new'
+    )
+  })
+
+  test('delete invalidates the cached credentials', async () => {
+    const { executor } = cacheExecutor()
+    const store = new ClickHouseConnectionStore(CONFIG, executor)
+    await store.create('user-a', {
+      name: 'Prod',
+      hostUrl: 'https://ch.example',
+      chUser: 'monitor',
+      credentials: {
+        host: 'https://ch.example',
+        user: 'monitor',
+        password: 'pw',
+      },
+    })
+    const [meta] = await store.list('user-a')
+
+    expect(await store.getCredentials('user-a', meta.id)).not.toBeNull()
+
+    await store.delete('user-a', meta.id)
+
+    expect(await store.getCredentials('user-a', meta.id)).toBeNull()
+  })
+
+  test('callers get independent copies of the cached object', async () => {
+    const { executor, reads } = cacheExecutor()
+    const store = new ClickHouseConnectionStore(CONFIG, executor)
+    await store.create('user-a', {
+      name: 'Prod',
+      hostUrl: 'https://ch.example',
+      chUser: 'monitor',
+      credentials: {
+        host: 'https://ch.example',
+        user: 'monitor',
+        password: 'pw',
+      },
+    })
+    const [meta] = await store.list('user-a')
+    const before = reads()
+
+    const first = await store.getCredentials('user-a', meta.id)
+    if (!first) throw new Error('expected credentials')
+    first.password = 'mutated'
+    const second = await store.getCredentials('user-a', meta.id)
+
+    expect(second?.password).toBe('pw')
+    expect(second).not.toBe(first)
+    expect(reads() - before).toBe(1)
   })
 })
