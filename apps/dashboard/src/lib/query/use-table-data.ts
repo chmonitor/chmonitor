@@ -51,7 +51,11 @@ export function useTableData<T = unknown>(
 ) {
   const viewportActive = useChartViewportActive()
   const pollingActive = pollingActiveProp ?? viewportActive
-  const { hosts, getConnectionByHostId } = useMergedHosts()
+  const {
+    hosts,
+    getConnectionByHostId,
+    isLoading: hostsLoading,
+  } = useMergedHosts()
   const browserConnection =
     hostId !== undefined && hostId < 0 ? getConnectionByHostId(hostId) : null
 
@@ -115,7 +119,10 @@ export function useTableData<T = unknown>(
         await throwIfNotOk(response, 'Failed to fetch table data')
         return response.json() as Promise<TableDataResponse<T>>
       },
-      enabled,
+      // See use-chart-data.ts: a custom host (negative id) is resolved from
+      // the merged host list, so wait for it to settle before querying.
+      // Server hosts are fully identified by the request URL.
+      enabled: enabled && !(isCustomHost(hostId) && hostsLoading),
       staleTime: Math.max((refreshInterval ?? 0) * 0.9, 5_000),
       refetchInterval: resolvedRefetchInterval,
       refetchOnMount: true,
