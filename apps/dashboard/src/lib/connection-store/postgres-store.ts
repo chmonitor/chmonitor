@@ -1,4 +1,5 @@
 import type {
+  ConnectionCredentials,
   ConnectionStore,
   CreateLimitEnforcement,
   CreateUserConnectionInput,
@@ -15,6 +16,10 @@ import {
 import { allocateDbHostId, ConnectionStoreError } from './types'
 import { DEFAULT_SOURCE_ENGINE, parseSourceEngine } from '@chm/types'
 import postgres from 'postgres'
+import {
+  cachedResolve,
+  clearResolveCache,
+} from '@/lib/connection-sessions/resolve-cache'
 
 interface PostgresUserConnectionRow {
   id: string
@@ -62,6 +67,13 @@ CREATE TABLE IF NOT EXISTS connection_sessions (
 CREATE INDEX IF NOT EXISTS idx_connection_sessions_expires
   ON connection_sessions(expires_at);
 `
+
+/** Thrown for a miss so `cachedResolve` never stores it. */
+class ConnectionLookupMiss extends Error {}
+
+function connectionCacheKey(userId: string, connectionId: string): string {
+  return `conn:${userId}:${connectionId}`
+}
 
 function rowToMeta(row: PostgresUserConnectionRow): UserConnectionMeta {
   return {
@@ -221,6 +233,8 @@ export class PostgresConnectionStore implements ConnectionStore {
       WHERE user_id = ${userId} AND id = ${connectionId}
     `
 
+    clearResolveCache(connectionCacheKey(userId, connectionId))
+
     return { ...existing, name, hostUrl, chUser, updatedAt: now }
   }
 
@@ -233,11 +247,28 @@ export class PostgresConnectionStore implements ConnectionStore {
     if (rows.length === 0) {
       throw new ConnectionStoreError('Connection not found', 'NOT_FOUND')
     }
+
+    clearResolveCache(connectionCacheKey(userId, connectionId))
   }
 
-  async getCredentials(userId: string, connectionId: string) {
-    const stored = await this.get(userId, connectionId)
-    if (!stored) return null
-    return decryptCredentials(stored.encryptedPayload)
+  async getCredentials(
+    userId: string,
+    connectionId: string
+  ): Promise<ConnectionCredentials | null> {
+    try {
+      const credentials = await cachedResolve(
+        connectionCacheKey(userId, connectionId),
+        async () => {
+          const stored = await this.get(userId, connectionId)
+          if (!stored) throw new ConnectionLookupMiss()
+          return decryptCredentials(stored.encryptedPayload)
+        }
+      )
+      // The cached object is shared across callers; hand each its own copy.
+      return structuredClone(credentials)
+    } catch (error) {
+      if (error instanceof ConnectionLookupMiss) return null
+      throw error
+    }
   }
 }
