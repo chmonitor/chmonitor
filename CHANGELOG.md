@@ -5,6 +5,52 @@ entries are generated automatically by [release-please](.github/workflows/releas
 from conventional commits; the `## [Unreleased]` section (when present) is a
 human-curated preview of the next release.
 
+## [0.3.13](https://github.com/chmonitor/chmonitor/compare/v0.3.12...v0.3.13) (2026-12-10)
+
+
+### ✨ Features
+
+* **alerts:** set the log alert levels in alerts.yaml ([#4453](https://github.com/chmonitor/chmonitor/issues/4453)) ([73725e4](https://github.com/chmonitor/chmonitor/commit/73725e4840eca490c27354fbe161817d217c62ce))
+* **alerts:** set the notification limits in alert settings ([#4455](https://github.com/chmonitor/chmonitor/issues/4455)) ([3e7e48d](https://github.com/chmonitor/chmonitor/commit/3e7e48dda54e6fbf0337217055f613aee2346555))
+* **dashboard:** share, view and import saved dashboards ([#4490](https://github.com/chmonitor/chmonitor/issues/4490)) ([469e48b](https://github.com/chmonitor/chmonitor/commit/469e48ba2e29978580ebba11e9e5a4cdea7c8ef9))
+* **insights:** browse stored weekly reports ([#4477](https://github.com/chmonitor/chmonitor/issues/4477)) ([e2312d5](https://github.com/chmonitor/chmonitor/commit/e2312d55c2cc9ceb66dbd240165c183f245eb055))
+* **query-config:** export packs and enforce minChmVersion ([#4491](https://github.com/chmonitor/chmonitor/issues/4491)) ([ceb02f0](https://github.com/chmonitor/chmonitor/commit/ceb02f097abadfc3312396faee798a61789c6925))
+
+
+### 🐛 Bug Fixes
+
+* **agent:** frame tool output as untrusted data ([#4494](https://github.com/chmonitor/chmonitor/issues/4494)) ([17e3cd5](https://github.com/chmonitor/chmonitor/commit/17e3cd5c62cd0701cec124ac92e65fc944eb0a08))
+* **alerts:** disable save on invalid or unloaded limits ([#4507](https://github.com/chmonitor/chmonitor/issues/4507)) ([d8db020](https://github.com/chmonitor/chmonitor/commit/d8db0206bd1328ae8a6b87b41769857b0107d667))
+* **alerts:** save digest and log alert settings as instance settings ([#4454](https://github.com/chmonitor/chmonitor/issues/4454)) ([6049d78](https://github.com/chmonitor/chmonitor/commit/6049d78429ac94bc11e65eb83c6c2def4b88bf67))
+* **auth:** match the API path prefix without regard to case ([#4459](https://github.com/chmonitor/chmonitor/issues/4459)) ([77f7076](https://github.com/chmonitor/chmonitor/commit/77f70763dda8a0e4063eda4a8fffcd415e4a47a4))
+* **build:** keep hosted analytics keys out of the docker image ([#4508](https://github.com/chmonitor/chmonitor/issues/4508)) ([60e0580](https://github.com/chmonitor/chmonitor/commit/60e05808fb92ef2a8bc9a342189a44fd8e476c89)), closes [#4458](https://github.com/chmonitor/chmonitor/issues/4458)
+* **ci:** keep the What's new release PR green ([#4451](https://github.com/chmonitor/chmonitor/issues/4451)) ([3e2b30c](https://github.com/chmonitor/chmonitor/commit/3e2b30cdf35a5edebb2ca7e632bd0a3b1f415bfb))
+* **cloud-hooks:** advance the issue cursor only past sent announcements ([#4482](https://github.com/chmonitor/chmonitor/issues/4482)) ([d07d00d](https://github.com/chmonitor/chmonitor/commit/d07d00dc4ddff7a7ad27082f19a9c6d65e208228))
+* **cloud-hooks:** escape the NUL separator in fingerprints ([#4480](https://github.com/chmonitor/chmonitor/issues/4480)) ([e6e1ed2](https://github.com/chmonitor/chmonitor/commit/e6e1ed2c94adc86c55a96fcd941f4204941adaf0))
+* **cloud-hooks:** stop the default outage logger calling itself ([#4481](https://github.com/chmonitor/chmonitor/issues/4481)) ([9a7ca01](https://github.com/chmonitor/chmonitor/commit/9a7ca01f47c556c839055028b853a3cb8eb50e0c))
+* **dashboard:** report the real app version from one source ([#4461](https://github.com/chmonitor/chmonitor/issues/4461)) ([c725c84](https://github.com/chmonitor/chmonitor/commit/c725c84fc7b4f4413d2ab3480562bd0af6c9b39f))
+* **dx:** make root pnpm scripts run the real apps ([#4460](https://github.com/chmonitor/chmonitor/issues/4460)) ([e6fe3fa](https://github.com/chmonitor/chmonitor/commit/e6fe3fa6dad2ed024f1d4ca53d44f9939ed7e3e4))
+* **health:** arm the sweep master switch for D1 alert destinations ([#4487](https://github.com/chmonitor/chmonitor/issues/4487)) ([6cffa3b](https://github.com/chmonitor/chmonitor/commit/6cffa3b5e79c0f59786dd55891316fb88472646b))
+* **health:** claim due digest entries atomically ([#4488](https://github.com/chmonitor/chmonitor/issues/4488)) ([4328c0d](https://github.com/chmonitor/chmonitor/commit/4328c0d82dcd68e06fbef9f18c2992cdaf0a954a))
+* **health:** save peerdb mirror rules under the instance owner ([#4509](https://github.com/chmonitor/chmonitor/issues/4509)) ([2781190](https://github.com/chmonitor/chmonitor/commit/2781190b7ab5d0fbfafed7cb4143de1db835b78b)), closes [#4457](https://github.com/chmonitor/chmonitor/issues/4457)
+* **insights:** sanitize the ntfy title header ([#4476](https://github.com/chmonitor/chmonitor/issues/4476)) ([102b025](https://github.com/chmonitor/chmonitor/commit/102b0259ee89b77c188d2b85a51aa5a449ad7e21))
+* **query:** wait for the host list before querying a custom host ([#4485](https://github.com/chmonitor/chmonitor/issues/4485)) ([1c8b00c](https://github.com/chmonitor/chmonitor/commit/1c8b00c1b1790008c1d6a6ac3751432d75c3747e))
+* **security:** bind connection sessions to their user ([#4471](https://github.com/chmonitor/chmonitor/issues/4471)) ([9eeb869](https://github.com/chmonitor/chmonitor/commit/9eeb869e5c436e8853f009b3066d776e069baf52))
+* **security:** bind session owner on charts and tables resolve paths ([#4496](https://github.com/chmonitor/chmonitor/issues/4496)) ([c393c24](https://github.com/chmonitor/chmonitor/commit/c393c2466871ffade1c3c9ed9cedb5780ad88d70))
+* **security:** bind the session owner in merged diff hosts ([#4498](https://github.com/chmonitor/chmonitor/issues/4498)) ([f0a5386](https://github.com/chmonitor/chmonitor/commit/f0a53866c96423dcaeae709721878f65d36b5516))
+* **security:** encrypt alerting and webhook secrets at rest ([#4478](https://github.com/chmonitor/chmonitor/issues/4478)) ([2e4f6a0](https://github.com/chmonitor/chmonitor/commit/2e4f6a06f8484ed9ad5076489e40992d0a1af54a))
+
+
+### ⚡ Performance
+
+* **api:** cap the generic data endpoint result rows ([#4501](https://github.com/chmonitor/chmonitor/issues/4501)) ([2ece9cd](https://github.com/chmonitor/chmonitor/commit/2ece9cdda821c29899a3905c0fa309462d145612))
+* **clickhouse:** enforce the connection pool cap on idle entries ([#4505](https://github.com/chmonitor/chmonitor/issues/4505)) ([bca9395](https://github.com/chmonitor/chmonitor/commit/bca93953f643cc284ebaca179ea5e80d984ddedf))
+* **connections:** cache resolved session credentials briefly ([#4502](https://github.com/chmonitor/chmonitor/issues/4502)) ([27eacbd](https://github.com/chmonitor/chmonitor/commit/27eacbd64977a05d07165112326f101642e0d5b9))
+* **dashboard:** batch three serial round-trip loops ([#4506](https://github.com/chmonitor/chmonitor/issues/4506)) ([3a9b79c](https://github.com/chmonitor/chmonitor/commit/3a9b79c780cd0ace327e992fc0a5ee82f75bf332))
+* **dashboard:** parallelize mentions and reuse hot-path allocations ([#4500](https://github.com/chmonitor/chmonitor/issues/4500)) ([3d99a28](https://github.com/chmonitor/chmonitor/commit/3d99a284e4a19301bc01de96ceb9cb028b24a45e))
+* **health:** batch the active alerts snapshot queries ([#4503](https://github.com/chmonitor/chmonitor/issues/4503)) ([d15cea4](https://github.com/chmonitor/chmonitor/commit/d15cea49a08a73c466c0507dfd764ec62bd84d93))
+* **health:** batch the alert suggestion metric probes ([#4504](https://github.com/chmonitor/chmonitor/issues/4504)) ([8301f27](https://github.com/chmonitor/chmonitor/commit/8301f27e8f5ef6239dc7bfb1e5a9133c99b1775e))
+
 ## [0.3.12](https://github.com/chmonitor/chmonitor/compare/v0.3.11...v0.3.12) (2026-12-03)
 
 
