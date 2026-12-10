@@ -1,7 +1,8 @@
 /**
  * PeerDB rules route: the log-alert settings round-trip through the real store
  * (a reserved `alert_channel_config` row) on an in-memory SQLite, and never
- * show up as a rule.
+ * show up as a rule. A saved mirror rule lands under the instance owner the
+ * sweep reads, not under the signed-in caller's owner.
  */
 
 import type { HealthSqlDb, HealthSqlStatement } from '@/lib/health/sql-db'
@@ -79,10 +80,12 @@ afterAll(() => {
 const authPath = '@/lib/health/alert-routing-auth'
 const priorAuth = { ...(await import(authPath)) }
 let signInRequired = false
+// The owner a signed-in caller resolves to; '' means no session.
+let configOwner = ''
 mock.module(authPath, () => ({
   ...priorAuth,
   SINGLE_TENANT_OWNER_ID: '',
-  resolveConfigOwner: async () => '',
+  resolveConfigOwner: async () => configOwner,
   requiresSignInForWrite: () => signInRequired,
 }))
 afterAll(() => {
@@ -104,6 +107,7 @@ const saved: Record<string, string | undefined> = {}
 beforeEach(async () => {
   hasDb = true
   signInRequired = false
+  configOwner = ''
   await db.prepare('DELETE FROM alert_channel_config').run()
   for (const k of KEYS) saved[k] = process.env[k]
   for (const k of KEYS) delete process.env[k]
@@ -132,6 +136,11 @@ const get = async () =>
   (await (
     await route.__handleGetForTests(new Request(URL_BASE))
   ).json()) as Body
+
+const postRule = (body: unknown) =>
+  route.__handlePostForTests(
+    new Request(URL_BASE, { method: 'POST', body: JSON.stringify(body) })
+  )
 
 describe('PeerDB log-alert settings through the rules route', () => {
   test('GET reports the defaults when nothing is saved', async () => {
@@ -205,5 +214,32 @@ describe('PeerDB log-alert settings through the rules route', () => {
     expect(del.status).toBe(401)
     signInRequired = false
     expect((await get()).logSettings.sources.logLevel).toBe('default')
+  })
+})
+
+describe('PeerDB mirror rules', () => {
+  test('a rule saved while signed in is stored under the owner the sweep reads', async () => {
+    // A signed-in caller resolves to a real Clerk/billing owner, not ''.
+    configOwner = 'billing_owner_signed_in'
+    const res = await postRule({
+      check: 'lag',
+      matchKind: 'exact',
+      match: 'mirror-a',
+      warning: 10,
+      critical: 20,
+    })
+    expect(res.status).toBe(201)
+    const { rule } = (await res.json()) as { rule: { id: string } }
+
+    // The sweep reads listPeerDBRules('') (lib/health/server-sweep.ts).
+    const { listPeerDBRules } = await import('@/lib/peerdb/alert-rules-store')
+    const sweepRules = await listPeerDBRules('')
+    expect(sweepRules.map((r) => r.id)).toContain(rule.id)
+
+    const row = (await db
+      .prepare('SELECT owner_id FROM peerdb_alert_rules WHERE id = ?')
+      .bind(rule.id)
+      .first()) as { owner_id: string } | null
+    expect(row?.owner_id).toBe('')
   })
 })

@@ -9,14 +9,17 @@
  *                                             / defaults
  * GET also returns `logSettings`: the effective values and where each came from.
  *
- * Rule auth and owner resolution mirror `maint-windows.ts`: GET rides the
- * global /api/v1 gate (signed-in only in cloud mode), writes self-enforce the
- * `settings` write permission, and a deployment without Clerk is the OSS
- * single-tenant owner (`''`). Declarative (`alerts.yaml`/env) rules are
- * read-only here: edit the file instead.
+ * Rule access mirrors `maint-windows.ts`: GET rides the global /api/v1 gate
+ * (signed-in only in cloud mode), writes self-enforce the `settings` write
+ * permission, and a deployment without Clerk resolves the OSS single-tenant
+ * caller (`''`). Rule storage is instance-level, not per caller: the cron
+ * sweep reads the rules once for the whole deployment under
+ * `SINGLE_TENANT_OWNER_ID` (`lib/health/server-sweep.ts`), so a rule saved by a
+ * signed-in user still applies to scheduled checks. Declarative
+ * (`alerts.yaml`/env) rules are read-only here: edit the file instead.
  *
- * The log-alert settings are not per owner: they are an instance setting
- * (`lib/health/instance-settings.ts`), read-only in cloud.
+ * The log-alert settings are not per owner either: they are an instance
+ * setting (`lib/health/instance-settings.ts`), read-only in cloud.
  */
 
 import { z } from 'zod'
@@ -74,10 +77,12 @@ async function isDeclarative(ownerId: string, id: string): Promise<boolean> {
 }
 
 async function handleGet(request: Request): Promise<Response> {
-  const ownerId = await resolveConfigOwner(request, 'billing')
-  if (ownerId instanceof Response) return ownerId
+  // Access is still resolved per caller (cloud needs a session); the rule rows
+  // themselves are instance-level, so they are read from the sweep's owner.
+  const caller = await resolveConfigOwner(request, 'billing')
+  if (caller instanceof Response) return caller
   const [rules, logSettings] = await Promise.all([
-    listPeerDBRules(ownerId),
+    listPeerDBRules(SINGLE_TENANT_OWNER_ID),
     getPeerDBLogAlertSettings(SINGLE_TENANT_OWNER_ID),
   ])
   return Response.json({
@@ -141,14 +146,14 @@ async function handlePost(request: Request): Promise<Response> {
     )
   }
 
-  const ownerId = await resolveConfigOwner(request, 'billing')
-  if (ownerId instanceof Response) return ownerId
+  const caller = await resolveConfigOwner(request, 'billing')
+  if (caller instanceof Response) return caller
   const { id, ...fields } = parsed.data
-  if (id && (await isDeclarative(ownerId, id))) {
+  if (id && (await isDeclarative(SINGLE_TENANT_OWNER_ID, id))) {
     return jsonError('This rule is defined in alerts.yaml; edit the file', 409)
   }
   try {
-    const rule = await savePeerDBRule(ownerId, {
+    const rule = await savePeerDBRule(SINGLE_TENANT_OWNER_ID, {
       ...fields,
       id: id ?? crypto.randomUUID(),
     })
@@ -189,13 +194,13 @@ async function handleDelete(request: Request): Promise<Response> {
     })
   }
   if (!id) return jsonError('Missing "id" query parameter', 400)
-  const ownerId = await resolveConfigOwner(request, 'billing')
-  if (ownerId instanceof Response) return ownerId
-  if (await isDeclarative(ownerId, id)) {
+  const caller = await resolveConfigOwner(request, 'billing')
+  if (caller instanceof Response) return caller
+  if (await isDeclarative(SINGLE_TENANT_OWNER_ID, id)) {
     return jsonError('This rule is defined in alerts.yaml; edit the file', 409)
   }
   try {
-    await deletePeerDBRule(ownerId, id)
+    await deletePeerDBRule(SINGLE_TENANT_OWNER_ID, id)
     return Response.json({ success: true })
   } catch (err) {
     return jsonError(
@@ -219,6 +224,7 @@ export const Route = createFileRoute('/api/v1/health/peerdb-rules')({
 // Exported for unit tests only.
 export {
   handleGet as __handleGetForTests,
+  handlePost as __handlePostForTests,
   handlePutSettings as __handlePutSettingsForTests,
   handleDelete as __handleDeleteForTests,
 }
