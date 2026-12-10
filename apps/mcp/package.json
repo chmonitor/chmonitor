@@ -6,7 +6,8 @@
   "scripts": {
     "deploy": "wrangler deploy --minify",
     "dev": "wrangler dev",
-    "typegen": "wrangler types"
+    "typegen": "wrangler types",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
     "@chm/mcp-server": "workspace:*",
@@ -15,6 +16,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260603.1",
     "@types/node": "^26.0.0",
+    "typescript": "^6.0.0",
     "wrangler": "^4.143.1"
   }
 }
