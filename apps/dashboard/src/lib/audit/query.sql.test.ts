@@ -12,7 +12,9 @@
  * conversation-store/d1-store.sql.test.ts.
  */
 
-import { Database } from 'bun:sqlite'
+import type { Database } from 'bun:sqlite'
+
+import { createMigratedDb } from '../../db/test-utils/apply-migrations'
 // query.ts imports `getPlatformBindings` from '@chm/platform', which resolves
 // (via the tsconfig path alias) to platform-native.ts's
 // `import { env } from 'cloudflare:workers'` — a virtual module `bun test`
@@ -20,6 +22,7 @@ import { Database } from 'bun:sqlite'
 // d1-store.sql.test.ts's established pattern. The D1 binding value is
 // irrelevant here — this file only needs the exported SQL string constant.
 import { describe, expect, mock, test } from 'bun:test'
+import { fileURLToPath } from 'node:url'
 
 mock.module('@chm/platform', () => ({
   getPlatformBindings: () => ({
@@ -29,13 +32,14 @@ mock.module('@chm/platform', () => ({
 
 const { AUDIT_EXPORT_SELECT_SQL } = await import('./query')
 
+const MIGRATIONS_DIR = fileURLToPath(
+  new URL('../../db/conversations-migrations', import.meta.url)
+)
+
 function seed() {
-  const db = new Database(':memory:')
-  // Mirrors db/conversations-migrations/0010_audit_logs.sql exactly.
-  db.run(`CREATE TABLE audit_logs (
-    id TEXT PRIMARY KEY, event_time TEXT NOT NULL, org_id TEXT NOT NULL,
-    user_id TEXT, event TEXT NOT NULL, resource TEXT, action TEXT NOT NULL,
-    result TEXT NOT NULL, ip TEXT, metadata TEXT)`)
+  // The schema comes from the committed D1 migrations, not a hand-copied
+  // mirror, so drift between this test and production is impossible.
+  const db = createMigratedDb(MIGRATIONS_DIR)
 
   const insert = db.prepare(
     `INSERT INTO audit_logs (id, event_time, org_id, user_id, event, resource, action, result, ip, metadata)

@@ -9,8 +9,9 @@
  * executed rather than re-derived.
  */
 
-import { Database } from 'bun:sqlite'
+import { createMigratedDb } from '../../db/test-utils/apply-migrations'
 import { describe, expect, mock, test } from 'bun:test'
+import { fileURLToPath } from 'node:url'
 
 // d1-store.ts imports `getPlatformBindings` from '@chm/platform', which
 // resolves (via the tsconfig path alias) to platform-native.ts's
@@ -26,13 +27,18 @@ mock.module('@chm/platform', () => ({
 
 const { D1_UPSERT_CONVERSATION_SQL } = await import('./d1-store')
 
+const MIGRATIONS_DIR = fileURLToPath(
+  new URL('../../db/conversations-migrations', import.meta.url)
+)
+
 function seed() {
-  const db = new Database(':memory:')
-  // PK is `id` alone — mirrors db/conversations-migrations/0001_conversations.sql
-  db.run(`CREATE TABLE conversations (
-    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT, messages TEXT,
-    message_count INTEGER, created_at INTEGER, updated_at INTEGER)`)
-  db.run(`INSERT INTO conversations VALUES ('c1','u1','orig','[1]',1,1,1)`)
+  // The schema comes from the committed D1 migrations, not a hand-copied
+  // mirror, so drift between this test and production is impossible.
+  const db = createMigratedDb(MIGRATIONS_DIR)
+  db.run(
+    `INSERT INTO conversations (id, user_id, title, messages, message_count, created_at, updated_at)
+     VALUES ('c1','u1','orig','[1]',1,1,1)`
+  )
   return db
 }
 // Bind order must match the ?1..?7 order in the SQL:
