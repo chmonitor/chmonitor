@@ -15,6 +15,18 @@ const BINARY_SIZES = [
 ]
 const DECIMAL_SIZES = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB']
 
+// Formatters are immutable and options come only from the preset, so build
+// them once instead of on every table cell render.
+const NUMBER_FORMAT_SHORT = new Intl.NumberFormat('en-US', {
+  style: 'decimal',
+  notation: 'compact',
+  compactDisplay: 'short',
+})
+const NUMBER_FORMAT_LONG = new Intl.NumberFormat('en-US', {
+  style: 'decimal',
+  notation: 'standard',
+})
+
 // https://stackoverflow.com/a/18650828
 export function formatReadableSize(
   bytes: number,
@@ -57,20 +69,9 @@ export function formatReadableQuantity(quantity: number, preset?: string) {
   const resolvedPreset =
     preset ?? (getFormatSettings().numberFormat === 'full' ? 'long' : 'short')
 
-  const options =
-    resolvedPreset === 'short'
-      ? {
-          notation: 'compact' as 'compact',
-          compactDisplay: 'short' as 'short',
-        }
-      : {
-          notation: 'standard' as 'standard',
-        }
-
-  return new Intl.NumberFormat('en-US', {
-    style: 'decimal',
-    ...options,
-  }).format(quantity)
+  return (
+    resolvedPreset === 'short' ? NUMBER_FORMAT_SHORT : NUMBER_FORMAT_LONG
+  ).format(quantity)
 }
 
 export { formatCompactNumber } from '@/lib/format-number'

@@ -49,6 +49,11 @@ async function fetchTableSchema(
   }
 }
 
+/** Unique key for a (database, table) pair; the separator cannot appear in an identifier. */
+function tableKey(database: string, table: string): string {
+  return `${database}\u0000${table}`
+}
+
 export async function resolveMentionContext(
   mentions: Mention[],
   slashCommand: SlashCommand | null,
@@ -56,14 +61,35 @@ export async function resolveMentionContext(
   options: ResolveOptions
 ): Promise<string> {
   const { hostId } = options
+
+  // Dedupe by (database, table) so a repeated mention costs one request, and
+  // resolve every unique schema in parallel instead of one serial round-trip
+  // per mention.
+  const uniqueTables = new Map<string, { database: string; table: string }>()
+  for (const mention of mentions) {
+    if (mention.type === 'table' && mention.database && mention.table) {
+      uniqueTables.set(tableKey(mention.database, mention.table), {
+        database: mention.database,
+        table: mention.table,
+      })
+    }
+  }
+  const schemaByTable = new Map(
+    await Promise.all(
+      [...uniqueTables].map(async ([key, { database, table }]) => {
+        const schema = await fetchTableSchema(database, table, hostId)
+        return [key, schema] as const
+      })
+    )
+  )
+
+  // Build the sections in the original mention order from the resolved map.
   const contextSections: string[] = []
 
   for (const mention of mentions) {
     if (mention.type === 'table' && mention.database && mention.table) {
-      const schema = await fetchTableSchema(
-        mention.database,
-        mention.table,
-        hostId
+      const schema = schemaByTable.get(
+        tableKey(mention.database, mention.table)
       )
       if (schema) {
         contextSections.push(

@@ -1102,9 +1102,13 @@ export function buildOpenApiDocument(): OpenApiDocument {
   }
 }
 
+// The document is assembled from static registries and only changes per
+// deploy, so serialize it once per process instead of on every request.
+let cachedBody: string | undefined
+
 export function openApiResponse(): Response {
-  const body = JSON.stringify(buildOpenApiDocument())
-  return new Response(body, {
+  cachedBody ??= JSON.stringify(buildOpenApiDocument())
+  return new Response(cachedBody, {
     status: 200,
     headers: {
       'Content-Type': OPENAPI_CONTENT_TYPE,

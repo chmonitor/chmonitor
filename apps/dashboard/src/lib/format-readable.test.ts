@@ -5,7 +5,7 @@ import {
   formatReadableSize,
 } from './format-readable'
 import { getFormatSettings, setFormatSettings } from './format-settings'
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 
 // The unit/number-format helpers read a module-level snapshot as their default.
 // Restore it to the historical defaults after every test so cross-test order
@@ -85,6 +85,22 @@ describe('formatReadableQuantity', () => {
   test('explicit preset always wins over the snapshot', () => {
     setFormatSettings({ numberFormat: 'full' })
     expect(formatReadableQuantity(123456789, 'short')).toBe('123M')
+  })
+
+  test('reuses the formatters: repeated calls are stable and allocate none', () => {
+    const ctor = spyOn(Intl, 'NumberFormat')
+    try {
+      for (const value of [-123456789, 0, 0.123456, 1234567890123]) {
+        for (const preset of ['short', 'long']) {
+          const first = formatReadableQuantity(value, preset)
+          expect(formatReadableQuantity(value, preset)).toBe(first)
+        }
+      }
+      // A per-call `new Intl.NumberFormat` would show up here.
+      expect(ctor).not.toHaveBeenCalled()
+    } finally {
+      ctor.mockRestore()
+    }
   })
 })
 
