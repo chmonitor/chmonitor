@@ -4,7 +4,8 @@
  * principal (the hidden demo host), while leaving OSS and anonymous-cloud
  * callers unaffected. Mirrors charts/__tests__/cloud-demo-host-guard.test.ts.
  */
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
+import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 let cloudMode = false
 let signedIn = false
@@ -52,9 +53,10 @@ mock.module('@chm/clickhouse-client', () => ({
   fetchData: mockFetchData,
 }))
 
-mock.module('@chm/sql-builder', () => ({
+mockSqlBuilder({
   validateSqlQuery: () => undefined,
-}))
+})
+afterAll(() => mock.restore())
 
 type Handler = (ctx: { request: Request }) => Promise<Response>
 

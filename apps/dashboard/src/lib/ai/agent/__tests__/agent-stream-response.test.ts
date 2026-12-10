@@ -21,15 +21,17 @@
  *    `result.toUIMessageStream()` was called with no `onError`, so both its
  *    `error` and `tool-error` chunk cases fell back to that mask.
  */
-import { describe, expect, mock, test } from 'bun:test'
+import { afterAll, describe, expect, mock, test } from 'bun:test'
 import { MockLanguageModelV3 } from 'ai/test'
+import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 mock.module('server-only', () => ({}))
-mock.module('@chm/sql-builder', () => ({
+mockSqlBuilder({
   validateSqlQuery: () => {},
-  getAllSqlStrings: (sql: unknown) =>
-    Array.isArray(sql) ? sql.map((s: { sql: string }) => s.sql) : [sql],
-}))
+  getAllSqlStrings: (sql) =>
+    Array.isArray(sql) ? sql.map((s) => s.sql) : [sql],
+})
+afterAll(() => mock.restore())
 mock.module('@chm/clickhouse-client', () => ({
   fetchData: async () => ({ data: [], error: null }),
   getClient: async () => ({

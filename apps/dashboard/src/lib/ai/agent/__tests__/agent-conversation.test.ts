@@ -23,6 +23,7 @@
  */
 
 import {
+  afterAll,
   afterEach,
   beforeEach,
   describe,
@@ -31,6 +32,7 @@ import {
   spyOn,
   test,
 } from 'bun:test'
+import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 // ---------------------------------------------------------------------------
 // Module mocks — must be declared before the first import that transitively
@@ -193,14 +195,14 @@ mock.module('@chm/clickhouse-client', () => ({
 // The sql-builder validator would reject non-SELECT in tests, so let it through
 // for schema tools that call validatedReadOnlyQuery. We only gate on obvious
 // injections; the real validator is tested in its own unit test suite.
-mock.module('@chm/sql-builder', () => ({
+mockSqlBuilder({
   validateSqlQuery: (sql: string) => {
     if (sql.includes(';--') || sql.includes('DROP DATABASE')) {
       throw new Error('SQL injection detected')
     }
   },
-  VersionedSql: undefined,
-}))
+})
+afterAll(() => mock.restore())
 
 // ---------------------------------------------------------------------------
 // Dynamic imports — must come AFTER mock.module() declarations

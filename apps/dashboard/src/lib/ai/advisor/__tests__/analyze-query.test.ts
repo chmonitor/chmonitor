@@ -1,9 +1,10 @@
 // @ts-nocheck — test file, only runs under bun:test
 
 import { makeContext, makeSchema } from './fixtures'
-import { describe, expect, mock, test } from 'bun:test'
+import { afterAll, describe, expect, mock, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 // bun test runs with --isolate (see apps/dashboard/package.json), so this
 // mock.module is scoped to this file's process (matches
@@ -182,11 +183,12 @@ const mockFetchData = mock(
   }
 ) as any
 mock.module('@chm/clickhouse-client', () => ({ fetchData: mockFetchData }))
-mock.module('@chm/sql-builder', () => ({
+mockSqlBuilder({
   validateSqlQuery: () => {
     // permissive by default — real validation is exercised in sql-builder's own tests
   },
-}))
+})
+afterAll(() => mock.restore())
 mock.module('@/lib/utils', () => ({
   formatBytes: (bytes: number) => `${bytes}B`,
 }))
