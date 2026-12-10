@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { sanitizeUntrustedText } from '../untrusted'
 import {
   capResultRows,
   hostIdSchema,
@@ -8,6 +9,26 @@ import {
   validatedReadOnlyQuery,
 } from './helpers'
 import { dynamicTool } from 'ai'
+
+/**
+ * Sanitize the named free-text fields of each row. Numeric fields and the
+ * result shape are untouched; schema names/comments are attacker-writable.
+ */
+function sanitizeSchemaRows(
+  result: unknown,
+  fields: readonly string[]
+): unknown {
+  if (!Array.isArray(result)) return result
+  return result.map((row) => {
+    if (row === null || typeof row !== 'object') return row
+    const out = { ...(row as Record<string, unknown>) }
+    for (const field of fields) {
+      const value = out[field]
+      if (typeof value === 'string') out[field] = sanitizeUntrustedText(value)
+    }
+    return out
+  })
+}
 
 export function createSchemaTools(hostId: number) {
   return {
@@ -50,7 +71,7 @@ export function createSchemaTools(hostId: number) {
             'SELECT name, engine, comment FROM system.databases ORDER BY name',
           hostId: effectiveHostId,
         })
-        return result
+        return sanitizeSchemaRows(result, ['name', 'comment'])
       },
     }),
 
@@ -75,7 +96,7 @@ export function createSchemaTools(hostId: number) {
         })) as unknown[]
         const truncated = Array.isArray(result) && result.length === limit
         return {
-          tables: result,
+          tables: sanitizeSchemaRows(result, ['name']),
           truncated,
           ...(truncated && {
             note: `Showing the largest ${limit} tables by size; smaller tables beyond this cutoff are omitted. Query system.tables directly with a narrower filter to inspect them.`,
@@ -108,7 +129,7 @@ export function createSchemaTools(hostId: number) {
           hostId: effectiveHostId,
           query_params: { database, table },
         })
-        return result
+        return sanitizeSchemaRows(result, ['name', 'comment'])
       },
     }),
 
@@ -140,7 +161,7 @@ export function createSchemaTools(hostId: number) {
           })
           return {
             mode: 'databases',
-            data: result,
+            data: sanitizeSchemaRows(result, ['name', 'comment']),
           }
         }
 
@@ -155,7 +176,7 @@ export function createSchemaTools(hostId: number) {
           return {
             mode: 'tables',
             database,
-            data: result,
+            data: sanitizeSchemaRows(result, ['name']),
             truncated,
             ...(truncated && {
               note: `Showing the first ${limit} tables alphabetically; additional tables in this database are omitted. Query system.tables directly with a narrower filter to inspect them.`,
@@ -212,11 +233,11 @@ export function createSchemaTools(hostId: number) {
           mode: 'schema',
           database,
           table,
-          columns,
-          indexes,
+          columns: sanitizeSchemaRows(columns, ['name', 'comment']),
+          indexes: sanitizeSchemaRows(indexes, ['name']),
           partitions,
           constraints,
-          foreignKeys,
+          foreignKeys: sanitizeSchemaRows(foreignKeys, ['column_name']),
         }
       },
     }),
