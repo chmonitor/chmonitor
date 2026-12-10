@@ -48,6 +48,11 @@ import {
   validateHostIdWithError,
   validateSearchParams,
 } from '@/lib/api/shared/validators'
+import {
+  detectTableTruncation,
+  resolveTableResultRowLimit,
+  TABLE_RESULT_OVERFLOW_MODE,
+} from '@/lib/api/table-query-settings'
 import { getTableConfig, getTableQuery } from '@/lib/api/table-registry'
 import { ApiErrorType } from '@/lib/api/types'
 import {
@@ -66,6 +71,65 @@ const SUCCESS_CACHE_HEADERS = {
   'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
 } as const
 
+/**
+ * Row cap for the generic data endpoint, from the same
+ * `CHM_TABLE_MAX_RESULT_ROWS` env var the table path uses (plan 191):
+ * `0` disables the cap.
+ */
+function resolveDataResultRowLimit(
+  bindings: Record<string, string | undefined>
+): number {
+  return resolveTableResultRowLimit(bindings.CHM_TABLE_MAX_RESULT_ROWS)
+}
+
+/** ClickHouse settings that cap the rows a query may return. */
+function rowCapSettings(cap: number): {
+  max_result_rows?: string
+  result_overflow_mode?: 'break'
+} {
+  if (cap <= 0) return {}
+  return {
+    max_result_rows: String(cap),
+    result_overflow_mode: TABLE_RESULT_OVERFLOW_MODE,
+  }
+}
+
+/**
+ * Truncation metadata in the same shape the table path reports
+ * (routes/api/v1/tables/$name.ts): `rows_before_limit_at_least` is set by
+ * ClickHouse when `result_overflow_mode: 'break'` (or a plain LIMIT) cut the
+ * result short.
+ */
+function rowCapMetadata(
+  cap: number,
+  rows: unknown,
+  metadata: Record<string, string | number> | undefined
+): {
+  resultRowLimit?: number
+  resultOverflowMode?: string
+  resultRowsTruncated?: boolean
+  resultRowsBeforeCap?: number
+} {
+  if (cap <= 0) return {}
+  const rowsBeforeLimit =
+    typeof metadata?.rows_before_limit_at_least === 'number'
+      ? metadata.rows_before_limit_at_least
+      : undefined
+  const { truncated, rowsBeforeCap } = detectTableTruncation({
+    dataLength: Array.isArray(rows) ? rows.length : 0,
+    cap,
+    rowsBeforeLimit,
+  })
+  return {
+    resultRowLimit: cap,
+    resultOverflowMode: TABLE_RESULT_OVERFLOW_MODE,
+    resultRowsTruncated: truncated,
+    ...(rowsBeforeCap !== undefined
+      ? { resultRowsBeforeCap: rowsBeforeCap }
+      : {}),
+  }
+}
+
 function createSuccessResponse<T>(
   data: T,
   meta?: {
@@ -74,6 +138,10 @@ function createSuccessResponse<T>(
     readonly rows?: number
     readonly sql?: string
     readonly timezone?: string
+    readonly resultRowLimit?: number
+    readonly resultOverflowMode?: string
+    readonly resultRowsTruncated?: boolean
+    readonly resultRowsBeforeCap?: number
     readonly [key: string]: unknown
   }
 ): Response {
@@ -87,6 +155,18 @@ function createSuccessResponse<T>(
       host: '',
       ...(meta?.sql && { sql: String(meta.sql) }),
       ...(meta?.timezone && { timezone: String(meta.timezone) }),
+      ...(meta?.resultRowLimit !== undefined && {
+        resultRowLimit: Number(meta.resultRowLimit),
+      }),
+      ...(meta?.resultOverflowMode !== undefined && {
+        resultOverflowMode: String(meta.resultOverflowMode),
+      }),
+      ...(meta?.resultRowsTruncated !== undefined && {
+        resultRowsTruncated: Boolean(meta.resultRowsTruncated),
+      }),
+      ...(meta?.resultRowsBeforeCap !== undefined && {
+        resultRowsBeforeCap: Number(meta.resultRowsBeforeCap),
+      }),
     },
   }
 
@@ -247,6 +327,9 @@ const handleGet = withApiHandler(async (request: Request) => {
     )
   }
 
+  const resultRowLimit = resolveDataResultRowLimit(
+    env as Record<string, string | undefined>
+  )
   const result = await fetchData({
     query,
     format: (format || 'JSONEachRow') as DataFormat,
@@ -255,6 +338,7 @@ const handleGet = withApiHandler(async (request: Request) => {
     clickhouse_settings: {
       readonly: '1',
       ...(timezone ? { session_timezone: timezone } : {}),
+      ...rowCapSettings(resultRowLimit),
     },
   })
 
@@ -263,7 +347,11 @@ const handleGet = withApiHandler(async (request: Request) => {
     return handleQueryError(result.error, hostId, 'GET')
   }
 
-  return createSuccessResponse(result.data, { ...result.metadata, timezone })
+  return createSuccessResponse(result.data, {
+    ...result.metadata,
+    timezone,
+    ...rowCapMetadata(resultRowLimit, result.data, result.metadata),
+  })
 }, ROUTE_CONTEXT)
 
 /**
@@ -360,7 +448,7 @@ async function handleNamedConfigPost(
   }
 
   const timezone = body.timezone
-  const { result, executedSql } = await executeTableConfig(
+  const { result, executedSql, maxResultRows } = await executeTableConfig(
     queryDef.queryConfig,
     hostId,
     queryDef.queryParams,
@@ -376,6 +464,7 @@ async function handleNamedConfigPost(
     ...result.metadata,
     sql: executedSql,
     timezone,
+    ...rowCapMetadata(maxResultRows, result.data, result.metadata),
   })
 }
 
@@ -508,6 +597,9 @@ export const handlePost = withApiHandler(async (request: Request) => {
 
   const dataFormat = (format || 'JSONEachRow') as DataFormat
 
+  const resultRowLimit = resolveDataResultRowLimit(
+    env as Record<string, string | undefined>
+  )
   const result = await fetchData({
     query,
     query_params: queryParams,
@@ -517,6 +609,7 @@ export const handlePost = withApiHandler(async (request: Request) => {
     clickhouse_settings: {
       readonly: '1',
       ...(timezone ? { session_timezone: timezone } : {}),
+      ...rowCapSettings(resultRowLimit),
     },
   })
 
@@ -525,7 +618,11 @@ export const handlePost = withApiHandler(async (request: Request) => {
     return handleQueryError(result.error, hostId, 'POST')
   }
 
-  return createSuccessResponse(result.data, { ...result.metadata, timezone })
+  return createSuccessResponse(result.data, {
+    ...result.metadata,
+    timezone,
+    ...rowCapMetadata(resultRowLimit, result.data, result.metadata),
+  })
 }, ROUTE_CONTEXT)
 
 export const Route = createFileRoute('/api/v1/data')({
