@@ -78,6 +78,7 @@
     "**/*.cy.tsx",
     "**/__tests__/**",
     "**/__mocks__/**",
-    "src/test-utils/**"
+    "src/test-utils/**",
+    "src/db/test-utils/**"
   ]
 }
