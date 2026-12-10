@@ -25,19 +25,14 @@ import {
   createSuccessResponse,
 } from '@/lib/api/shared/response-builder'
 import { ApiErrorType } from '@/lib/api/types'
-import {
-  hasValidChmApiKey,
-  isAuthenticatedRequest,
-  jsonError,
-} from '@/lib/auth/api-guard'
-import { isClerkAuthProvider } from '@/lib/auth/provider'
+import { isAuthenticatedRequest, jsonError } from '@/lib/auth/api-guard'
 import {
   createHostValidationFetch,
   validateHostUrl,
 } from '@/lib/browser-connections/host-url'
 import { isCloudModeServer } from '@/lib/cloud/cloud-mode'
 import { resolveProxyCredentials } from '@/lib/connection-query/resolve-credentials'
-import { resolveUserId } from '@/lib/conversation-store/auth'
+import { resolveSessionOwner } from '@/lib/connection-sessions/owner'
 
 const ROUTE_CONTEXT = {
   route: '/api/v1/browser-connections/proxy',
@@ -56,23 +51,6 @@ interface ProxyRequest {
   query: string
   query_params?: Record<string, string | number | boolean>
   format?: string
-}
-
-/**
- * The user a session token must belong to, or null when this request has no
- * per-user identity to check against.
- *
- * In cloud mode (where this route already requires sign-in) a token resolved
- * for a signed-in Clerk user must have been minted by that same user, so a
- * leaked token is useless to anyone else. Self-hosted keeps the anonymous
- * flow, and a `chm_` API-key caller (or a non-Clerk provider) has no Clerk
- * user id, so both keep the previous unowned behaviour.
- */
-async function resolveSessionOwner(request: Request): Promise<string | null> {
-  if (!isCloudModeServer()) return null
-  if (!isClerkAuthProvider()) return null
-  if (await hasValidChmApiKey(request)) return null
-  return (await resolveUserId(request)) || null
 }
 
 async function handlePost(request: Request): Promise<Response> {
