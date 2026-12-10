@@ -625,6 +625,88 @@ describe('deleteAll', () => {
     await store.deleteAll('user-a')
     expect(deleted).toEqual(['internal-a', 'internal-c'])
   })
+
+  test('deletes with bounded concurrency and keeps going after a failure', async () => {
+    const total = 12
+    const ids = Array.from({ length: total }, (_, i) => `internal-${i}`)
+    impl.listConversations = () => ({
+      data: ids.map((id) => ({
+        id,
+        external_id: `user-a:${id}`,
+        metadata: { userId: 'user-a' },
+        title: null,
+        message_count: 0,
+        created_at: 1,
+        updated_at: 2,
+      })),
+      pagination: { limit: 100, next_cursor: null },
+    })
+
+    const attempted: string[] = []
+    let inFlight = 0
+    let maxInFlight = 0
+    impl.deleteConversation = async (id: unknown) => {
+      attempted.push(id as string)
+      inFlight += 1
+      maxInFlight = Math.max(maxInFlight, inFlight)
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        if (id === 'internal-3') throw new Error('boom')
+      } finally {
+        inFlight -= 1
+      }
+    }
+
+    const store = new AgentStateStore({ apiKey: 'k' })
+    await expect(store.deleteAll('user-a')).rejects.toThrow(
+      'Failed to delete all conversations'
+    )
+    // The failing delete did not abort the rest, and each ran exactly once.
+    expect(attempted).toEqual(ids)
+    expect(maxInFlight).toBeGreaterThan(1)
+    expect(maxInFlight).toBeLessThanOrEqual(5)
+  })
+
+  test('stops paging when a page is exhausted even if a cursor is returned', async () => {
+    let pages = 0
+    impl.listConversations = () => {
+      pages += 1
+      if (pages === 1) {
+        return {
+          data: [
+            {
+              id: 'internal-a',
+              external_id: 'user-a:conv-a',
+              metadata: { userId: 'user-a' },
+              title: null,
+              message_count: 0,
+              created_at: 1,
+              updated_at: 2,
+            },
+          ],
+          pagination: { limit: 100, next_cursor: 'next' },
+        }
+      }
+      if (pages === 2) {
+        return {
+          data: [],
+          pagination: { limit: 100, next_cursor: 'still-more' },
+        }
+      }
+      throw new Error('paged past an exhausted page')
+    }
+
+    const deleted: unknown[] = []
+    impl.deleteConversation = (id: unknown) => {
+      deleted.push(id)
+      return undefined
+    }
+
+    const store = new AgentStateStore({ apiKey: 'k' })
+    await store.deleteAll('user-a')
+    expect(pages).toBe(2)
+    expect(deleted).toEqual(['internal-a'])
+  })
 })
 
 // ============================================================================

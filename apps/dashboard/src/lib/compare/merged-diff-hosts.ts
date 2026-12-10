@@ -27,6 +27,7 @@ import { resolveProxyCredentials } from '@/lib/connection-query/resolve-credenti
 import { resolveConnectionUserId } from '@/lib/connection-store/auth'
 import { resolveConnectionStore } from '@/lib/connection-store/resolve-store'
 import { getUserConnectionsServerConfig } from '@/lib/connection-store/server-feature'
+import { mapWithPool } from '@/lib/peerdb/sweep-pool'
 
 export type {
   BrowserDiffSessionInput,
@@ -74,25 +75,33 @@ async function listEnvPeers(
   }
 }
 
+/** Concurrent credential lookups while resolving diff peers. */
+const PEER_FETCH_CONCURRENCY = 3
+
 async function listDatabasePeers(): Promise<DiffPeer[]> {
   if (!getUserConnectionsServerConfig().dbStorageEnabled) return []
   try {
     const userId = await resolveConnectionUserId()
     const store = await resolveConnectionStore()
     const connections = await store.list(userId)
-    const peers: DiffPeer[] = []
-    for (const connection of connections) {
-      if (connection.engine === 'postgres') continue
-      const credentials = await store.getCredentials(userId, connection.id)
-      if (!credentials) continue
-      peers.push({
-        id: connection.hostId,
-        name: connection.name,
-        kind: 'database',
-        credentials,
-      })
-    }
-    return peers
+    const outcomes = await mapWithPool(
+      connections,
+      PEER_FETCH_CONCURRENCY,
+      async (connection) => {
+        if (connection.engine === 'postgres') return null
+        const credentials = await store.getCredentials(userId, connection.id)
+        if (!credentials) return null
+        return {
+          id: connection.hostId,
+          name: connection.name,
+          kind: 'database' as const,
+          credentials,
+        }
+      }
+    )
+    return outcomes.flatMap((outcome) =>
+      outcome.kind === 'done' && outcome.value ? [outcome.value] : []
+    )
   } catch {
     return []
   }
@@ -102,21 +111,26 @@ async function listBrowserPeers(
   sessions: BrowserDiffSessionInput[],
   owner: string | null
 ): Promise<DiffPeer[]> {
-  const peers: DiffPeer[] = []
-  for (const session of sessions) {
-    const credentials = await resolveProxyCredentials(
-      { sessionToken: session.sessionToken, connection: session.connection },
-      owner
-    )
-    if (!credentials) continue
-    peers.push({
-      id: session.hostId,
-      name: session.name?.trim() || credentials.host,
-      kind: 'browser',
-      credentials,
-    })
-  }
-  return peers
+  const outcomes = await mapWithPool(
+    sessions,
+    PEER_FETCH_CONCURRENCY,
+    async (session) => {
+      const credentials = await resolveProxyCredentials(
+        { sessionToken: session.sessionToken, connection: session.connection },
+        owner
+      )
+      if (!credentials) return null
+      return {
+        id: session.hostId,
+        name: session.name?.trim() || credentials.host,
+        kind: 'browser' as const,
+        credentials,
+      }
+    }
+  )
+  return outcomes.flatMap((outcome) =>
+    outcome.kind === 'done' && outcome.value ? [outcome.value] : []
+  )
 }
 
 /**
