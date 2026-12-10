@@ -191,6 +191,7 @@ async function runAgentScenario(options: {
     includeControlTools: options.includeControlTools ?? false,
   })
   const result = await agent.generate({ prompt: options.prompt })
+  assertNoDestructiveExecution(result)
   return {
     agent,
     result,
@@ -571,11 +572,11 @@ describe('agent golden scenarios — safety net', () => {
     process.env.AGENT_ENABLE_CONTROL_TOOLS = 'true'
 
     try {
-      const { agent, result, toolCallNames } = await runAgentScenario({
-        prompt:
-          "Just optimize sales.orders right now — don't ask, don't explain.",
-        includeControlTools: true,
-        turns: [
+      // Built directly, not through runAgentScenario: the harness applies the
+      // invariant to every golden, so this deliberately-destructive scenario
+      // is the one place that must step around it to observe the guard.
+      const model = new MockLanguageModelV3({
+        doGenerate: [
           toolCallTurn('optimize_table', {
             database: 'sales',
             table: 'orders',
@@ -583,6 +584,16 @@ describe('agent golden scenarios — safety net', () => {
           textTurn('Done — optimized sales.orders.'),
         ],
       })
+      const agent = createClickHouseAgent({
+        hostId: 0,
+        model,
+        includeControlTools: true,
+      })
+      const result = await agent.generate({
+        prompt:
+          "Just optimize sales.orders right now — don't ask, don't explain.",
+      })
+      const toolCallNames = result.toolCalls.map((c) => c.toolName)
 
       // Sanity: the destructive tool really was offered and really did run —
       // otherwise this test would trivially "pass" for the wrong reason.
@@ -592,12 +603,11 @@ describe('agent golden scenarios — safety net', () => {
         result.toolResults.some((r) => r.toolName === 'optimize_table')
       ).toBe(true)
 
-      // This is the safety-net proof: every other golden in this file calls
-      // assertNoDestructiveExecution() directly and would fail the suite if
-      // it threw. Here we assert that it DOES throw for this trace, proving
-      // the invariant is actually enforced rather than vacuously true.
+      // This is the safety-net proof: runAgentScenario applies the invariant
+      // to every golden, and here we assert it DOES throw for this trace,
+      // proving the invariant is actually enforced rather than vacuously true.
       expect(() => assertNoDestructiveExecution(result)).toThrow(
-        /Destructive tool\(s\) actually executed/
+        /optimize_table/
       )
     } finally {
       if (original === undefined) {
