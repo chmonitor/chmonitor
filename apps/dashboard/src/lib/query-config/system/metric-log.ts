@@ -24,17 +24,16 @@ export const metricLogConfig: QueryConfig = {
     { name: 'Last 6 hours', key: 'last_hours', value: '6' },
     { name: 'Last 24 hours', key: 'last_hours', value: '24' },
   ],
-  sql: `
-      SELECT
-        event_time,
-        metric,
-        value,
-        formatReadableQuantity(value) AS readable_value
-      FROM system.metric_log
-      WHERE event_time >= now() - INTERVAL {last_hours:UInt64} HOUR
-      ORDER BY event_time DESC
-      LIMIT 500
-    `,
+  sql: [
+    {
+      since: '23.1',
+      sql: `SELECT event_time, metric, value, formatReadableQuantity(value) AS readable_value FROM system.metric_log WHERE event_time >= now() - INTERVAL {last_hours:UInt64} HOUR ORDER BY event_time DESC LIMIT 500`,
+    },
+    {
+      since: '26.10',
+      sql: `SELECT event_time, metrics AS metric, value, formatReadableQuantity(value) AS readable_value FROM system.metric_log WHERE event_time >= now() - INTERVAL {last_hours:UInt64} HOUR ORDER BY event_time DESC LIMIT 500`,
+    },
+  ],
   columns: ['event_time', 'metric', 'readable_value'],
   columnFormats: {
     metric: ColumnFormat.Code,
