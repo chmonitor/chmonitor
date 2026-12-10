@@ -7,11 +7,11 @@
  * under src/routes/api/ so we do not invent endpoints. Do not read
  * routeTree.gen.ts — that file is generated and absent from the CI unit-test job.
  */
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getAvailableCharts } from '@/lib/api/chart-registry'
+import * as chartRegistry from '@/lib/api/chart-registry'
 import {
   buildOpenApiDocument,
   OPENAPI_CONTENT_TYPE,
@@ -136,7 +136,7 @@ describe('public OpenAPI spec', () => {
   })
 
   test('chart and table path params use the live registries', () => {
-    const charts = [...getAvailableCharts()].sort()
+    const charts = [...chartRegistry.getAvailableCharts()].sort()
     const tables = getAvailableTables()
     expect(charts.length).toBeGreaterThanOrEqual(100)
     expect(tables.length).toBeGreaterThanOrEqual(50)
@@ -173,6 +173,20 @@ describe('public OpenAPI spec', () => {
       expect(spec.paths[route.openapiPath]?.['x-tanstack-path']).toBe(
         route.tanstackPath
       )
+    }
+  })
+
+  test('openApiResponse builds and serializes the document once', async () => {
+    // Declared before the response test below so the cache is still empty:
+    // each build reads the chart registry exactly once.
+    const buildSpy = spyOn(chartRegistry, 'getAvailableCharts')
+    try {
+      const first = await openApiResponse().text()
+      const second = await openApiResponse().text()
+      expect(second).toBe(first)
+      expect(buildSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      buildSpy.mockRestore()
     }
   })
 
