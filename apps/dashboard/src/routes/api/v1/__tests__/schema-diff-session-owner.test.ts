@@ -70,6 +70,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  mock.restore()
   for (const key of ENV_KEYS) {
     if (saved[key] === undefined) delete process.env[key]
     else process.env[key] = saved[key]
