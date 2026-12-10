@@ -7,7 +7,7 @@
  * The ClickHouse transport is stubbed; the route, its validators and the
  * cap helpers are real.
  */
-import { afterEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test'
 import * as realClient from '@chm/clickhouse-client'
 
 const mockEnv: Record<string, string> = {}
@@ -60,6 +60,10 @@ afterEach(() => {
   fetchCalls.length = 0
   fetchResult = {}
   delete mockEnv.CHM_TABLE_MAX_RESULT_ROWS
+})
+
+afterAll(() => {
+  mock.restore()
 })
 
 describe('GET /api/v1/data row cap', () => {
