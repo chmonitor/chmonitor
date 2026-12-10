@@ -99,13 +99,14 @@ async function listDatabasePeers(): Promise<DiffPeer[]> {
 }
 
 async function listBrowserPeers(
-  sessions: BrowserDiffSessionInput[]
+  sessions: BrowserDiffSessionInput[],
+  owner: string | null
 ): Promise<DiffPeer[]> {
   const peers: DiffPeer[] = []
   for (const session of sessions) {
     const credentials = await resolveProxyCredentials(
       { sessionToken: session.sessionToken, connection: session.connection },
-      null
+      owner
     )
     if (!credentials) continue
     peers.push({
@@ -125,10 +126,12 @@ async function listBrowserPeers(
 export async function resolveMergedDiffHosts(opts: {
   bindings: Record<string, string | undefined>
   browserSessions?: BrowserDiffSessionInput[]
+  /** User the browser session tokens must belong to, when the request has an identity. */
+  owner?: string | null
 }): Promise<{ peers: DiffPeer[]; demoBlocked: boolean }> {
   const [env, browser, database] = await Promise.all([
     listEnvPeers(opts.bindings),
-    listBrowserPeers(opts.browserSessions ?? []),
+    listBrowserPeers(opts.browserSessions ?? [], opts.owner ?? null),
     listDatabasePeers(),
   ])
 
