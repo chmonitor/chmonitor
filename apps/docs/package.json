@@ -36,6 +36,7 @@
     "@cloudflare/vite-plugin": "1.39.2",
     "@cloudflare/workers-types": "^4.20260603.1",
     "@tailwindcss/vite": "^4.1.11",
+    "@types/bun": "^1.4.5",
     "@types/mdx": "^2.0.13",
     "@types/node": "^26.0.0",
     "@types/react": "^19.1.6",
