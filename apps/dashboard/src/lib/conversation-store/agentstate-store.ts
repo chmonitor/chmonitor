@@ -35,6 +35,7 @@ import type {
 import { ConversationStoreError } from './types'
 import { AgentState, AgentStateError } from '@agentstate/sdk'
 import { debug, error as logError } from '@chm/logger'
+import { mapWithPool } from '@/lib/peerdb/sweep-pool'
 
 const DEFAULT_BASE_URL = 'https://agentstate.app/api'
 
@@ -49,6 +50,9 @@ const GENERIC_TITLES = new Set([
 ])
 
 const LIST_PAGE_SIZE = 100
+
+/** Concurrent deletes in {@link AgentStateStore.deleteAll}. */
+const DELETE_ALL_CONCURRENCY = 5
 
 /**
  * Maximum number of conversations to scan across pages when filtering by user.
@@ -550,6 +554,7 @@ export class AgentStateStore implements ConversationStore {
   async deleteAll(userId: string): Promise<void> {
     try {
       let cursor: string | undefined
+      const failures: unknown[] = []
 
       do {
         const response = await this.client.listConversations({
@@ -558,17 +563,43 @@ export class AgentStateStore implements ConversationStore {
           cursor,
         })
 
-        for (const conv of response.data) {
+        const owned = response.data.filter((conv) => {
           const metadata = (conv.metadata ??
             {}) as Partial<StoredConversationMetadata>
-          if (metadata.userId !== userId) {
-            continue
+          return metadata.userId === userId
+        })
+
+        const outcomes = await mapWithPool(
+          owned,
+          DELETE_ALL_CONCURRENCY,
+          async (conv) => {
+            try {
+              await this.client.deleteConversation(conv.id)
+              return undefined
+            } catch (err) {
+              // Keep deleting the rest; report the failure at the end.
+              logError(
+                '[AgentStateStore.deleteAll] Failed to delete conversation',
+                err
+              )
+              return err
+            }
           }
-          await this.client.deleteConversation(conv.id)
+        )
+        for (const outcome of outcomes) {
+          if (outcome.kind === 'done' && outcome.value !== undefined) {
+            failures.push(outcome.value)
+          }
         }
 
-        cursor = response.pagination.next_cursor ?? undefined
+        // Stop paging when a page is exhausted, even if a cursor is returned.
+        cursor =
+          response.data.length > 0
+            ? (response.pagination.next_cursor ?? undefined)
+            : undefined
       } while (cursor)
+
+      if (failures.length > 0) throw failures[0]
     } catch (err) {
       logError(
         '[AgentStateStore.deleteAll] Failed to delete all conversations',

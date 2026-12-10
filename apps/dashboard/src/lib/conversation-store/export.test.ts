@@ -28,6 +28,28 @@ async function collect(gen: AsyncGenerator<string>): Promise<string[]> {
   return out
 }
 
+/** MemoryStore that records how many `get` calls overlap. */
+class InstrumentedStore extends MemoryStore {
+  calls = 0
+  inFlight = 0
+  maxInFlight = 0
+
+  override async get(
+    userId: string,
+    conversationId: string
+  ): Promise<StoredConversation | null> {
+    this.calls += 1
+    this.inFlight += 1
+    this.maxInFlight = Math.max(this.maxInFlight, this.inFlight)
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      return await super.get(userId, conversationId)
+    } finally {
+      this.inFlight -= 1
+    }
+  }
+}
+
 describe('exportConversationsJsonl', () => {
   const store = new MemoryStore()
   beforeEach(() => MemoryStore.clearAll())
@@ -63,5 +85,21 @@ describe('exportConversationsJsonl', () => {
       exportConversationsJsonl(store, 'u1', { sinceMs: 10 })
     )
     expect(lines.map((l) => JSON.parse(l).id)).toEqual(['new'])
+  })
+
+  test('fetches every conversation once, in list order, with overlap', async () => {
+    const instrumented = new InstrumentedStore()
+    for (let i = 0; i < 10; i++) {
+      await instrumented.upsert(conv(`c${i}`, 'u1', i))
+    }
+    const expectedIds = (await instrumented.list('u1', 100)).map((m) => m.id)
+
+    const lines = await collect(exportConversationsJsonl(instrumented, 'u1'))
+
+    expect(instrumented.calls).toBe(10)
+    expect(instrumented.maxInFlight).toBeGreaterThan(1)
+    expect(lines.map((l) => (JSON.parse(l) as StoredConversation).id)).toEqual(
+      expectedIds
+    )
   })
 })

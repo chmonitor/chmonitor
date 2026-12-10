@@ -9,7 +9,16 @@
 
 import type { ConversationStore } from './types'
 
+import { mapWithPool } from '@/lib/peerdb/sweep-pool'
+
 export const EXPORT_MAX_CONVERSATIONS = 1000
+
+/**
+ * Conversations fetched ahead of the consumer. The route streams one JSONL
+ * line per pull, so a small page keeps memory bounded while overlapping the
+ * per-conversation round-trips.
+ */
+const EXPORT_PREFETCH_PAGE = 8
 
 export async function* exportConversationsJsonl(
   store: ConversationStore,
@@ -21,8 +30,14 @@ export async function* exportConversationsJsonl(
     opts.limit ?? EXPORT_MAX_CONVERSATIONS,
     opts.sinceMs
   )
-  for (const meta of metas) {
-    const conversation = await store.get(userId, meta.id)
-    if (conversation) yield `${JSON.stringify(conversation)}\n`
+  for (let start = 0; start < metas.length; start += EXPORT_PREFETCH_PAGE) {
+    const page = metas.slice(start, start + EXPORT_PREFETCH_PAGE)
+    const outcomes = await mapWithPool(page, EXPORT_PREFETCH_PAGE, (meta) =>
+      store.get(userId, meta.id)
+    )
+    for (const outcome of outcomes) {
+      if (outcome.kind !== 'done' || !outcome.value) continue
+      yield `${JSON.stringify(outcome.value)}\n`
+    }
   }
 }
