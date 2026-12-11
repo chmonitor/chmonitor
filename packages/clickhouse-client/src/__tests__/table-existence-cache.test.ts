@@ -116,7 +116,7 @@ describe('checkTableExists — L2 (KV) cache wiring (issue #2183)', () => {
     const [key, exists, ttlSeconds] = setSpy.mock.calls[0]
     expect(key).toBe('0:system.backup_log')
     expect(exists).toBe(true)
-    expect(ttlSeconds).toBe(5 * 60) // 5min, matching the L1 TTL
+    expect(ttlSeconds).toBe(24 * 60 * 60) // 1 day: fewer KV writes; L1 stays 5 min
   })
 
   // Regression for #3514: invalidateTable used to clear only L1, so the next

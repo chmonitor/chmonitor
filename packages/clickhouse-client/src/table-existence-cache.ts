@@ -2,7 +2,10 @@ import { getClient, releaseClient } from './clickhouse/clickhouse-client'
 import { debug, error } from '@chm/logger'
 import { LRUCache } from 'lru-cache'
 
-const CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
+const CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes (in-memory)
+// L2 (KV) entries live a day: a KV write per host/table every 5 minutes
+// exhausts the free plan's 1,000 writes/day. The in-memory layer stays 5 min.
+const L2_TTL_SECONDS = 24 * 60 * 60
 
 const cache = new LRUCache<string, boolean>({
   max: 500,
@@ -179,7 +182,7 @@ export async function checkTablesExist(
         cache.set(`${hostId}:${name}`, exists)
         if (l2) {
           try {
-            await l2.set(`${hostId}:${name}`, exists, CACHE_TTL_MS / 1000)
+            await l2.set(`${hostId}:${name}`, exists, L2_TTL_SECONDS)
           } catch (err) {
             error('[Table Cache] L2 cache set error:', err)
           }
@@ -277,7 +280,7 @@ async function probeExists(
       cache.set(key, exists)
       if (l2) {
         try {
-          await l2.set(key, exists, CACHE_TTL_MS / 1000)
+          await l2.set(key, exists, L2_TTL_SECONDS)
         } catch (err) {
           error('[Table Cache] L2 cache set error:', err)
         }

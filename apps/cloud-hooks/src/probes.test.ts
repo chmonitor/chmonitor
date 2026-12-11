@@ -162,6 +162,25 @@ describe('runProbes — KV-backed, notify on transitions', () => {
     }
   }
 
+  test('does not write KV when nothing changed', async () => {
+    const kv = makeKV({
+      'probe-state:v1': JSON.stringify({ solo: 'up' }),
+      'probe-outage:v1': JSON.stringify({}),
+    })
+    const put = mock(kv.put.bind(kv))
+    kv.put = put
+    const fetchImpl = mock(async () => new Response('ok', { status: 200 }))
+
+    await runProbes({
+      kv,
+      notify: mock(async () => true),
+      fetch: fetchImpl,
+      targets: [{ name: 'solo', url: 'https://solo' }],
+    })
+
+    expect(put).not.toHaveBeenCalled()
+  })
+
   test('notifies transitions and persists new state', async () => {
     const kv = makeKV({
       'probe-state:v1': JSON.stringify({ solo: 'up' }),

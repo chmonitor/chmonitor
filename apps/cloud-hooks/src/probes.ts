@@ -236,6 +236,18 @@ export interface RunProbesDeps {
  * Run all probes, notify on transitions only, and persist the new state to KV.
  * Returns the transitions that were reported (for logging / tests).
  */
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_k, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
+            a.localeCompare(b)
+          )
+        )
+      : v
+  )
+}
+
 export async function runProbes(deps: RunProbesDeps): Promise<Transition[]> {
   const fetchImpl = deps.fetch ?? fetch
   const targets = deps.targets ?? DEFAULT_TARGETS
@@ -265,19 +277,19 @@ export async function runProbes(deps: RunProbesDeps): Promise<Transition[]> {
   // downtime on recovery. `diffStates` above owns the first "is DOWN" message;
   // this only adds the reminders it cannot produce.
   const now = (deps.now ?? Date.now)()
-  const { alerts, next } = reconcileOutages(
-    await readOutageState(deps.kv),
-    results,
-    now
-  )
+  const prevOutage = await readOutageState(deps.kv)
+  const { alerts, next } = reconcileOutages(prevOutage, results, now)
   for (const alert of alerts) {
     await deps.notify(PROBE_NOTIFY_KIND, formatOutageAlert(alert))
   }
-  await writeOutageState(deps.kv, next, (m, meta) => logError(m, meta))
+  // KV writes are the scarce resource on the free plan: write only on change.
+  if (stableJson(prevOutage) !== stableJson(next)) {
+    await writeOutageState(deps.kv, next, (m, meta) => logError(m, meta))
+  }
 
   const nextState: Record<string, ProbeState> = {}
   for (const r of results) nextState[r.name] = r.state
-  if (deps.kv) {
+  if (deps.kv && stableJson(prev) !== stableJson(nextState)) {
     try {
       await deps.kv.put(KV_KEY, JSON.stringify(nextState))
     } catch (err) {
