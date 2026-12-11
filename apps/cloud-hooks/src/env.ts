@@ -54,6 +54,12 @@ export interface Env {
    * exception-scan capability is disabled.
    */
   CF_OBSERVABILITY_API_TOKEN?: string
+  /**
+   * Shared secret the dashboard's `/api/cron/*` routes require
+   * (`Authorization: Bearer`). Set the SAME value as the dashboard Worker's
+   * `CRON_SECRET`. Unset → this Worker does not forward the dashboard jobs.
+   */
+  CRON_SECRET?: string
 
   // ── Non-secret config ──────────────────────────────────────────────────────
   /** sandbox | production — selects the Polar API host for re-key + checkout. */
@@ -64,6 +70,8 @@ export interface Env {
    * substitutes `{CHECKOUT_ID}` on the success URL.
    */
   CHM_LICENSE_SUCCESS_ORIGIN?: string
+  /** Dashboard origin the cron jobs are forwarded to. Default `https://dash.chmonitor.dev`. */
+  CHM_DASH_ORIGIN?: string
   /** Cloudflare account id — required (with CF_OBSERVABILITY_API_TOKEN) to query exceptions. */
   CF_ACCOUNT_ID?: string
   /** `owner/repo` issues are filed in. Defaults to `chmonitor/chmonitor`. */

@@ -382,6 +382,16 @@ attached by earlier deploys stay in place. The cron HTTP routes
 (one `*/15` trigger via its own worker) — see
 [cloud-hooks-worker.md](cloud-hooks-worker.md).
 
+**One timer instead of four.** A Cloudflare cron carries no `CRON_SECRET`, so
+the four dashboard crons cannot authenticate to the `/api/cron/*` routes on
+their own. `apps/cloud-hooks/src/dash-cron.ts` forwards the same four jobs from
+the cloud-hooks Worker's single `*/15` timer, chosen off `event.scheduledTime`
+(health-sweep every tick, so every 15 min instead of 10; retention-prune
+03:00, weekly-report Mon 08:00, monthly-report 1st 08:00 UTC). It needs the
+same `CRON_SECRET` on the cloud-hooks Worker (repo secret
+`CLOUD_HOOKS_CRON_SECRET`). Once that is set and verified, the dashboard's four
+attached crons can be detached to free cron budget.
+
 **Guard.** `apps/dashboard/scripts/cron-triggers.test.ts` pins the crons array
 to the table above, asserts preview declares no triggers, and asserts the
 `delete generated.triggers` strip is still present — so removing the strip (and
