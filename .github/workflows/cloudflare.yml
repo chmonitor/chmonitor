@@ -1376,6 +1376,9 @@ jobs:
           # GitHub App auth for exception issues (preferred over the PAT above).
           GH_APP_ID: ${{ secrets.CLOUD_HOOKS_GH_APP_ID }}
           GH_APP_PRIVATE_KEY: ${{ secrets.CLOUD_HOOKS_GH_APP_PRIVATE_KEY }}
+          # Same value as the dashboard's CRON_SECRET: lets the single */15 timer
+          # forward the dashboard's /api/cron/* jobs (src/dash-cron.ts).
+          CRON_SECRET: ${{ secrets.CLOUD_HOOKS_CRON_SECRET }}
         run: |
           set -euo pipefail
           put() {
@@ -1396,6 +1399,7 @@ jobs:
           put CF_OBSERVABILITY_API_TOKEN "${CF_OBSERVABILITY_API_TOKEN:-}"
           put GH_APP_ID "${GH_APP_ID:-}"
           put GH_APP_PRIVATE_KEY "${GH_APP_PRIVATE_KEY:-}"
+          put CRON_SECRET "${CRON_SECRET:-}"
 
       # cloud-hooks has no preview route, so this runs for production only.
       - name: Verify cloud-hooks worker

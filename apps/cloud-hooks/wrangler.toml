@@ -87,6 +87,12 @@ enabled = true
 # (Monday 01:00 UTC tick) dispatch off `event.scheduledTime` — see
 # OPS_SWEEP_CRON / isDailyTick / isWeeklyTick in src/index.ts. If the account
 # ever regains cron budget, re-attach `[triggers] crons = ["*/15 * * * *"]`.
+#
+# This one timer also drives the dashboard's cron jobs: src/dash-cron.ts calls
+# dash.chmonitor.dev/api/cron/{health-sweep,retention-prune,weekly-report,
+# monthly-report} with `Authorization: Bearer $CRON_SECRET` (set the same value
+# as the dashboard's CRON_SECRET; unset = skipped). The dashboard's own four
+# crons can then be detached.
 
 # Custom domain — auto-provisions the hooks.chmonitor.dev DNS record on the
 # managed zone (same pattern as the dashboard's dash.chmonitor.dev). The

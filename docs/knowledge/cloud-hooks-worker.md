@@ -19,7 +19,7 @@ tags:
     telemetry,
     issues,
   ]
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 # Cloud-hooks worker (Polar webhooks + ops notifications)
@@ -54,6 +54,9 @@ so a future edit does not re-add it. Worker is driven by its HTTP endpoints
 only until the account regains cron budget. The tick-dispatch logic below
 still describes what runs once the trigger is re-attached; reports dispatch
 off the tick's scheduledTime.)
+  ├─ every tick       → + dashboard jobs via src/dash-cron.ts: health-sweep
+  │                      (every 15 min); retention-prune 03:00, weekly-report
+  │                      Mon 08:00, monthly-report 1st 08:00 (all UTC)
   ├─ 00:30 UTC tick   → + daily digest → Telegram
   │                      (users + DAU/WAU/MAU + subs + surfaces)
   ├─ Mon 01:00 tick   → + weekly report → Telegram
@@ -324,7 +327,10 @@ The same `chm-cloud` D1 is bound into both Workers; the monotonic
   (also read for the daily digest's Clerk user counts), `CLERK_WEBHOOK_SECRET`
   (the `whsec_…` Svix signing secret verifying `POST /webhooks/clerk`, repo
   secret `CLOUD_HOOKS_CLERK_WEBHOOK_SECRET`), `TELEGRAM_BOT_TOKEN`,
-  `TELEGRAM_CHAT_ID`, plus GitHub issue-creation auth (**either** `GH_APP_ID` +
+  `TELEGRAM_CHAT_ID`, `CRON_SECRET` (the dashboard's own `CRON_SECRET`; repo
+  secret `CLOUD_HOOKS_CRON_SECRET`; unset → the dashboard jobs are not
+  forwarded; the optional var `CHM_DASH_ORIGIN` overrides
+  `https://dash.chmonitor.dev`), plus GitHub issue-creation auth (**either** `GH_APP_ID` +
   `GH_APP_PRIVATE_KEY` for GitHub App auth — preferred — **or** `GITHUB_TOKEN`, a
   PAT with `issues:write`, repo secret `CLOUD_HOOKS_GITHUB_TOKEN`) and
   `CF_OBSERVABILITY_API_TOKEN`

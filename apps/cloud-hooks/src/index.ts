@@ -28,6 +28,7 @@ import { collectActivation } from './activation'
 import { dailySeriesFromStats, detectAnomaly, formatAnomaly } from './anomaly'
 import { fetchClerkMetrics, WEEK_SECONDS } from './clerk-metrics'
 import { handleClerkWebhook } from './clerk-webhook'
+import { runDashCronJobs } from './dash-cron'
 import { parseRepo, runExceptionScan } from './exceptions'
 import { resolveGitHubAuth } from './github-app'
 import { fetchIssueStats, runIssueWatch } from './issues'
@@ -403,5 +404,8 @@ export default {
     )
     ctx.waitUntil(runExceptions(env, notifier))
     ctx.waitUntil(runIssues(env, notifier))
+    // Dashboard jobs (health-sweep / retention-prune / weekly + monthly
+    // reports) ride the same single timer — see dash-cron.ts.
+    ctx.waitUntil(runDashCronJobs(env, at))
   },
 }
