@@ -1,30 +1,35 @@
 /**
  * Cron wiring — guards the one coupling that fails silently.
  *
- * The Worker now runs on a SINGLE cron trigger (the Workers Free plan caps
- * cron triggers at 5 per account; the dashboard uses 4). Cloudflare hands
- * `scheduled()` the raw configured string, and the daily digest / weekly
- * report are dispatched off the tick's `scheduledTime` instead of separate
- * cron expressions. If wrangler.toml drifts from OPS_SWEEP_CRON, or the tick
- * classifiers stop matching the times the sweep actually fires at, a report
- * quietly never runs again — nothing errors. So this test compares the two
- * sources directly and pins the classifier behavior.
+ * The Worker runs on a SINGLE cron trigger, a 15-minute tick (the Workers
+ * Free plan caps cron triggers at 5 per account; after the 2026-12-12 prune
+ * the account sits at 4). Cloudflare hands `scheduled()` the raw configured
+ * string, and the daily digest / weekly report are dispatched off the tick's
+ * `scheduledTime` instead of separate cron expressions. If wrangler.toml drifts
+ * from OPS_SWEEP_CRON, or the tick classifiers stop matching the times the
+ * sweep actually fires at, a report quietly never runs again — nothing errors.
+ * So this test compares the two sources directly and pins the classifier
+ * behavior.
  */
 
+import wranglerToml from '../wrangler.toml' with { type: 'toml' }
 import { isDailyTick, isWeeklyTick, OPS_SWEEP_CRON } from './index'
 import { describe, expect, test } from 'bun:test'
 
 describe('cron triggers', () => {
-  test('wrangler.toml declares NO crons — schedules PUT must be skipped', async () => {
-    // The account is over the Workers Free 5-crons-per-account budget, so ANY
-    // schedules PUT (even `crons = []`) fails after a successful upload and
-    // turns the deploy red. Wrangler only skips the schedules API when the
-    // key is absent. Re-adding a `crons = [...]` line reintroduces the CI
-    // failure — see the wrangler.toml note.
-    const toml = await Bun.file(
-      new URL('../wrangler.toml', import.meta.url)
-    ).text()
-    expect(toml).not.toMatch(/^\s*crons\s*=/m)
+  test('wrangler.toml declares exactly the one sweep cron', () => {
+    // One trigger only: the scheduled() handler runs everything per tick and
+    // dispatches the daily/weekly work off event.scheduledTime. A second cron
+    // would need a free slot in the account's 5-cron budget, and a schedules
+    // PUT over the cap fails after a successful upload and turns the deploy
+    // red. If this drifts from OPS_SWEEP_CRON the report ticks can silently
+    // stop matching.
+    const toml = wranglerToml as {
+      triggers?: { crons?: string[] }
+      env?: { preview?: { triggers?: unknown } }
+    }
+    expect(toml.triggers?.crons).toEqual([OPS_SWEEP_CRON])
+    expect(toml.env?.preview?.triggers).toBeUndefined()
   })
 
   test('the sweep cadence actually produces the report ticks', () => {
