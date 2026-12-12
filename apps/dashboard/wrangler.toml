@@ -221,41 +221,21 @@ simple = { limit = 10, period = 60 }
 # CHM_PROXY_AUTH_SECRET via: wrangler secret put CHM_PROXY_AUTH_SECRET
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Cron triggers. These secret-gated GET routes (see src/routes/api/cron/) are
-# invoked by a scheduler that forwards CRON_SECRET as `Authorization: Bearer
-# <secret>` (an external scheduler, or a Cloudflare Cron that forwards the
-# secret to the route's URL — see docs/content/guide/features/health.mdx). The
-# schedules below document each cadence:
-#   - "0 3 * * *"    → retention-prune, daily at 03:00 UTC.
-#   - "0 8 * * 1"    → weekly-report, Mondays at 08:00 UTC (per-host opt-in via
-#     CHM_WEEKLY_REPORT_HOSTS + per-owner report_subscriptions fan-out; no-op
-#     when both are empty).
-#   - "0 8 1 * *"    → monthly-report, 1st of the month at 08:00 UTC (#2785;
-#     per-owner report_subscriptions with cadence 'monthly'; no-op when none).
-#   - "*/10 * * * *" → health-sweep, every 10 minutes (issue #2666). Runs the
-#     health/anomaly sweep + webhook alert fan-out with no dashboard tab open.
-#     Gated at runtime by CHM_HEALTH_SWEEP_ENABLED (see .env.production /
-#     .env.example): when falsy the route no-ops (200); when unset it defaults to
-#     enabled iff CRON_SECRET is configured. 10 min (not 5) leaves CPU headroom
-#     since the sweep also generates AI insights per host.
-# NOTE: these schedules are DOCUMENTATION + the currently-attached state; the
-# deploy does not (re)apply them. scripts/patch-wrangler-env.ts drops the
-# triggers key from the generated config because any schedules PUT fails while
-# the account is over the Workers Free 5-crons-per-account budget (deploy would
-# exit 1 after a successful upload). The crons below stay attached from earlier
-# deploys. Changing this array therefore has NO effect until the account has
-# cron budget again and the patch-script guard is removed.
+# Cron triggers: NONE. The dashboard has no Cloudflare cron schedules.
 #
-# ⚠️  INERT — EDITING THE ARRAY BELOW CHANGES NOTHING IN PRODUCTION.
-#     The deploy drops this key (`delete generated.triggers` in
-#     scripts/patch-wrangler-env.ts). Pinned by scripts/cron-triggers.test.ts;
-#     re-enable path + cadence meanings: docs/knowledge/deployment.md
-#     § Cron triggers (issue #2900, PRs #2866 / #2868).
-#     Self-hosters copying this file: these four crons count against the
-#     Workers Free 5-crons-per-account budget.
+# The cron HTTP routes (src/routes/api/cron/: health-sweep, retention-prune,
+# weekly-report, monthly-report) are secret-gated GETs that still run when
+# called with `Authorization: Bearer <CRON_SECRET>`. The schedule is driven by
+# the chmonitor-hooks worker instead: its single `*/15` tick forwards the
+# dashboard jobs (see apps/cloud-hooks/src/dash-cron.ts). With no [triggers]
+# here the account stays within the Workers Free 5-crons-per-account cap.
+#
+# Do NOT re-add a [triggers] block without checking the account's cron budget:
+# a schedules PUT over the cap fails after a successful script upload and turns
+# the deploy red. scripts/patch-wrangler-env.ts still deletes the generated
+# triggers key as a guard; history and the re-enable path live in
+# docs/knowledge/deployment.md § Cron triggers (issue #2900, PRs #2866/#2868).
 # ─────────────────────────────────────────────────────────────────────────────
-[triggers]
-crons = ["0 3 * * *", "0 8 * * 1", "0 8 1 * *", "*/10 * * * *"]
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Preview environment for PR deployments
@@ -269,10 +249,9 @@ crons = ["0 3 * * *", "0 8 * * 1", "0 8 1 * *", "*/10 * * * *"]
 [env.preview]
 name = "preview-chmonitor-dash"
 
-# No CF cron schedules on preview (see scripts/patch-wrangler-env.ts). Free-plan
-# schedule quotas + dual prod/preview workers caused schedules API deploy
-# failures after a successful script upload. Cron routes still work with
-# CRON_SECRET; production keeps [triggers] above.
+# No CF cron schedules on preview (or production) — the dashboard declares no
+# [triggers] block; the account's crons belong to other workers. Cron routes
+# still work when called with CRON_SECRET.
 
 # Custom domain for the preview worker.
 [[env.preview.routes]]
