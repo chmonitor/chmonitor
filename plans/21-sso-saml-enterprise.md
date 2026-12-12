@@ -1,5 +1,10 @@
 # 21 — SSO / SAML for Enterprise
 
+> **Status (2026-12-09, at `3e7e48dda`)**: ⏳ BLOCKED on a product decision.
+> Re-checked: no SSO provisioning path exists, and the plan's own guidance is to
+> prefer Clerk enterprise connections over a bespoke SAML stack. Do not execute
+> without maintainer sign-off.
+
 ## Kickoff prompt
 
 ```text
