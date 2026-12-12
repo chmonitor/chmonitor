@@ -1,4 +1,3 @@
-// @ts-nocheck — test helper, only runs under bun:test
 /**
  * Shared mock setup for AI agent tool tests.
  *

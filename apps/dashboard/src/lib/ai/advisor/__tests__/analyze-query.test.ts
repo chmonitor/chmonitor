@@ -1,9 +1,8 @@
-// @ts-nocheck — test file, only runs under bun:test
-
 import { makeContext, makeSchema } from './fixtures'
 import { afterAll, describe, expect, mock, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { mockSqlBuilder } from '@/test-utils/mock-sql-builder'
 
 // bun test runs with --isolate (see apps/dashboard/package.json), so this
@@ -247,7 +246,7 @@ describe('analyzeQuery — recommend-only invariant (load-bearing)', () => {
   })
 
   test('the engine source files expose no execute/apply surface and never import write helpers', () => {
-    const dir = join(import.meta.dir, '..')
+    const dir = join(fileURLToPath(new URL('.', import.meta.url)), '..')
     for (const file of [
       'recommendation-engine.ts',
       'impact-estimator.ts',
@@ -384,7 +383,7 @@ describe('analyzeQuery — batched schema coverage', () => {
     // only decodes correctly from the right tuple position.
     const partitionKey = recs.find((r) => r.kind === 'partition_key')
     expect(partitionKey).toBeDefined()
-    expect(partitionKey.ddl).toContain('created_at')
+    expect(partitionKey!.ddl).toContain('created_at')
   })
 
   test('existing skip indexes from the batched row suppress their own recommendation', async () => {
@@ -409,7 +408,7 @@ describe('analyzeQuery — batched schema coverage', () => {
     expect(prewhere).toBeDefined()
     // `region` is the cheap column by compressed size; with no column data the
     // average is 0, every column looks cheap, and `payload` wins instead.
-    expect(prewhere.rewrittenSql).toContain('PREWHERE region')
+    expect(prewhere!.rewrittenSql).toContain('PREWHERE region')
   })
 })
 

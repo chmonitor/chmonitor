@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Cost caps: every model step gets an output-token cap and the tool loop
  * stops at DEFAULT_MAX_STEPS, so a wandering agent cannot run up the bill.
@@ -32,7 +31,7 @@ describe('agent cost caps', () => {
     const model = new MockLanguageModelV3({
       doGenerate: {
         content: [{ type: 'text', text: 'ok' }],
-        finishReason: 'stop',
+        finishReason: { unified: 'stop', raw: 'stop' },
         usage: USAGE,
         warnings: [],
       },
@@ -55,7 +54,7 @@ describe('agent cost caps', () => {
             input: '{}',
           },
         ],
-        finishReason: 'tool-calls',
+        finishReason: { unified: 'tool-calls', raw: 'tool_calls' },
         usage: USAGE,
         warnings: [],
       }),

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { getSuggestedPrompts, STARTER_PROMPTS } from '../suggested-prompts'
 import { describe, expect, test } from 'bun:test'
 
