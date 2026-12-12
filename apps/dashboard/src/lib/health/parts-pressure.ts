@@ -66,54 +66,8 @@ function safeInt(value: number, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback
 }
 
-/**
- * Per-table `parts_to_throw_insert` / `parts_to_delay_insert`, read from the
- * table's own `SETTINGS` clause rather than from a bare search of the whole
- * `create_table_query`.
- *
- * The old regex (`extract(create_table_query, 'parts_to_throw_insert *= *([0-9]+)')`)
- * matched the first occurrence anywhere in the DDL, so text inside a quoted
- * literal won over the real value. Measured against a 12-table fixture, run
- * identically on 23.8.16.16, 24.3.18.7 and 26.7.22.4:
- *
- * | table | real limit | old | new |
- * |:---|---:|---:|---:|
- * | column `COMMENT 'parts_to_throw_insert = 99999 looks scary'`, setting 555 | 555 | **99999** | 555 |
- * | table `COMMENT '… parts_to_throw_insert = 123456 …'`, setting 909 | 3000 | **123456** | 3000 |
- * | `b String DEFAULT 'it\'s fine' COMMENT '… parts_to_throw_insert = 31337'`, setting 202 | 202 | **31337** | 202 |
- * | no override at all | server default | server default | server default |
- * | override first / last / mid-list / odd spacing / buried in a long list | — | correct | correct |
- *
- * Every row the old regex got right is unchanged, and the two edge cases the
- * change had to preserve hold: a table with no override yields 0 so the caller
- * falls back to the server default rather than treating it as a limit of zero,
- * and a setting in a non-obvious position is still found.
- *
- * The second row is worth its own note: it reports 3000, not 909, because
- * ClickHouse itself discards an explicit `SETTINGS` value when the table also
- * carries a `COMMENT`. Verified behaviourally on all three versions — create a
- * table with `COMMENT '…' SETTINGS parts_to_throw_insert = 2` and a third part
- * is accepted, while the same table without the COMMENT is rejected with
- * `TOO_MANY_PARTS`. The old query reported 123456 because it read the COMMENT;
- * this one reports what the server actually enforces.
- *
- * Two steps, in order:
- *  1. Blank out single-quoted literals. ClickHouse escapes an embedded quote
- *     as `\'`, so the pattern has to consume escapes too, otherwise a literal
- *     containing an apostrophe swallows the rest of the DDL — the third fixture
- *     row above is exactly that case.
- *  2. Keep whatever follows the last ` SETTINGS `, then take the setting only
- *     when it starts the clause or follows a comma, so `parts_to_delay_insert`
- *     cannot be read as `parts_to_throw_insert` and vice versa. `SETTINGS`
- *     outside a literal can only be the clause keyword: ClickHouse quotes
- *     identifiers with backticks, so a column named `settings` reads as
- *     `` `settings` `` and does not match `\sSETTINGS\s`.
- *
- * The patterns are written with `String.raw` because ClickHouse's own string
- * literal parser consumes a backslash escape: the SQL text has to carry
- * `\\x27` for RE2 to see `\x27`. Produces byte-identical results on
- * 23.8.16.16, 24.3.18.7 and 26.7.22.4.
- */
+// ClickHouse discards an explicit SETTINGS value when the table also carries a
+// COMMENT, so read per-table limits from the SETTINGS clause, never the DDL text.
 const QUOTED_LITERAL_RE = String.raw`'\\x27(?:[^\\x27\\\\]|\\\\.)*\\x27'`
 const SETTINGS_CLAUSE_RE = String.raw`'(?s)^.*\\sSETTINGS\\s+'`
 

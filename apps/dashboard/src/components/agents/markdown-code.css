@@ -12,8 +12,6 @@
  * first line of code.  These overrides tighten it to ~8 px while keeping
  * the copy/download buttons, language label, line numbers, and horizontal
  * scroll intact.
- *
- * PR #1184 — do not remove these overrides.
  */
 
 /* Remove the unwanted outer border on Streamdown code-block cards */
@@ -29,34 +27,4 @@
   padding-bottom: 0.5rem; /* 8 px instead of 16 px */
 }
 
-/*
- * NOTE: there is no generic `.markdown-content pre` / `code` background rule
- * here (or in styles.css's `.markdown-content` block) on purpose.
- *
- * Streamdown's own `code:`/`pre:` renderers already own ALL code chrome —
- * fenced blocks get a bordered `bg-background` card (`data-streamdown=
- * "code-block-body"`, styled above), inline code gets `rounded bg-muted
- * px-1.5 py-0.5` directly on the `<code data-streamdown="inline-code">`
- * element. A prior sitewide `pre`/`code` override here (and a duplicate,
- * *also broken* `hsl(var(--muted))` version — oklch tokens can't be wrapped
- * in `hsl()`) painted a second muted, padded box INSIDE Streamdown's already-
- * bordered `code-block-body` card (Streamdown's `pre:` renderer just returns
- * its child unwrapped, so the generic `pre` selector was hitting the inner
- * token-holding `<pre>`) and shrank inline code's font-size below the block's.
- * `.markdown-content` has exactly one consumer
- * (`markdown-text.tsx`), so removing the override is safe — Streamdown's
- * Tailwind classes are already token-based (`bg-muted`, `border-border`,
- * `bg-background`), matching the project's OKLCH design system. Re-add a
- * rule here only if it targets something Streamdown does NOT already style.
- *
- * NOTE: .hljs-* rules have been removed.
- *
- * Streamdown v2.4.0 uses Shiki for syntax highlighting via the `shikiTheme`
- * prop. Shiki outputs inline color styles using CSS custom properties
- * (--shiki-light / --shiki-dark), not .hljs-* class names. The previous
- * manual highlight.js theme rules were dead code and have been removed.
- *
- * Theme switching (light ↔ dark) is handled automatically by Streamdown
- * reading the `.dark` class on <html> (set by next-themes), matching the
- * @custom-variant dark (&:is(.dark *)) declaration in globals.css.
- */
+/* No generic pre/code rule: Streamdown owns all code chrome and reads `.dark` for theming. */

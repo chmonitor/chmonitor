@@ -149,7 +149,6 @@ function useAgentChatRuntime() {
       }),
     // mcpServers is a derived array — include it directly so the transport
     // re-creates when the user toggles or adds custom servers.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       hostId,
       model,
