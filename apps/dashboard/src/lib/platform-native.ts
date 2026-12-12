@@ -11,15 +11,6 @@
  * therefore works on Cloudflare and degrades to `null` everywhere else (the
  * conversation store and the inbound event ingest route both fall back to their
  * non-binding path when the binding is absent).
- *
- * As of issue #2187 (PR1) this is a thin re-implementation on top of the unified
- * deploy-target module (`lib/target`): `getD1Database` / `getDurableObjectNamespace`
- * delegate to the resolved `target()` adapter, and `getQueue` uses the same
- * shared binding probe. This is a ZERO-BEHAVIOR-CHANGE refactor — the probe logic
- * (read the `cloudflare:workers` env, return the value only when it is an object)
- * is identical to the previous inline implementation on every runtime.
- * `getDurableObjectNamespace` is a NEW capability added here; existing callers of
- * `getD1Database` / `getQueue` see the same behavior and return shape.
  */
 import { readBinding, target } from '@/lib/target'
 

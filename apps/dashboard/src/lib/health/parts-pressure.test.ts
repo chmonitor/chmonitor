@@ -5,6 +5,18 @@
  * directly against boundary values. The SQL builders are asserted on the shape
  * that matters — the tables they read, the optional part_log dependency, and the
  * override/threshold precedence — rather than exact whitespace.
+ *
+ * Per-table limit fixture the SETTINGS-clause reader was measured against, run
+ * identically on 23.8.16.16, 24.3.18.7 and 26.7.22.4 (`old` = regex over the
+ * whole DDL, `new` = SETTINGS-clause reader):
+ *
+ * | table | real limit | old | new |
+ * |:---|---:|---:|---:|
+ * | column `COMMENT 'parts_to_throw_insert = 99999 looks scary'`, setting 555 | 555 | **99999** | 555 |
+ * | table `COMMENT '… parts_to_throw_insert = 123456 …'`, setting 909 | 3000 | **123456** | 3000 |
+ * | `b String DEFAULT 'it\'s fine' COMMENT '… parts_to_throw_insert = 31337'`, setting 202 | 202 | **31337** | 202 |
+ * | no override at all | server default | server default | server default |
+ * | override first / last / mid-list / odd spacing / buried in a long list | — | correct | correct |
  */
 
 import {
