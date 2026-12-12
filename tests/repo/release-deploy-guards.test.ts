@@ -126,6 +126,17 @@ describe('release.yml image tags (#4327)', () => {
   })
 })
 
+describe('dashboard runtime vars have one source', () => {
+  test('apps/dashboard/wrangler.toml declares no [vars] block', () => {
+    // Non-secret config lives in apps/dashboard/.env.production (+ .env.preview)
+    // and scripts/patch-wrangler-env.ts injects it at deploy. A [vars] block is
+    // the second source that once silently broke production, so the rule is a
+    // check instead of prose.
+    const toml = read('apps/dashboard/wrangler.toml')
+    expect(toml).not.toMatch(/^\s*\[(env\.[\w-]+\.)?vars\]\s*$/m)
+  })
+})
+
 describe('CLI beta guard (#4329)', () => {
   test('accepts any semver Cargo.toml version, not only 0.1.x', () => {
     const wf = read('.github/workflows/cli-rust-release.yml')
