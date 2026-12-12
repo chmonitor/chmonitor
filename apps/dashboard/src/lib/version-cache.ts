@@ -106,8 +106,29 @@ export class CloudflareKVCache implements VersionCacheAdapter {
     version: ClickHouseVersion,
     ttlSeconds: number
   ): Promise<void> {
+    const key = this.getKey(hostId)
+
+    // Read-before-write: KV writes are the scarce resource on the free plan
+    // (1,000/day), reads are cheap (100k/day). A version only changes on a
+    // server upgrade, so a stored value that already matches means the write
+    // would be a no-op. A failed read must not suppress the write.
+    let unchanged = false
     try {
-      const key = this.getKey(hostId)
+      const stored = (await this.kv.get(key, {
+        type: 'json',
+      })) as ClickHouseVersion | null
+      unchanged = stored?.raw === version.raw
+    } catch (err) {
+      warn('[version-cache] KV read-before-write error:', err)
+    }
+    if (unchanged) {
+      debug(
+        `[version-cache] KV already holds ${version.raw} for host ${hostId}`
+      )
+      return
+    }
+
+    try {
       await this.kv.put(key, JSON.stringify(version), {
         expirationTtl: ttlSeconds,
       })

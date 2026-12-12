@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 
 function createFakeKv() {
   const store = new Map<string, { value: string; expirationTtl?: number }>()
+  const puts: string[] = []
   const kv = {
     get: async (key: string, _options?: { type?: string }) => {
       const entry = store.get(key)
@@ -16,6 +17,7 @@ function createFakeKv() {
       value: string,
       options?: { expirationTtl?: number }
     ) => {
+      puts.push(key)
       store.set(key, { value, expirationTtl: options?.expirationTtl })
     },
     delete: async (key: string) => {
@@ -28,7 +30,7 @@ function createFakeKv() {
       list_complete: true,
     }),
   } as unknown as KVNamespace
-  return { kv, store }
+  return { kv, store, puts }
 }
 
 describe('getTableExistenceCache — Node/self-hosted degradation (issue #2183)', () => {
@@ -60,6 +62,30 @@ describe('getTableExistenceCache — Node/self-hosted degradation (issue #2183)'
       value: 'false',
       expirationTtl: 300,
     })
+  })
+
+  it('skips the write when KV already holds the same value', async () => {
+    const { kv, puts } = createFakeKv()
+    const cache = getTableExistenceCache(kv)
+
+    await cache.set('0:system.backup_log', false, 86400)
+    await cache.set('0:system.backup_log', false, 86400)
+
+    expect(puts).toEqual(['ch-table-exists:0:system.backup_log'])
+  })
+
+  it('writes when the stored value flips', async () => {
+    const { kv, puts } = createFakeKv()
+    const cache = getTableExistenceCache(kv)
+
+    await cache.set('0:system.t', false, 86400)
+    await cache.set('0:system.t', true, 86400)
+
+    expect(puts).toEqual([
+      'ch-table-exists:0:system.t',
+      'ch-table-exists:0:system.t',
+    ])
+    expect(await cache.get('0:system.t')).toBe(true)
   })
 
   it('delete removes one entry; deletePrefix removes only matching keys', async () => {
