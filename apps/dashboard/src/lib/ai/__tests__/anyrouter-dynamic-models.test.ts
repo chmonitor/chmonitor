@@ -21,6 +21,7 @@ import {
   type RankInput,
   rankedToAgentModelEntry,
   rankModelsByUsage,
+  resolveAnyRouterAutoModelId,
   selectMetricsCandidates,
 } from '../anyrouter-dynamic-models'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
@@ -444,6 +445,21 @@ describe('buildAnyRouterDynamicModels (mocked fetch)', () => {
     })
     expect(topUsageId).toBe('anyrouter:popular/tool-model')
     expect(topUsageId).not.toBe('anyrouter:rare/tool-model')
+  })
+
+  test('resolveAnyRouterAutoModelId is null when disabled, with or without a warm cache', async () => {
+    process.env.ANYROUTER_API_KEY = 'test-key'
+    expect(
+      await resolveAnyRouterAutoModelId({
+        fetchImpl: createMockFetch(),
+        forceRefresh: true,
+      })
+    ).toBe('anyrouter:popular/tool-model')
+
+    delete process.env.ANYROUTER_API_KEY
+    // forceRefresh bypasses the cache; the plain call reads the warm one.
+    expect(await resolveAnyRouterAutoModelId({ forceRefresh: true })).toBeNull()
+    expect(await resolveAnyRouterAutoModelId()).toBeNull()
   })
 
   test('list failure throws from build (caller fail-softs)', async () => {
