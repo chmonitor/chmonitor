@@ -336,6 +336,43 @@ describe('data-table column-header controls on touch', () => {
     expect(items).toContain('Copy name')
   })
 
+  // Sorting used to close and re-open the menu on a setTimeout(0) so the
+  // checkmark would refresh. The menu now reads `column.getIsSorted()` on each
+  // render, so the next open shows the new state with no timer left behind.
+  test('a sort click updates the menu without a deferred reopen', async () => {
+    const { act } = await import('react')
+    sorted = false
+    const root = await renderDropdown()
+    const trigger = control(root, 'Column options for query_duration_ms')
+
+    const openMenu = async () => {
+      await act(async () => {
+        trigger.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+    const item = (label: string) =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>('[role="menuitem"]')
+      ).find((el) => el.textContent?.includes(label))
+
+    await openMenu()
+    await act(async () => {
+      item('A → Z')?.click()
+      // Long enough for the old setTimeout(0) reopen to have fired.
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+
+    expect(sorted).toBe('asc')
+    expect(trigger.getAttribute('aria-expanded'), 'menu stays closed').toBe(
+      'false'
+    )
+
+    await openMenu()
+    expect(item('A → Z')?.textContent).toContain('active')
+    expect(item('Z → A')?.textContent).not.toContain('active')
+  })
+
   test('a click on the grip does not toggle the sort', async () => {
     const { act } = await import('react')
     sorted = false

@@ -24,6 +24,11 @@ import {
 import { ChGlyph, curvePath, HullLabel, KeeperGlyph } from './topo-glyphs'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+/** A pointer that is already gone cannot be captured or released. */
+function isPointerCaptureNotFound(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'NotFoundError'
+}
+
 interface TopoCanvasProps {
   model: TopologyModel
   /** Live metrics for the connected (is_local) node, keyed by node id. */
@@ -168,8 +173,8 @@ export const TopoCanvas = memo(function TopoCanvas({
       liveDeltaRef.current = { x: 0, y: 0 }
       try {
         svg.setPointerCapture(e.pointerId)
-      } catch {
-        /* ignore */
+      } catch (error) {
+        if (!isPointerCaptureNotFound(error)) throw error
       }
     },
     [basePos]
@@ -223,10 +228,8 @@ export const TopoCanvas = memo(function TopoCanvas({
       const d = dragRef.current
       const svg = svgRef.current
       if (!d || e.pointerId !== d.pointerId) return
-      try {
-        svg?.releasePointerCapture(e.pointerId)
-      } catch {
-        /* ignore */
+      if (svg?.hasPointerCapture(e.pointerId)) {
+        svg.releasePointerCapture(e.pointerId)
       }
       if (!d.moved) {
         // Pure click — select node (or select nothing for group press).
