@@ -51,6 +51,22 @@ class KVTableExistenceCache implements TableExistenceCacheAdapter {
   async set(key: string, exists: boolean, ttlSeconds: number): Promise<void> {
     if (!this.kv) return
 
+    // Read-before-write: KV writes are the scarce resource on the free plan
+    // (1,000/day), reads are cheap (100k/day). Callers can reach `set` without
+    // a prior L2 read (the batched existence check seeds L2 from L1 misses),
+    // so rewriting an unchanged value is common. A failed read must not
+    // suppress the write.
+    let unchanged = false
+    try {
+      unchanged = (await this.kv.get(kvKey(key), { type: 'json' })) === exists
+    } catch (err) {
+      warn('[table-existence-kv-cache] KV read-before-write error:', err)
+    }
+    if (unchanged) {
+      debug(`[table-existence-kv-cache] KV already holds ${exists} for ${key}`)
+      return
+    }
+
     try {
       await this.kv.put(kvKey(key), JSON.stringify(exists), {
         expirationTtl: ttlSeconds,
