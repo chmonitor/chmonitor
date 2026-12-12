@@ -75,24 +75,27 @@ minify = true
 [observability]
 enabled = true
 
-# NO [triggers] block — deliberate. This account is over the Workers Free
-# 5-crons-per-account budget, so ANY schedules PUT (even `crons = []`) fails
-# after a successful script upload and turns the deploy red (same issue as
-# preview-chmonitor-dash — see apps/dashboard/scripts/patch-wrangler-env.ts).
-# Omitting the key makes wrangler skip the schedules API entirely and leaves
-# the already-attached crons in place.
+# Cron triggers. ONE schedule. The account was pruned on 2026-12-12 (the
+# dashboard and preview crons were deleted; hooks keeps only this one), leaving
+# the account at 4 of the Workers Free 5-crons-per-account budget (the rest
+# belong to other Workers). A second cron needs a free slot first: a schedules
+# PUT over the cap fails after a successful upload and turns the deploy red.
 #
-# The scheduled() handler no longer routes on cron strings: every tick runs
-# the ops sweep, and the daily digest (00:30 UTC tick) / weekly report
-# (Monday 01:00 UTC tick) dispatch off `event.scheduledTime` — see
-# OPS_SWEEP_CRON / isDailyTick / isWeeklyTick in src/index.ts. If the account
-# ever regains cron budget, re-attach `[triggers] crons = ["*/15 * * * *"]`.
+# The scheduled() handler does not route on cron strings: every tick runs the
+# ops sweep, and the daily digest (00:30 UTC tick) / weekly report (Monday
+# 01:00 UTC tick) dispatch off `event.scheduledTime` — see OPS_SWEEP_CRON /
+# isDailyTick / isWeeklyTick in src/index.ts.
 #
 # This one timer also drives the dashboard's cron jobs: src/dash-cron.ts calls
 # dash.chmonitor.dev/api/cron/{health-sweep,retention-prune,weekly-report,
 # monthly-report} with `Authorization: Bearer $CRON_SECRET` (set the same value
-# as the dashboard's CRON_SECRET; unset = skipped). The dashboard's own four
-# crons can then be detached.
+# as the dashboard's CRON_SECRET; unset = skipped). The dashboard declares no
+# crons of its own.
+#
+# One trigger only. The scheduled() handler runs everything per tick and
+# dispatches the daily/weekly work off event.scheduledTime.
+[triggers]
+crons = ["*/15 * * * *"]
 
 # Custom domain — auto-provisions the hooks.chmonitor.dev DNS record on the
 # managed zone (same pattern as the dashboard's dash.chmonitor.dev). The
@@ -129,8 +132,8 @@ id = "a1d9bd2c4377493eac5b5d4ad04dcc34"
 # ─────────────────────────────────────────────────────────────────────────────
 [env.preview]
 name = "preview-chmonitor-hooks"
-# No [env.preview.triggers] either — see the top-level note: any schedules
-# PUT (including an empty one) fails on this account.
+# No [env.preview.triggers] — triggers are not inherited by environments, and
+# the preview worker does not need the sweep.
 
 [[env.preview.d1_databases]]
 binding = "CHM_CLOUD_D1"
