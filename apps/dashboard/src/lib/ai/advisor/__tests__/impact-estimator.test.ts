@@ -1,4 +1,3 @@
-// @ts-nocheck — test file, only runs under bun:test
 //
 // The pure estimate math (estimateBytesSaved / summarizeImpact) moved to
 // @chm/query-advisor-core and is tested there (packages/query-advisor-core/

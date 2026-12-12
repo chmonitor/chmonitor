@@ -56,11 +56,9 @@ function SlotSource({
     { refreshInterval: 30_000 }
   )
   const slots = data?.slotData
-  const key = slots?.length ?? -1
-  // biome-ignore lint/correctness/useExhaustiveDependencies: slots tracked via key
   useEffect(() => {
     if (slots) onSlots(peer, slots)
-  }, [peer, key, onSlots])
+  }, [peer, slots, onSlots])
   return null
 }
 
@@ -71,11 +69,7 @@ export function SlotHealthTable({ peers }: { peers: PeerListItem[] }) {
   const pgPeers = peers.filter((p) => normalizeDbType(p.type) === 'POSTGRES')
 
   const onSlots = useCallback((peer: string, slots: SlotInfo[]) => {
-    setByPeer((prev) => {
-      const cur = prev[peer]
-      if (cur && cur.length === slots.length) return prev
-      return { ...prev, [peer]: slots }
-    })
+    setByPeer((prev) => ({ ...prev, [peer]: slots }))
   }, [])
 
   if (pgPeers.length === 0) return null
