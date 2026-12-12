@@ -1,5 +1,9 @@
 # 42 — Kafka Consumer Control (gated pause/resume/offset via SSRF-guarded broker admin proxy)
 
+> **Status (2026-12-09, at `3e7e48dda`)**: 🔶 HELD. Re-checked: broker-admin
+> operations are not implementable within the current architecture as specced —
+> this needs a redesign, not a go/no-go. PR #2259 was closed unmerged.
+
 > **Executor instructions**: Follow this plan step by step. Run every verification
 > command and confirm the expected result before moving on. If a STOP condition
 > occurs, stop and report — do not improvise. When done, update this plan's status

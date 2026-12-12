@@ -1,5 +1,10 @@
 # 65 — Live demo (embedded, public read-only)
 
+> **Status (2026-12-09, at `3e7e48dda`)**: ⏳ BLOCKED on infrastructure.
+> Re-checked: the plan needs a public read-only ClickHouse endpoint with broad
+> `system.*` grants; plan 66 shipped only a limited onboarding preset. Do not
+> execute without maintainer sign-off.
+
 ## Kickoff prompt
 
 ```text
