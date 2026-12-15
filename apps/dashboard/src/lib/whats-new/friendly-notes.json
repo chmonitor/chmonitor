@@ -154,22 +154,29 @@
     {
       "version": "0.3.14",
       "date": "2026-12-15",
-      "summary": "Enhanced functionality allows users to forward dashboard cron jobs more efficiently, streamlining operations. This release also optimizes the performance of the key-value cache and refines the user interface for better usability, improved sidebar badge and tab spacing for a cleaner interface, and forward dashboard cron jobs from a single */15 timer for improved scheduling efficiency",
+      "summary": "One cron timer, fewer key-value writes, and a tidier sidebar.",
       "bullets": [
-        "Enhanced functionality allows users to forward dashboard cron jobs more efficiently, streamlining operations. This release also optimizes the performance of the key-value cache and refines the user interface for better usability.",
-        "Improved sidebar badge and tab spacing for a cleaner interface.",
-        "Forward dashboard cron jobs from a single */15 timer for improved scheduling efficiency."
+        "Dashboard cron jobs are forwarded from one */15 timer instead of several schedules.",
+        "The table cache and health probes write less to the key-value store, which cuts free-plan usage.",
+        "The version and table-existence caches skip writes when nothing changed.",
+        "The sidebar badge is separated from the chevron.",
+        "Tab padding is tighter, so labels take less room."
       ],
       "screenshots": []
     },
     {
       "version": "0.3.13",
       "date": "2026-12-10",
-      "summary": "**With the release of v0.3.13, users can now easily share, view, and import saved dashboards, enhancing collaboration and efficiency. The insights feature allows browsing through stored weekly reports, providing valuable analytics at your fingertips. Improvements in performance and various fixes ensure a smoother dashboard experience.**, enable browsing of stored weekly reports in the insights section, and introduce functionality to share, view, and import saved dashboards",
+      "summary": "Shareable saved dashboards, stored weekly reports in Insights, and safer alerts and agent output.",
       "bullets": [
-        "**With the release of v0.3.13, users can now easily share, view, and import saved dashboards, enhancing collaboration and efficiency. The insights feature allows browsing through stored weekly reports, providing valuable analytics at your fingertips. Improvements in performance and various fixes ensure a smoother dashboard experience.**.",
-        "Enable browsing of stored weekly reports in the insights section.",
-        "Introduce functionality to share, view, and import saved dashboards."
+        "Share, view and import saved dashboards.",
+        "Browse stored weekly reports in Insights.",
+        "Notification limits, digest and log alert levels are saved as instance settings, and Save stays disabled while limits are invalid or still loading.",
+        "Alerting and webhook secrets are encrypted at rest.",
+        "Connection sessions are bound to the user who created them.",
+        "The AI agent treats tool output as untrusted data.",
+        "Query configs can be exported as packs, and each one declares the minimum dashboard version it needs.",
+        "Faster loading from batched alert queries, parallel mention parsing and a row cap on the generic data endpoint."
       ],
       "screenshots": []
     },
