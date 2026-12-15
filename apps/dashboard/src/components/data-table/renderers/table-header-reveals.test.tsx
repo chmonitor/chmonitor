@@ -363,7 +363,7 @@ describe('data-table column-header controls on touch', () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
     })
 
-    expect(sorted).toBe('asc')
+    expect<false | 'asc' | 'desc'>(sorted).toBe('asc')
     expect(trigger.getAttribute('aria-expanded'), 'menu stays closed').toBe(
       'false'
     )
