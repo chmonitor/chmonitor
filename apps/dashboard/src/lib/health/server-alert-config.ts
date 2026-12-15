@@ -1,3 +1,14 @@
+/**
+ * Server-side alert configuration, resolved from environment variables.
+ *
+ * Channel configs are exposed as companion functions (e.g.
+ * {@link getServerEmailConfig}, {@link getServerOpsgenieConfig}) rather than
+ * folded into {@link getServerAlertConfig}'s return value: that value keeps its
+ * exact {@link AlertSettings} shape, shared with the client's localStorage
+ * settings and asserted deeply by its tests, and channel secrets must never
+ * round-trip through it.
+ */
+
 import type { AlertRuleThresholds } from '@/lib/alerting/rule-registry'
 import type { EmailConfig } from './adapters/email'
 import type {
@@ -91,11 +102,6 @@ export function getServerAlertConfig(): AlertSettings {
  * NOT part of the returned {@link EmailConfig} — it stays in
  * `HEALTH_ALERT_EMAIL_PROVIDER_URL` and is resolved by the dispatch layer that
  * actually sends the email, mirroring how `buildEmailBody` stays pure.
- *
- * NOTE: exposed as a companion function rather than folded into
- * {@link getServerAlertConfig}'s return value so that function keeps its exact
- * {@link AlertSettings} shape (its unit tests assert the object deeply) —
- * exactly as {@link getServerThresholdOverrides} is a companion today.
  */
 export function getServerEmailConfig(): EmailConfig | null {
   // Optional flag: only an explicit false-like value disables; the checks
@@ -154,10 +160,6 @@ const CHANNEL_ENV_PREFIX: Partial<Record<AlertChannelId, string>> = {
  * turns the whole sweep on/off. For channels that already have a presence gate
  * (e.g. `HEALTH_ALERT_EMAIL_ENABLED` — the master email enable), a `false` here
  * simply agrees with that gate.
- *
- * NOTE: a companion function (like {@link getServerThresholdOverrides}) rather
- * than folded into {@link getServerAlertConfig}'s return value, whose exact
- * {@link AlertSettings} shape is asserted deeply by its tests.
  */
 export function getServerChannelSettings(): ChannelSettingsMap {
   const out: ChannelSettingsMap = {}
@@ -214,10 +216,6 @@ function parseThresholdEnv(value: string | undefined): number | null {
  *
  * Returned as a partial map keyed by rule id — only rules with at least one
  * override present appear. Callers merge these onto each rule's `defaults`.
- *
- * NOTE: exposed as a companion function rather than folded into
- * {@link getServerAlertConfig}'s return value so that function keeps its exact
- * {@link AlertSettings} shape (its unit tests assert the object deeply).
  */
 export function getServerThresholdOverrides(
   ruleIds: readonly string[]
@@ -253,13 +251,6 @@ export interface ServerOpsgenieConfig {
  *
  * Returns null when no API key is configured — Opsgenie delivery is opt-in
  * and fails open (no key ⇒ the sweep skips the Opsgenie dispatch entirely).
- *
- * NOTE: exposed as a companion function (matching
- * {@link getServerThresholdOverrides}) rather than folded into
- * {@link getServerAlertConfig}'s return value — that shape is shared with the
- * client's localStorage settings and asserted deeply by its tests, and an
- * Opsgenie API key is a server-only secret that must never round-trip
- * through it.
  */
 export function getServerOpsgenieConfig(): ServerOpsgenieConfig | null {
   const apiKey = process.env.HEALTH_ALERT_OPSGENIE_API_KEY?.trim() || ''
@@ -287,12 +278,6 @@ export interface ServerTelegramConfig {
  * fails open (either value missing ⇒ the sweep skips the Telegram dispatch
  * entirely). This is the global fallback used when no per-rule/per-host
  * Telegram route matches, mirroring the PagerDuty routing-key fallback (#2655).
- *
- * NOTE: exposed as a companion function (matching
- * {@link getServerOpsgenieConfig}) rather than folded into
- * {@link getServerAlertConfig}'s return value — that shape is shared with the
- * client's localStorage settings and asserted deeply by its tests, and the bot
- * token is a server-only secret that must never round-trip through it.
  */
 export function getServerTelegramConfig(): ServerTelegramConfig | null {
   const botToken = process.env.HEALTH_ALERT_TELEGRAM_BOT_TOKEN?.trim() || ''
@@ -319,12 +304,6 @@ export interface ServerNtfyConfig {
  * fails open (no URL ⇒ the sweep skips the ntfy dispatch entirely). This is the
  * global fallback used when no per-rule/per-host ntfy route matches, mirroring
  * the Telegram fallback (#2655).
- *
- * NOTE: exposed as a companion function (matching {@link getServerTelegramConfig})
- * rather than folded into {@link getServerAlertConfig}'s return value — that
- * shape is shared with the client's localStorage settings and asserted deeply
- * by its tests, and the ntfy token is a server-only secret that must never
- * round-trip through it.
  */
 export function getServerNtfyConfig(): ServerNtfyConfig | null {
   const url = process.env.HEALTH_ALERT_NTFY_URL?.trim() || ''
@@ -422,12 +401,6 @@ export interface ServerTwilioConfig {
  * `HEALTH_ALERT_TWILIO_MIN_SEVERITY=warning` (per issue #2668; a generic
  * per-channel severity setting for every channel is tracked separately in
  * #2661).
- *
- * NOTE: exposed as a companion function (matching {@link getServerTelegramConfig})
- * rather than folded into {@link getServerAlertConfig}'s return value — that
- * shape is shared with the client's localStorage settings and asserted deeply
- * by its tests, and the Twilio auth token is a server-only secret that must
- * never round-trip through it.
  */
 export function getServerTwilioConfig(): ServerTwilioConfig | null {
   const accountSid = process.env.HEALTH_ALERT_TWILIO_ACCOUNT_SID?.trim() || ''
@@ -462,12 +435,6 @@ export interface ServerPushoverConfig {
  * fails open (either value missing ⇒ the sweep skips the Pushover dispatch
  * entirely). This is the global fallback used when no per-rule/per-host
  * Pushover route matches, mirroring the Telegram fallback (#2655, #2659).
- *
- * NOTE: exposed as a companion function (matching
- * {@link getServerTelegramConfig}) rather than folded into
- * {@link getServerAlertConfig}'s return value — that shape is shared with the
- * client's localStorage settings and asserted deeply by its tests, and the
- * app token is a server-only secret that must never round-trip through it.
  */
 export function getServerPushoverConfig(): ServerPushoverConfig | null {
   const token = process.env.HEALTH_ALERT_PUSHOVER_TOKEN?.trim() || ''
