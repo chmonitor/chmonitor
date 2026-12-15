@@ -1,6 +1,3 @@
-// @ts-nocheck — AI SDK generics (ToolLoopAgent / MockLanguageModelV3) are not
-// worth fighting in test code; matches the convention in the sibling
-// `scenarios.test.ts` / `clickhouse-agent.test.ts`.
 /**
  * Regression tests for `createAgentStreamResponse` (POST /api/v1/agent):
  *
@@ -50,6 +47,9 @@ const { createAgentStreamResponse } = await import(
 )
 const { ToolLoopAgent, isStepCount, tool } = await import('ai')
 const { z } = await import('zod')
+
+/** The production agent type; a one-tool mock agent is cast to it at the call site. */
+type StreamAgent = Parameters<typeof createAgentStreamResponse>[0]['agent']
 
 const STREAM_USAGE = { inputTokens: 5, outputTokens: 5, totalTokens: 10 }
 
@@ -259,7 +259,7 @@ describe('createAgentStreamResponse — error surfacing', () => {
     const failingTool = tool({
       description: 'Always fails, for testing error surfacing.',
       inputSchema: z.object({}),
-      execute: async () => {
+      execute: async (): Promise<string> => {
         throw new Error('ClickHouse connection refused: too many connections')
       },
     })
@@ -286,7 +286,7 @@ describe('createAgentStreamResponse — error surfacing', () => {
 
     const response = createAgentStreamResponse({
       ...baseStreamOptions(),
-      agent,
+      agent: agent as unknown as StreamAgent,
       mcpCloseAll: null,
       uiMessages,
     })
@@ -313,7 +313,7 @@ describe('createAgentStreamResponse — error surfacing', () => {
     const failingTool = tool({
       description: 'Fails with a message that echoes a credential.',
       inputSchema: z.object({}),
-      execute: async () => {
+      execute: async (): Promise<string> => {
         throw new Error(
           `Upstream call failed: Authorization: Bearer ${secretKey}`
         )
@@ -342,7 +342,7 @@ describe('createAgentStreamResponse — error surfacing', () => {
 
     const response = createAgentStreamResponse({
       ...baseStreamOptions(),
-      agent,
+      agent: agent as unknown as StreamAgent,
       mcpCloseAll: null,
       uiMessages,
       byokApiKey: secretKey,

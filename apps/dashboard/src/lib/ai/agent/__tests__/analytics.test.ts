@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { AgentUsageStats } from '../analytics'
 
 import {
@@ -23,6 +22,30 @@ const makeUsage = (
   ...overrides,
 })
 
+/** A `LanguageModelUsage` step with the required detail objects filled in. */
+const makeModelUsage = (
+  inputTokens: number,
+  outputTokens: number,
+  details: {
+    cacheReadTokens?: number
+    cacheWriteTokens?: number
+    reasoningTokens?: number
+  } = {}
+) => ({
+  inputTokens,
+  outputTokens,
+  totalTokens: inputTokens + outputTokens,
+  inputTokenDetails: {
+    noCacheTokens: undefined,
+    cacheReadTokens: details.cacheReadTokens,
+    cacheWriteTokens: details.cacheWriteTokens,
+  },
+  outputTokenDetails: {
+    textTokens: undefined,
+    reasoningTokens: details.reasoningTokens,
+  },
+})
+
 describe('aggregateUsage', () => {
   test('returns zeros for empty steps array', () => {
     const result = aggregateUsage([])
@@ -34,10 +57,7 @@ describe('aggregateUsage', () => {
   })
 
   test('sums usage across multiple steps', () => {
-    const steps = [
-      { inputTokens: 100, outputTokens: 50, totalTokens: 150 },
-      { inputTokens: 200, outputTokens: 100, totalTokens: 300 },
-    ]
+    const steps = [makeModelUsage(100, 50), makeModelUsage(200, 100)]
     const result = aggregateUsage(steps)
     expect(result.totalInputTokens).toBe(300)
     expect(result.totalOutputTokens).toBe(150)
@@ -58,13 +78,11 @@ describe('aggregateUsage', () => {
 
   test('aggregates cache and reasoning tokens', () => {
     const steps = [
-      {
-        inputTokens: 1000,
-        outputTokens: 500,
-        totalTokens: 1500,
-        inputTokenDetails: { cacheReadTokens: 200, cacheWriteTokens: 100 },
-        outputTokenDetails: { reasoningTokens: 300 },
-      },
+      makeModelUsage(1000, 500, {
+        cacheReadTokens: 200,
+        cacheWriteTokens: 100,
+        reasoningTokens: 300,
+      }),
     ]
     const result = aggregateUsage(steps)
     expect(result.cacheReadTokens).toBe(200)
@@ -162,7 +180,7 @@ describe('estimateCost', () => {
 
 describe('aggregateUsageWithCost', () => {
   test('combines aggregation and cost estimation', () => {
-    const steps = [{ inputTokens: 1000, outputTokens: 500, totalTokens: 1500 }]
+    const steps = [makeModelUsage(1000, 500)]
     const result = aggregateUsageWithCost(steps, 'openai/gpt-4o')
     expect(result.totalInputTokens).toBe(1000)
     expect(result.totalOutputTokens).toBe(500)
@@ -170,13 +188,13 @@ describe('aggregateUsageWithCost', () => {
   })
 
   test('returns null cost for unknown model', () => {
-    const steps = [{ inputTokens: 1000, outputTokens: 500, totalTokens: 1500 }]
+    const steps = [makeModelUsage(1000, 500)]
     const result = aggregateUsageWithCost(steps, 'unknown/model')
     expect(result.estimatedCostUsd).toBeNull()
   })
 
   test('returns 0 cost for free model', () => {
-    const steps = [{ inputTokens: 1000, outputTokens: 500, totalTokens: 1500 }]
+    const steps = [makeModelUsage(1000, 500)]
     const result = aggregateUsageWithCost(steps, 'openrouter/free')
     expect(result.estimatedCostUsd).toBe(0)
   })

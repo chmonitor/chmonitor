@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { describe, expect, mock, test } from 'bun:test'
 import { MockLanguageModelV3 } from 'ai/test'
 

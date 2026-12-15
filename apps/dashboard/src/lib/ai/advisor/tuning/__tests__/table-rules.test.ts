@@ -1,5 +1,3 @@
-// @ts-nocheck — test file, only runs under bun:test
-
 import type { ClusterContext, TableProfile } from '../types'
 
 import {

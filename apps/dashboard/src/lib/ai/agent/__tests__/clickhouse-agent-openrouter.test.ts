@@ -1,11 +1,12 @@
-// @ts-nocheck
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 
 const openRouterChatMock = mock(() => ({ provider: 'openrouter-chat-model' }))
 const openAIChatMock = mock(() => ({ provider: 'openai-chat-model' }))
 const createOpenAIOptions: Array<Record<string, unknown>> = []
 
-const anyrouterModelMock = mock(() => ({ provider: 'anyrouter-chat-model' }))
+const anyrouterModelMock = mock((_modelId: string) => ({
+  provider: 'anyrouter-chat-model',
+}))
 const createAnyRouterOptions: Array<Record<string, unknown>> = []
 
 mock.module('server-only', () => ({}))
@@ -89,7 +90,6 @@ describe('createClickHouseAgent OpenRouter model resolution', () => {
     createClickHouseAgent({
       hostId: 0,
       model: 'openrouter/free',
-      baseURL: 'https://openrouter.ai/api/v1',
       apiKey: 'test-key',
     })
 

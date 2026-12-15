@@ -1,5 +1,3 @@
-// @ts-nocheck — AI SDK generics (ToolLoopAgent / MockLanguageModelV3) are not
-// worth fighting in test code; same convention as scenarios.test.ts.
 /**
  * The connection binding must survive the REAL agent pipeline
  * (`createClickHouseAgent` → filterTools → withCachedInputSchemas →
@@ -89,13 +87,13 @@ async function runQueryTurn(conn: ReturnType<typeof binding>) {
             input: JSON.stringify({ sql: 'SELECT 1' }),
           },
         ],
-        finishReason: 'tool-calls',
+        finishReason: { unified: 'tool-calls', raw: 'tool-calls' },
         usage: USAGE,
         warnings: [],
       },
       {
         content: [{ type: 'text', text: 'done' }],
-        finishReason: 'stop',
+        finishReason: { unified: 'stop', raw: 'stop' },
         usage: USAGE,
         warnings: [],
       },
@@ -122,11 +120,11 @@ describe('connection binding through the real agent', () => {
     const a = await runQueryTurn(binding('user_a', 'https://a.example.com'))
     const b = await runQueryTurn(binding('user_b', 'https://b.example.com'))
 
-    expect(a.toolResults[0].toolName).toBe('query')
-    expect(JSON.stringify(a.toolResults[0].output)).toContain(
+    expect(a.toolResults[0]!.toolName).toBe('query')
+    expect(JSON.stringify(a.toolResults[0]!.output)).toContain(
       'https://a.example.com'
     )
-    expect(JSON.stringify(b.toolResults[0].output)).toContain(
+    expect(JSON.stringify(b.toolResults[0]!.output)).toContain(
       'https://b.example.com'
     )
     expect(connectionQueries).toEqual([
@@ -144,7 +142,7 @@ describe('query-config tools on a user connection', () => {
       -1000,
       false,
       binding('user_a', 'https://a.example.com')
-    ) as Record<string, { execute: Exec }>
+    ) as unknown as Record<string, { execute: Exec }>
 
   test('list_slow_query_patterns uses the connection table executor', async () => {
     const rows = await tools().list_slow_query_patterns.execute({})

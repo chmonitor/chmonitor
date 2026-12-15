@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { describe, expect, mock, test } from 'bun:test'
 
 // Mock server-only to allow importing server modules in test environment
@@ -60,7 +59,6 @@ describe('createClickHouseAgent', () => {
   test('creates agent with custom baseURL', () => {
     const agent = createClickHouseAgent({
       hostId: 0,
-      baseURL: 'https://custom-api.example.com',
     })
 
     expect(agent).toBeDefined()
@@ -80,7 +78,6 @@ describe('createClickHouseAgent', () => {
       hostId: 1,
       model: 'openrouter/free',
       apiKey: 'custom-key',
-      baseURL: 'https://openrouter.ai/api/v1',
       maxSteps: 20,
     })
 
@@ -149,7 +146,6 @@ describe('createClickHouseAgent error handling', () => {
 
     const agent = createClickHouseAgent({
       hostId: 0,
-      baseURL: undefined,
     })
 
     expect(agent).toBeDefined()

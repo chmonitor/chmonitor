@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface UseRefreshTimerOptions {
   interval?: number
@@ -43,7 +43,7 @@ export function useRefreshTimer({
     setIsPaused(false)
   }
 
-  const triggerRefresh = () => {
+  const triggerRefresh = useCallback(() => {
     if (isRefreshingRef.current) return
 
     isRefreshingRef.current = true
@@ -52,7 +52,7 @@ export function useRefreshTimer({
     setTimeout(() => {
       isRefreshingRef.current = false
     }, 1000)
-  }
+  }, [onRefresh])
 
   useEffect(() => {
     setRemaining(Math.floor(intervalMs / 1000))
@@ -70,21 +70,7 @@ export function useRefreshTimer({
       const elapsed = now - lastTime
 
       if (elapsed >= TICK_RATE) {
-        setRemaining((prev) => {
-          const next = prev - 1
-
-          if (next <= 0) {
-            // Use setTimeout to avoid state update during render
-            setTimeout(() => {
-              triggerRefresh()
-              setRemaining(initialSeconds)
-            }, 0)
-            return 0
-          }
-
-          return next
-        })
-
+        setRemaining((prev) => Math.max(prev - 1, 0))
         lastTime = now
       }
 
@@ -98,8 +84,16 @@ export function useRefreshTimer({
         cancelAnimationFrame(animationFrameRef.current)
       }
     }
-    // biome-ignore lint/correctness/useExhaustiveDependencies: React Compiler stabilizes triggerRefresh; dependency kept for correctness without the compiler.
-  }, [enabled, isPaused, initialSeconds, triggerRefresh])
+  }, [enabled, isPaused])
+
+  // The tick only counts down; the refresh fires here once the countdown
+  // reaches zero, then restarts it. Keeping the side effect out of the state
+  // updater makes the updater pure (safe under StrictMode/concurrent renders).
+  useEffect(() => {
+    if (remaining !== 0) return
+    triggerRefresh()
+    setRemaining(initialSeconds)
+  }, [remaining, initialSeconds, triggerRefresh])
 
   const progress = enabled ? (initialSeconds - remaining) / initialSeconds : 0
 

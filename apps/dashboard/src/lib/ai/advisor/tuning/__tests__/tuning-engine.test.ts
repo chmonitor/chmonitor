@@ -1,5 +1,3 @@
-// @ts-nocheck — test file, only runs under bun:test
-
 import type { TuningFinding } from '../types'
 
 import { rankFindings } from '../tuning-engine'

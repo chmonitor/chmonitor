@@ -1,4 +1,3 @@
-// @ts-nocheck — test file, only runs under bun:test
 import { describe, expect, mock, test } from 'bun:test'
 
 // bun test runs with --isolate (see apps/dashboard/package.json), so
