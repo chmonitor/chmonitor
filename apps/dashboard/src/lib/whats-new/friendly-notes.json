@@ -152,6 +152,16 @@
       ]
     },
     {
+      "version": "0.3.15",
+      "date": "2026-12-15",
+      "summary": "In this release, users benefit from various improvements and fixes to enhance the experience while using the **chmonitor** dashboard. Notable updates streamline functionality and address previous issues for a smoother operation and improved dashboard performance and reliability",
+      "bullets": [
+        "In this release, users benefit from various improvements and fixes to enhance the experience while using the **chmonitor** dashboard. Notable updates streamline functionality and address previous issues for a smoother operation.",
+        "Improved dashboard performance and reliability."
+      ],
+      "screenshots": []
+    },
+    {
       "version": "0.3.14",
       "date": "2026-12-15",
       "summary": "One cron timer, fewer key-value writes, and a tidier sidebar.",
