@@ -1,5 +1,9 @@
 # 23 — RBAC roles for Enterprise (viewer / operator / admin)
 
+> **Status (2026-12-09, at `3e7e48dda`)**: ⏳ BLOCKED on a product decision.
+> Re-checked: `lib/rbac` is still community all-access and the enterprise edition
+> surface is unchanged. Do not execute without maintainer sign-off.
+
 ## Kickoff prompt
 
 ```text

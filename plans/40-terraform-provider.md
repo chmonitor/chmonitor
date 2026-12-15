@@ -1,5 +1,9 @@
 # 40 — Terraform provider
 
+> **Status (2026-12-09, at `3e7e48dda`)**: ⏳ BLOCKED on a product/toolchain
+> decision. Re-checked: no `terraform-provider-chmonitor/` exists; this
+> bootstraps a new Go package. Do not execute without maintainer sign-off.
+
 ## Kickoff prompt
 
 ```text

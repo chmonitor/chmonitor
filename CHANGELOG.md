@@ -5,6 +5,24 @@ entries are generated automatically by [release-please](.github/workflows/releas
 from conventional commits; the `## [Unreleased]` section (when present) is a
 human-curated preview of the next release.
 
+## [0.3.14](https://github.com/chmonitor/chmonitor/compare/v0.3.13...v0.3.14) (2026-12-12)
+
+
+### ✨ Features
+
+* **cloud-hooks:** forward dashboard cron jobs from the single */15 timer ([#4514](https://github.com/chmonitor/chmonitor/issues/4514)) ([13fb112](https://github.com/chmonitor/chmonitor/commit/13fb112425fba1708f1208195f3f50230186f13e))
+
+
+### 🐛 Bug Fixes
+
+* **kv:** cut free-plan KV writes from the table cache and health probes ([#4515](https://github.com/chmonitor/chmonitor/issues/4515)) ([8231301](https://github.com/chmonitor/chmonitor/commit/82313010dc13a9de7326a34d4ada0954c1f1a512))
+* **ui:** separate the sidebar badge from the chevron and tighten tab padding ([#4511](https://github.com/chmonitor/chmonitor/issues/4511)) ([726bd1d](https://github.com/chmonitor/chmonitor/commit/726bd1d6aef513e22687b3e697423ed52ef600f7))
+
+
+### ⚡ Performance
+
+* **kv:** skip unchanged writes in the version and table-existence KV caches ([#4518](https://github.com/chmonitor/chmonitor/issues/4518)) ([e3b92cd](https://github.com/chmonitor/chmonitor/commit/e3b92cde105312db5870173cac54cd6caa124f74))
+
 ## [0.3.13](https://github.com/chmonitor/chmonitor/compare/v0.3.12...v0.3.13) (2026-12-10)
 
 

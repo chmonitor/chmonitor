@@ -152,6 +152,35 @@
       ]
     },
     {
+      "version": "0.3.14",
+      "date": "2026-12-15",
+      "summary": "One cron timer, fewer key-value writes, and a tidier sidebar.",
+      "bullets": [
+        "Dashboard cron jobs are forwarded from one */15 timer instead of several schedules.",
+        "The table cache and health probes write less to the key-value store, which cuts free-plan usage.",
+        "The version and table-existence caches skip writes when nothing changed.",
+        "The sidebar badge is separated from the chevron.",
+        "Tab padding is tighter, so labels take less room."
+      ],
+      "screenshots": []
+    },
+    {
+      "version": "0.3.13",
+      "date": "2026-12-10",
+      "summary": "Shareable saved dashboards, stored weekly reports in Insights, and safer alerts and agent output.",
+      "bullets": [
+        "Share, view and import saved dashboards.",
+        "Browse stored weekly reports in Insights.",
+        "Notification limits, digest and log alert levels are saved as instance settings, and Save stays disabled while limits are invalid or still loading.",
+        "Alerting and webhook secrets are encrypted at rest.",
+        "Connection sessions are bound to the user who created them.",
+        "The AI agent treats tool output as untrusted data.",
+        "Query configs can be exported as packs, and each one declares the minimum dashboard version it needs.",
+        "Faster loading from batched alert queries, parallel mention parsing and a row cap on the generic data endpoint."
+      ],
+      "screenshots": []
+    },
+    {
       "version": "0.3.12",
       "date": "2026-12-03",
       "summary": "Quieter alerts, Slack-native messages, and a log level you can choose.",
