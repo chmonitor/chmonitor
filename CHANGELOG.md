@@ -5,6 +5,13 @@ entries are generated automatically by [release-please](.github/workflows/releas
 from conventional commits; the `## [Unreleased]` section (when present) is a
 human-curated preview of the next release.
 
+## [0.3.15](https://github.com/chmonitor/chmonitor/compare/v0.3.14...v0.3.15) (2026-12-15)
+
+
+### 🐛 Bug Fixes
+
+* **dashboard:** small code-shape fixes from the comment audit ([#4523](https://github.com/chmonitor/chmonitor/issues/4523)) ([824da44](https://github.com/chmonitor/chmonitor/commit/824da446f760b0f1dfe60aef033251462da1ec1e))
+
 ## [0.3.14](https://github.com/chmonitor/chmonitor/compare/v0.3.13...v0.3.14) (2026-12-12)
 
 
