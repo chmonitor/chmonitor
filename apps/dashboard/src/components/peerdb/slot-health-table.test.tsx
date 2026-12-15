@@ -40,6 +40,7 @@ beforeAll(() => {
 
 afterAll(async () => {
   await GlobalRegistrator.unregister()
+  mock.restore()
 })
 
 afterEach(() => {
