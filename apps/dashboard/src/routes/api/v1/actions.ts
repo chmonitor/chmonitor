@@ -5,50 +5,19 @@
  * Executes ClickHouse actions: killQuery, optimizeTable, querySettings.
  */
 
-import { z } from 'zod'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { env } from 'cloudflare:workers'
 import { fetchData } from '@chm/clickhouse-client'
 import { ErrorLogger, log } from '@chm/logger'
 import { sanitizeClickHouseError } from '@/lib/api/error-handler/sanitize-error'
+import { type Action, ActionSchema } from '@/lib/api/schemas'
 import { bridgeClickHouseEnv } from '@/lib/api/server-env'
 import { quoteTableIdentifier } from '@/lib/api/shared/sql-identifier'
 import { parseHostIdParam } from '@/lib/api/shared/validators/host-id'
 import { isDemoHostBlockedForRequest } from '@/lib/cloud/reject-demo-host'
 import { ACTIONS_FEATURE_PERMISSION } from '@/lib/feature-permissions/permissions'
 import { authorizeFeatureRequest } from '@/lib/feature-permissions/server'
-
-// --- Inline ActionSchema (not yet ported to TSR lib/api/schemas) ---
-
-const KillQueryActionSchema = z.object({
-  action: z.literal('killQuery'),
-  params: z.object({
-    queryId: z.string().min(1, 'queryId must not be empty'),
-  }),
-})
-
-const OptimizeTableActionSchema = z.object({
-  action: z.literal('optimizeTable'),
-  params: z.object({
-    table: z.string().min(1, 'table must not be empty'),
-  }),
-})
-
-const QuerySettingsActionSchema = z.object({
-  action: z.literal('querySettings'),
-  params: z.object({
-    queryId: z.string().min(1, 'queryId must not be empty'),
-  }),
-})
-
-const ActionSchema = z.discriminatedUnion('action', [
-  KillQueryActionSchema,
-  OptimizeTableActionSchema,
-  QuerySettingsActionSchema,
-])
-
-type Action = z.infer<typeof ActionSchema>
 
 /**
  * Valid SQL identifier pattern for table names.

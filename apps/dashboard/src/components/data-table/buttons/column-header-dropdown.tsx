@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import type { Header } from '@tanstack/react-table'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -27,30 +27,19 @@ export const ColumnHeaderDropdown = function ColumnHeaderDropdown({
 }: ColumnHeaderDropdownProps) {
   const [copied, setCopied] = useState(false)
   const [open, setOpen] = useState(false)
-  const reopenTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  useEffect(() => {
-    return () => clearTimeout(reopenTimeoutRef.current)
-  }, [])
 
   const column = header.column
   const canSort = column.getCanSort()
-
-  // Close and re-open dropdown to force re-render with new sort
-  const reopenDropdown = () => {
-    setOpen(false)
-    clearTimeout(reopenTimeoutRef.current)
-    reopenTimeoutRef.current = setTimeout(() => setOpen(true), 0)
-  }
+  // Read once per render: the table re-renders the header on a sort change, so
+  // the menu content follows without a manual reopen.
+  const sorted = column.getIsSorted()
 
   const handleSortAsc = (_e: React.MouseEvent) => {
     column.toggleSorting(false)
-    reopenDropdown()
   }
 
   const handleSortDesc = (_e: React.MouseEvent) => {
     column.toggleSorting(true)
-    reopenDropdown()
   }
 
   const handleResetSort = (e: React.MouseEvent) => {
@@ -102,7 +91,7 @@ export const ColumnHeaderDropdown = function ColumnHeaderDropdown({
           <>
             <DropdownMenuItem onClick={handleSortAsc}>
               <SortAscIcon className="mr-2 size-3.5" />A → Z
-              {column.getIsSorted() === 'asc' && (
+              {sorted === 'asc' && (
                 <>
                   <span className="ml-auto text-xs" aria-hidden="true">
                     ✓
@@ -113,7 +102,7 @@ export const ColumnHeaderDropdown = function ColumnHeaderDropdown({
             </DropdownMenuItem>
             <DropdownMenuItem onClick={handleSortDesc}>
               <SortDescIcon className="mr-2 size-3.5" />Z → A
-              {column.getIsSorted() === 'desc' && (
+              {sorted === 'desc' && (
                 <>
                   <span className="ml-auto text-xs" aria-hidden="true">
                     ✓
@@ -124,7 +113,7 @@ export const ColumnHeaderDropdown = function ColumnHeaderDropdown({
             </DropdownMenuItem>
           </>
         )}
-        {(canSort || column.getIsSorted()) && (
+        {(canSort || sorted) && (
           <DropdownMenuItem onClick={handleResetSort}>
             <RotateCcwIcon className="mr-2 size-3.5" />
             Reset sort

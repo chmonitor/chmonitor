@@ -658,13 +658,8 @@ export async function buildAnyRouterDynamicModels(
 export async function resolveAnyRouterAutoModelId(
   options: BuildDynamicOptions = {}
 ): Promise<string | null> {
-  if (!isAnyRouterDynamicEnabled() && !options.fetchImpl) {
-    // Still allow explicit resolve when tests inject fetchImpl without env.
-    if (!options.forceRefresh && !rankedCache) return null
-  }
+  if (!isAnyRouterDynamicEnabled() && !options.fetchImpl) return null
   try {
-    // Use cache when warm; otherwise build (may no-op if unconfigured and no fetch).
-    if (!isAnyRouterDynamicEnabled() && !options.fetchImpl) return null
     const { topUsageId } = await buildAnyRouterDynamicModels(options)
     return topUsageId
   } catch {

@@ -11,11 +11,9 @@
  * - CHM_CONFIG_FILE is read via lib/feature-permissions/config-file.ts, gated
  *   on the build-time import.meta.env.SSR; env overrides are layered on top.
  *   On workerd the file is absent, so this stays env-driven there.
- * - Principal is ALWAYS 'anonymous': resolving an authenticated principal
- *   requires Clerk's server `auth()` from '@clerk/nextjs/server', which is not
- *   available in workerd and must not be imported (FAIL-LOUD rule). Per-request
- *   auth is centralized in middleware. The client treats principal as a hint;
- *   the server still enforces auth on protected routes.
+ * - Principal is ALWAYS 'anonymous': this route does not call Clerk's server
+ *   `auth()`. Per-request auth is centralized in middleware. The client treats
+ *   principal as a hint; the server still enforces auth on protected routes.
  * - authProvider comes from the shared getAuthProvider() resolver (runtime
  *   CHM_AUTH_PROVIDER → runtime mode default → build-time value).
  *
