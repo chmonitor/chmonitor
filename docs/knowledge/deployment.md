@@ -3,7 +3,7 @@ id: deployment
 title: Deployment Guide
 type: reference
 status: active
-updated: 2026-08-23
+updated: 2026-12-16
 tags:
   - deployment
   - docker
@@ -343,6 +343,15 @@ Wrangler auto-provisions DNS + TLS for a `custom_domain` route on first deploy,
 to the per-app topology above detaches it there first (it cannot be auto-stolen),
 then `preview-chmonitor-landing` claims it. The two new subdomains
 (`preview.dash`, `preview.docs`) have no prior holder, so they provision cleanly.
+
+**Deleting a Worker takes its hostname offline.** The DNS record for a
+`custom_domain` route belongs to the Worker, so `wrangler delete` (and a
+re-create, which is a delete plus a create) removes the domain and the hostname
+stops resolving (`dns_error`, CF 1033) until the next `wrangler deploy`
+re-attaches it. Deleting also drops every Worker secret, including ones set by
+hand with `wrangler secret put`. This caused a few minutes of production
+downtime on 2026-12-12 (#4517): if a Worker must be deleted, run its deploy
+immediately after, re-check the secrets, and expect a short outage.
 
 **`cloud.chmonitor.dev` → `dash.chmonitor.dev` 301** is a Cloudflare edge
 **Redirect Rule**, not app-level routing code. TanStack Start prerenders `/` as
