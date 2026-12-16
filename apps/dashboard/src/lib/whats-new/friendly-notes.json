@@ -152,6 +152,18 @@
       ]
     },
     {
+      "version": "0.3.15",
+      "date": "2026-12-15",
+      "summary": "Small code-shape fixes from the comment audit.",
+      "bullets": [
+        "Column headers update as soon as a sort is applied, without the delayed re-render workaround.",
+        "Dragging nodes on the cluster topology canvas no longer errors when pointer capture is lost.",
+        "Dashboard actions validate their input against the same shared schema as the rest of the API.",
+        "The AnyRouter model list drops a redundant guard, so it behaves the same with less code."
+      ],
+      "screenshots": []
+    },
+    {
       "version": "0.3.14",
       "date": "2026-12-15",
       "summary": "One cron timer, fewer key-value writes, and a tidier sidebar.",
