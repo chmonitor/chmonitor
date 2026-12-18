@@ -3,7 +3,7 @@ id: release-automation
 title: Release Automation Pipeline
 type: workflow
 status: active
-updated: 2026-12-03
+updated: 2026-12-18
 tags:
   - release
   - ci
@@ -67,7 +67,7 @@ are passed to the action via its `*-prompt-file` inputs.
 
 The dashboard What's new dialog (`GET /api/v1/releases`) and landing
 `/changelog` prefer **friendly notes** in `docs/whats-new/vX.Y.Z.md` (summary +
-4–8 bullets + optional screenshots). GitHub Releases stay the detailed
+1–8 bullets + optional screenshots). GitHub Releases stay the detailed
 changelog (recap stats, Docker, full commit list) — do not rewrite those
 bodies. If a version has no friendly file, both UIs fall back to the
 strip-to-Features parser (`parse-release-body.ts` /

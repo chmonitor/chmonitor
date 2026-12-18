@@ -25,7 +25,8 @@ screenshots:
 ```
 
 Rules: no commit SHAs, no PR-number walls, no recap stats, no agent shoutouts,
-no Docker pull blocks. 4–8 user-facing bullets. Screenshots are optional.
+no Docker pull blocks. 1–8 user-facing bullets (a thin release gets a short
+note rather than padded bullets). Screenshots are optional.
 
 ## Screenshots
 

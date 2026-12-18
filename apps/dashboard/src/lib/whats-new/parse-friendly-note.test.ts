@@ -165,8 +165,16 @@ describe('docs/whats-new catalog', () => {
     )
     for (const note of notes) {
       expect(note.summary.length).toBeGreaterThan(10)
-      expect(note.bullets.length).toBeGreaterThanOrEqual(4)
+      // A release with one small fix has one honest bullet; the cap and the
+      // content guards below are what catch padding and recap noise.
+      expect(note.bullets.length).toBeGreaterThanOrEqual(1)
       expect(note.bullets.length).toBeLessThanOrEqual(8)
+      const normalized = note.bullets.map((bullet) =>
+        bullet.replace(/[.!?]+$/, '').toLowerCase()
+      )
+      expect(new Set(normalized).size).toBe(normalized.length)
+      const summary = note.summary.replace(/[.!?]+$/, '').toLowerCase()
+      expect(normalized).not.toContain(summary)
       const blob = `${note.summary}\n${note.bullets.join('\n')}`
       expect(blob).not.toMatch(/shoutout/i)
       expect(blob).not.toMatch(/docker pull/i)
