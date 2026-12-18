@@ -79,7 +79,7 @@ export const healthDetailBCharts: Record<string, ChartQueryBuilder> = {
       status,
       substring(error, 1, 300) AS error
     FROM system.backup_log
-    WHERE event_time_microseconds > now() - INTERVAL 24 HOUR
+    WHERE event_time_microseconds > now64(6) - INTERVAL 24 HOUR
       AND status IN ('BACKUP_FAILED', 'RESTORE_FAILED')
     ORDER BY event_time_microseconds DESC
     LIMIT 50
