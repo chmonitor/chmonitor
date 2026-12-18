@@ -84,7 +84,7 @@ jobs:
         run: bash scripts/cli-build-report.sh --assemble cli-report-metrics --report cli-report.md
       - name: Keep a single sticky PR comment
         if: github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3 (branch)
+        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v3 (branch)
         with:
           header: cli-build-report
           recreate: true
