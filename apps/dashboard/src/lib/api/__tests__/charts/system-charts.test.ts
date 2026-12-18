@@ -230,7 +230,10 @@ describe('failed-backups headline and drill-down', () => {
     const sql = sqlOf(name)
     expect(sql).toContain(failed)
     expect(sql).not.toContain("'FAILED'")
-    expect(sql).toContain('WHERE event_time_microseconds >')
+    expect(sql).toContain('WHERE event_time_microseconds > now64(6)')
+    // A DateTime bound against the DateTime64 column makes the analyzer log
+    // TYPE_MISMATCH on every run (#4533).
+    expect(sql).not.toMatch(/event_time_microseconds\s*[<>]=?\s*now\(\)/)
   })
 })
 

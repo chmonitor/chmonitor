@@ -669,3 +669,20 @@ describe('broken-detached-parts rule', () => {
     expect(classifyValue(1, rule.defaults)).toBe('critical')
   })
 })
+
+describe('failed-backups rule', () => {
+  const rule = BUILTIN_RULES.find((r) => r.id === 'failed-backups')!
+  const sql = typeof rule.sql === 'string' ? rule.sql : ''
+
+  // system.backup_log.event_time_microseconds is DateTime64(6). Comparing it
+  // with now() (DateTime) inside the AND makes the analyzer log TYPE_MISMATCH
+  // on every sweep (#4533), so the bound must be DateTime64 too.
+  test('compares the DateTime64 column with a DateTime64 bound', () => {
+    expect(sql).toContain('event_time_microseconds > now64(6)')
+    expect(sql).not.toMatch(/event_time_microseconds\s*[<>]=?\s*now\(\)/)
+  })
+
+  test('counts the real failure statuses', () => {
+    expect(sql).toContain("status IN ('BACKUP_FAILED', 'RESTORE_FAILED')")
+  })
+})
