@@ -13,6 +13,7 @@ import type { Baseline } from './statistical-baseline'
 import type { InsightCandidate, InsightSeverity } from './types'
 
 import { readOnlyQuery } from '../ai/agent/tools/helpers'
+import { LOCAL_DATABASE_ENGINES_SQL } from '../clickhouse-local-databases'
 import { formatReadableQuantity, formatReadableSize } from '../format-readable'
 import { getHostCapabilities } from '../health/capability-cache'
 import {
@@ -722,6 +723,15 @@ const HEAVY_QUERIES_SQL = `SELECT any(query) AS sample_query,
     AND query_kind = 'Select'
     AND read_bytes > 10000000
     AND query NOT ILIKE '%system.%'
+    -- EXPLAIN on a query that touches a remote-engine database can block for
+    -- minutes inside the remote catalog, before max_execution_time applies
+    -- (#4532). Keep only samples whose touched tables all live in a local
+    -- database; see clickhouse-local-databases.ts for the allow-list.
+    AND NOT hasAny(
+      arrayMap(t -> splitByChar('.', t)[1], tables),
+      (SELECT groupArray(name) FROM system.databases
+        WHERE engine NOT IN (${LOCAL_DATABASE_ENGINES_SQL}))
+    )
   GROUP BY normalized_query_hash
   ORDER BY max(read_bytes) DESC
   LIMIT ${SCHEMA_OPT_MAX_QUERIES}`

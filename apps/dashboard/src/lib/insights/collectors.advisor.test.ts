@@ -54,6 +54,27 @@ describe('heavy-queries collector column name', () => {
     expect(heavyQueriesSql).not.toMatch(/\bany\(query\)\s+AS\s+query\b/)
   })
 
+  // EXPLAIN on a query that touches a PostgreSQL-engine database blocks for
+  // minutes before max_execution_time applies (#4532). The filter has to run
+  // in the sampling SQL, so the advisor never sees such a query.
+  test('excludes sampled queries that touch a remote-engine database', async () => {
+    readOnlyQueryMock.mockReset()
+    readOnlyQueryMock.mockImplementation(async () => [])
+
+    await collectAdvisorRecommendations(0)
+
+    const heavyQueriesSql = readOnlyQueryMock.mock.calls
+      .map((call) => call[0].query)
+      .find((sql) => sql.includes('normalized_query_hash'))
+
+    expect(heavyQueriesSql).toBeDefined()
+    expect(heavyQueriesSql).toMatch(
+      /NOT hasAny\(\s*arrayMap\(t -> splitByChar\('\.', t\)\[1\], tables\)/
+    )
+    expect(heavyQueriesSql).toContain('system.databases')
+    expect(heavyQueriesSql).toContain("engine NOT IN ('Atomic'")
+  })
+
   test('a row carrying only the old `query` key yields no insight', async () => {
     readOnlyQueryMock.mockReset()
     readOnlyQueryMock.mockImplementation(async () => [

@@ -15,6 +15,12 @@
  * in the list, because a health query over parts / TTL / partition keys has
  * nothing to say about a table that cannot have any.
  *
+ * The health sweep's schema-optimization collector uses the same allow-list
+ * (#4532): `EXPLAIN ESTIMATE` on a sampled query that touches a
+ * PostgreSQL-engine database blocks inside `DatabasePostgreSQL::tryGetTable`
+ * for minutes, before `max_execution_time` can apply. It drops such samples up
+ * front by checking `system.query_log.tables` against this list.
+ *
  * ## Engine allow-list vs `is_external`
  *
  * ClickHouse 26.x adds `system.databases.is_external`, which flags exactly the
@@ -99,9 +105,11 @@ export const LOCAL_DATABASE_ENGINES = [
  * remote-engine database in the first place, so filtering them would only add
  * a sub-select to a scan that is already local.
  */
-export const LOCAL_DATABASES_FILTER = `database IN (SELECT name FROM system.databases WHERE engine IN (${LOCAL_DATABASE_ENGINES.map(
+export const LOCAL_DATABASE_ENGINES_SQL = LOCAL_DATABASE_ENGINES.map(
   (engine) => `'${engine}'`
-).join(', ')}))`
+).join(', ')
+
+export const LOCAL_DATABASES_FILTER = `database IN (SELECT name FROM system.databases WHERE engine IN (${LOCAL_DATABASE_ENGINES_SQL}))`
 
 /**
  * True when a built SQL string already restricts `system.tables` /
