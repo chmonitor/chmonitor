@@ -59,6 +59,7 @@ import type { PeerDBSweepCoverage } from './sweep-coverage'
 import {
   PEERDB_ALERT_RULE_ID,
   PEERDB_API_HEALTH_RULE_ID,
+  PEERDB_PEER_SLOT_RULE_ID,
 } from './alert-rule-ids'
 import { mutingPeerDBRule, thresholdsForMirror } from './alert-rules'
 import {
@@ -482,6 +483,146 @@ async function evaluatePeerDBApiHealth(
     critThreshold: 1,
   })
   ctx.result.dispatched++
+}
+
+/** Stable dedup id for one source slot: peer + slot name, never per mirror. */
+export function peerDBRuleIdForPeerSlot(
+  peer: string,
+  slotName: string
+): string {
+  const slugs = `${peerDBFlowSlug(peer)}:${peerDBFlowSlug(slotName)}`
+  return `${PEERDB_PEER_SLOT_RULE_ID}:${slugs}`
+}
+
+/**
+ * One finding per source-peer slot that no running CDC mirror of the peer owns
+ * (a maintenance tool's slot, or a leftover from a completed or dropped
+ * mirror). A stuck slot still holds WAL on the source, so it warns once per
+ * peer + slot however many mirrors share that peer. It never pages: the slot
+ * is not a mirror's lag, and a temporary slot from another tool is normal.
+ *
+ * Recovery: a slot back under the warn threshold, or gone from a peer whose
+ * slot read returned slots this tick, dispatches `ok` through the same path.
+ */
+async function evaluatePeerDBPeerSlots(
+  collection: import('./alert-collector').PeerDBSignalCollection,
+  ctx: {
+    result: PeerDBCycleResult
+    audit: PeerDBAuditFn
+    dispatch?: PeerDBDispatchFn
+    dryRun: boolean
+    warnMb: number
+  }
+): Promise<void> {
+  const send = async (params: {
+    ruleId: string
+    peer: string
+    severity: 'warning' | 'ok'
+    title: string
+    label: string
+    value: number
+  }): Promise<void> => {
+    const flowName = `peer:${params.peer}`
+    if (ctx.dryRun || !ctx.dispatch) {
+      await ctx
+        .audit({
+          flowName,
+          severity: params.severity,
+          decisionKind: 'peerdb-hold:dry-run',
+          delivered: false,
+          error: 'dry-run',
+          channel: 'peerdb',
+          value: params.value,
+          hostId: PEERDB_ALERT_HOST_ID,
+        })
+        .catch(() => {})
+      ctx.result.audited++
+      return
+    }
+    // AUDIT-BEFORE-DELIVERY, same contract as the per-mirror path.
+    await ctx
+      .audit({
+        flowName,
+        severity: params.severity,
+        decisionKind: 'peerdb-predelivery',
+        delivered: false,
+        channel: 'peerdb',
+        value: params.value,
+        hostId: PEERDB_ALERT_HOST_ID,
+      })
+      .catch(() => {})
+    ctx.result.audited++
+    await ctx.dispatch({
+      hostId: PEERDB_ALERT_HOST_ID,
+      hostName: `peerdb:peer:${params.peer.trim().slice(0, 120)}`,
+      ruleId: params.ruleId,
+      ruleType: PEERDB_ALERT_RULE_TYPE,
+      ruleTitle: params.title,
+      severity: params.severity,
+      value: params.value,
+      label: params.label,
+      warnThreshold: ctx.warnMb,
+      critThreshold: null,
+    })
+    ctx.result.dispatched++
+  }
+
+  const present = new Set<string>()
+  for (const slot of collection.peerSlots) {
+    const ruleId = peerDBRuleIdForPeerSlot(slot.peer, slot.slotName)
+    present.add(ruleId)
+    const firing = slot.lagMb >= ctx.warnMb
+    const prev = alertStateStore.get(`${PEERDB_ALERT_HOST_ID}:${ruleId}`)
+    if (!firing && (!prev || (prev.severity === 'ok' && !prev.pendingCount))) {
+      continue
+    }
+    const lag = Math.round(slot.lagMb)
+    const title = `PeerDB source slot ${slot.slotName} on ${slot.peer}`
+    const label = firing
+      ? `slot ${slot.slotName} on peer ${slot.peer} holds ${lag}MB of WAL and no running CDC mirror of this peer owns it (another tool's slot, or left behind by a completed or dropped mirror)`
+      : `slot ${slot.slotName} on peer ${slot.peer} is back to ${lag}MB`
+    if (firing) {
+      ctx.result.findings.push({
+        hostId: PEERDB_ALERT_HOST_ID,
+        hostName: `peerdb:peer:${slot.peer.trim().slice(0, 120)}`,
+        checkId: ruleId,
+        title,
+        severity: 'warning',
+        value: slot.lagMb,
+        label,
+      })
+    }
+    await send({
+      ruleId,
+      peer: slot.peer,
+      severity: firing ? 'warning' : 'ok',
+      title,
+      label,
+      value: slot.lagMb,
+    })
+  }
+
+  // Slots that vanished since the last tick, only for peers whose slot read
+  // worked (a failed read looks like an empty one).
+  const prefix = `${PEERDB_ALERT_HOST_ID}:${PEERDB_PEER_SLOT_RULE_ID}:`
+  const read = new Set(collection.slotPeersRead.map(peerDBFlowSlug))
+  for (const [key, rec] of [...alertStateStore.entries()]) {
+    if (!key.startsWith(prefix)) continue
+    if (rec.severity === 'ok' && !(rec.pendingCount ?? 0)) continue
+    const ruleId = key.slice(`${PEERDB_ALERT_HOST_ID}:`.length)
+    const peerSlug = ruleId
+      .slice(PEERDB_PEER_SLOT_RULE_ID.length + 1)
+      .split(':')[0]!
+    if (present.has(ruleId) || !read.has(peerSlug)) continue
+    await send({
+      ruleId,
+      peer: peerSlug,
+      severity: 'ok',
+      title: 'PeerDB source slot',
+      label: 'source slot no longer present on the peer',
+      value: 0,
+    })
+  }
 }
 
 /** Host name the log-pattern findings are reported under. */
@@ -1076,6 +1217,24 @@ export async function runPeerDBAlertCycle(
           err instanceof Error ? err.message : String(err)
         )
       }
+    }
+
+    // Source slots no running CDC mirror owns: one finding per peer + slot,
+    // isolated like the log patterns below.
+    try {
+      await evaluatePeerDBPeerSlots(collection, {
+        result,
+        audit,
+        dispatch: opts.dispatch,
+        dryRun,
+        warnMb: baseThresholds.slotLagWarnMb,
+      })
+    } catch (err) {
+      result.errored++
+      debug(
+        '[peerdb-alerts] peer-slot evaluation failed',
+        err instanceof Error ? err.message : String(err)
+      )
     }
 
     // Log patterns: one finding per fingerprint, isolated so a failure

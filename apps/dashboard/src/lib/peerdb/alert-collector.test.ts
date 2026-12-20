@@ -73,12 +73,17 @@ describe('collectPeerDBSignals', () => {
     expect(refused.listFailure?.kind).toBe('refused')
   })
 
-  test('builds a signal from status + error count + slot lag via sourceName', async () => {
+  test('builds a signal from status + error count + its own slot lag', async () => {
     // Not STATUS_RUNNING, so the ERROR-log read is issued (#3677 skip rule).
     const out = await collectPeerDBSignals(
       stubReader({
         listMirrors: async () => [
-          { name: 'pg_to_ch', sourceName: 'pg', status: 'STATUS_FAILED' },
+          {
+            name: 'pg_to_ch',
+            sourceName: 'pg',
+            status: 'STATUS_FAILED',
+            isCdc: true,
+          },
         ],
         mirrorStatus: async () => ({
           currentFlowState: 'STATUS_FAILED',
@@ -86,7 +91,9 @@ describe('collectPeerDBSignals', () => {
         }),
         mirrorErrorCount: async () => ({ count: 2, source: 'log-api' }),
         listSourcePeers: async () => ['pg'],
-        peerSlots: async () => [{ slotName: 's', lagInMb: 12 }],
+        peerSlots: async () => [
+          { slotName: 'peerflow_slot_pg_to_ch', lagInMb: 12 },
+        ],
       })
     )
     expect(out.signals).toHaveLength(1)
@@ -851,6 +858,100 @@ describe('mapWithPool', () => {
   })
 })
 
+// A slot's lag is the owning CDC mirror's lag. It must not leak onto the other
+// mirrors of the peer, onto mirrors that use no slot, or in from slots that
+// belong to other tools.
+describe('collectPeerDBSignals slot ownership', () => {
+  type Listed = Array<{
+    name: string
+    isCdc?: boolean
+    status?: string
+  }>
+
+  async function collect(
+    mirrors: Listed,
+    slots: Array<{ slotName?: string; lagInMb?: number }>
+  ) {
+    return collectPeerDBSignals(
+      stubReader({
+        listMirrors: async () =>
+          mirrors.map((m) => ({ ...m, sourceName: 'source_a' })),
+        mirrorStatus: async (name) => ({
+          currentFlowState:
+            mirrors.find((m) => m.name === name)?.status ?? 'STATUS_RUNNING',
+        }),
+        listSourcePeers: async () => ['source_a'],
+        peerSlots: async () => slots,
+      })
+    )
+  }
+
+  const BIG = 5000
+
+  test('a QRep mirror gets no slot lag from a big slot on its peer', async () => {
+    const out = await collect(
+      [{ name: 'mirror_1', isCdc: false }],
+      [{ slotName: 'peerflow_slot_mirror_1', lagInMb: BIG }]
+    )
+    expect(out.signals[0]!.slotLagMb).toBeNull()
+    expect(out.fleetMaxSlotLagMb).toBeNull()
+  })
+
+  test('a completed mirror gets no slot lag', async () => {
+    const out = await collect(
+      [{ name: 'mirror_1', isCdc: true, status: 'STATUS_COMPLETED' }],
+      [{ slotName: 'peerflow_slot_mirror_1', lagInMb: BIG }]
+    )
+    expect(out.signals[0]!.slotLagMb).toBeNull()
+    // The slot is still on the source holding WAL, so the peer reports it.
+    expect(out.peerSlots).toEqual([
+      { peer: 'source_a', slotName: 'peerflow_slot_mirror_1', lagMb: BIG },
+    ])
+  })
+
+  test('a running CDC mirror gets the lag of its own slot only', async () => {
+    const out = await collect(
+      [
+        { name: 'mirror_1', isCdc: true },
+        { name: 'mirror_2', isCdc: true },
+      ],
+      [
+        { slotName: 'peerflow_slot_mirror_1', lagInMb: BIG },
+        { slotName: 'peerflow_slot_mirror_2', lagInMb: 3 },
+      ]
+    )
+    expect(out.signals.map((s) => s.slotLagMb)).toEqual([BIG, 3])
+    expect(out.fleetMaxSlotLagMb).toBe(BIG)
+    expect(out.peerSlots).toEqual([])
+  })
+
+  test('a slot no mirror owns is a peer slot, not mirror lag', async () => {
+    const out = await collect(
+      [
+        { name: 'mirror_1', isCdc: true },
+        { name: 'mirror_2', isCdc: true },
+      ],
+      [
+        { slotName: 'peerflow_slot_mirror_1', lagInMb: 1 },
+        { slotName: 'peerflow_slot_mirror_2', lagInMb: 2 },
+        { slotName: 'other_tool_slot_1', lagInMb: BIG },
+      ]
+    )
+    expect(out.signals.map((s) => s.slotLagMb)).toEqual([1, 2])
+    expect(out.fleetMaxSlotLagMb).toBe(2)
+    expect(out.peerSlots).toEqual([
+      { peer: 'source_a', slotName: 'other_tool_slot_1', lagMb: BIG },
+    ])
+    expect(out.slotPeersRead).toEqual(['source_a'])
+  })
+
+  test('a failed slot read leaves no peer marked as read', async () => {
+    const out = await collect([{ name: 'mirror_1', isCdc: true }], [])
+    expect(out.signals[0]!.slotLagMb).toBeNull()
+    expect(out.slotPeersRead).toEqual([])
+  })
+})
+
 describe('defaultReader via mocked peerdbFetch', () => {
   const URL = 'http://flow-api:8113'
   let origUrl: string | undefined
@@ -860,7 +961,7 @@ describe('defaultReader via mocked peerdbFetch', () => {
 
   const responses: Record<string, unknown> = {
     '/v1/mirrors/list': {
-      mirrors: [{ name: 'alert-cycle-e2e', sourceName: 'pg-src' }],
+      mirrors: [{ name: 'alert-cycle-e2e', sourceName: 'pg-src', isCdc: true }],
     },
     '/v1/peers/list': { sourceItems: [{ name: 'pg-src' }] },
   }
@@ -921,9 +1022,14 @@ describe('defaultReader via mocked peerdbFetch', () => {
         )
       }
       if (path === '/v1/peers/slots/pg-src') {
-        return new Response(JSON.stringify({ slotData: [{ lagInMb: 7 }] }), {
-          status: 200,
-        })
+        return new Response(
+          JSON.stringify({
+            slotData: [
+              { slotName: 'peerflow_slot_alert-cycle-e2e', lagInMb: 7 },
+            ],
+          }),
+          { status: 200 }
+        )
       }
       const hit = responses[path]
       if (hit !== undefined) {

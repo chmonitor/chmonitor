@@ -95,7 +95,9 @@ describe('defaultReader slot back-off', () => {
       const path = String(input).slice(URL.length)
       if (path === '/v1/mirrors/list') {
         return new Response(
-          JSON.stringify({ mirrors: [{ name: 'm', sourceName: 'pg-a' }] }),
+          JSON.stringify({
+            mirrors: [{ name: 'm', sourceName: 'pg-a', isCdc: true }],
+          }),
           { status: 200 }
         )
       }
@@ -120,9 +122,12 @@ describe('defaultReader slot back-off', () => {
         if (slotMode === 'bad-request') {
           return new Response('unsupported operation', { status: 400 })
         }
-        return new Response(JSON.stringify({ slotData: [{ lagInMb: 9 }] }), {
-          status: 200,
-        })
+        return new Response(
+          JSON.stringify({
+            slotData: [{ slotName: 'peerflow_slot_m', lagInMb: 9 }],
+          }),
+          { status: 200 }
+        )
       }
       return new Response('{}', { status: 200 })
     }) as typeof globalThis.fetch

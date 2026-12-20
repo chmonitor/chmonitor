@@ -15,10 +15,11 @@
  *
  * ## Parameterised ids and the static-prefix policy
  *
- * Two of the three ids are PARAMETERISED at dispatch time:
+ * Three of the four ids are PARAMETERISED at dispatch time:
  *
- *   peerdb-mirror-health:<flow-slug>       one per mirror
- *   peerdb-log-pattern:<fingerprint-hash>  one per ERROR-log pattern
+ *   peerdb-mirror-health:<flow-slug>          one per mirror
+ *   peerdb-peer-slot:<peer-slug>:<slot-slug>  one per unowned source slot
+ *   peerdb-log-pattern:<fingerprint-hash>     one per ERROR-log pattern
  *
  * An env var name cannot contain a colon, so there is no per-mirror env var.
  * The operator-facing knob is therefore the STATIC BASE, which applies to every
@@ -32,10 +33,12 @@
 export const PEERDB_API_HEALTH_RULE_ID = 'peerdb-api-health'
 export const PEERDB_ALERT_RULE_ID = 'peerdb-mirror-health'
 export const PEERDB_LOG_PATTERN_RULE_ID = 'peerdb-log-pattern'
+export const PEERDB_PEER_SLOT_RULE_ID = 'peerdb-peer-slot'
 
 /** Every static PeerDB rule id the sweep resolves per-rule settings for. */
 export const PEERDB_ALERT_RULE_IDS: readonly string[] = [
   PEERDB_API_HEALTH_RULE_ID,
   PEERDB_ALERT_RULE_ID,
   PEERDB_LOG_PATTERN_RULE_ID,
+  PEERDB_PEER_SLOT_RULE_ID,
 ]

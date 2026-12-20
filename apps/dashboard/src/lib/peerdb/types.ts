@@ -30,6 +30,7 @@ export type FlowStatus =
   | 'STATUS_FAILED'
   | 'STATUS_TERMINATING'
   | 'STATUS_TERMINATED'
+  | 'STATUS_COMPLETED'
   | 'STATUS_UNKNOWN'
   | (string & {})
 
