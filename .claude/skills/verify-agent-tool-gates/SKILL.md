@@ -65,17 +65,17 @@ The check is exhaustive enumeration over the real code, in a bun test.
 
 ## Run
 
+The file is `tool-gate.formal-check.test.ts`, so the required `unit-tests` job
+discovers it with `bun test src/` on every PR. To run just this file:
+
 ```sh
-cd apps/dashboard && bun test ./src/lib/ai/agent/__tests__/tool-gate.formal-check.ts 2>&1 | grep -v '^{"level'
+cd apps/dashboard && bun test ./src/lib/ai/agent/__tests__/tool-gate.formal-check.test.ts 2>&1 | grep -v '^{"level'
 ```
 
 - It takes about 35 s. Expected result: `3 pass, 0 fail`.
 - The JSON log lines are the connection-refusal probes, so drop them.
-- The file name deliberately does not match `*.test.ts`, so the required
-  `unit-tests` job does not pay 35 s on every PR. Run it by its explicit
-  `./` path.
-- The existing fast 18-cell matrix in
-  `tools/__tests__/create-all-tools-gate.test.ts` stays in CI.
+- The fast 18-cell matrix in
+  `tools/__tests__/create-all-tools-gate.test.ts` also stays in CI.
 
 ## Findings (current code)
 

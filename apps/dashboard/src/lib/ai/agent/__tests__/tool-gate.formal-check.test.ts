@@ -25,10 +25,23 @@
  * tools before binding search_tools.
  */
 
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from 'bun:test'
 import { MockLanguageModelV3 } from 'ai/test'
 
 mock.module('server-only', () => ({}))
+
+// Capture the real client first so the fake below can be put back in
+// `afterAll`; an unrestored mock leaks into later files in the same process
+// (`tests/repo/mock-module-restore.test.ts`).
+const realClickhouseClient = { ...(await import('@chm/clickhouse-client')) }
 mock.module('@chm/clickhouse-client', () => ({
   getClient: async () => ({
     command: async () => ({}),
@@ -37,6 +50,12 @@ mock.module('@chm/clickhouse-client', () => ({
   }),
   fetchData: async () => ({ data: [], error: null }),
 }))
+
+afterAll(() => {
+  mock.module('@chm/clickhouse-client', () => ({ ...realClickhouseClient }))
+  // `server-only` has no real implementation in this repo; drop its stub.
+  mock.restore()
+})
 
 const { createClickHouseAgent } = await import('../clickhouse-agent')
 const { resolveControlToolsEnabled } = await import('../control-tools-gate')
