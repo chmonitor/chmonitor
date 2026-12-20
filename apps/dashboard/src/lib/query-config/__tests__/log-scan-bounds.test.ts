@@ -10,6 +10,13 @@
 
 import type { QueryConfig } from '@/types/query-config'
 
+import {
+  anomalySummaryConfig,
+  errorRateBaselineConfig,
+  memoryUsageBaselineConfig,
+  mergePerformanceBaselineConfig,
+  queryCountBaselineConfig,
+} from '../anomaly/anomaly-queries'
 import { DECLARATIVE_CATALOG } from '../declarative/catalog'
 import { mergePerformanceConfig } from '../merges/merge-performance'
 import { hotQueryShapesConfig } from '../more/hot-query-shapes'
@@ -32,6 +39,7 @@ import {
   userUsageShapesConfig,
 } from '../queries/user-usage'
 import { partLogConfig } from '../system/part-log'
+import { queryMetricLogConfig } from '../system/query-metric-log'
 import { ttlStorageMovesConfig } from '../system/storage-economics'
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -314,6 +322,79 @@ describe('part_log window queries bound rows before the window function', () => 
   }
 })
 
+describe('event_date partition bounds on metric/anomaly log scans', () => {
+  test('query-metric-log: the sampled scan pairs event_time with event_date', () => {
+    const sqls = sqlsOf(queryMetricLogConfig)
+    expect(sqls.length).toBe(1)
+    for (const sql of sqls) {
+      expect(sql).toContain(
+        'WHERE event_date >= toDate(now() - INTERVAL {last_hours:UInt64} HOUR)'
+      )
+      expect(sql).toContain(
+        'AND event_time >= now() - INTERVAL {last_hours:UInt64} HOUR'
+      )
+    }
+    expect(queryMetricLogConfig.refreshInterval).toBe(30_000)
+    expect(queryMetricLogConfig.defaultParams?.last_hours).toBe('1')
+  })
+
+  const baselineCases: QueryConfig[] = [
+    queryCountBaselineConfig,
+    memoryUsageBaselineConfig,
+    mergePerformanceBaselineConfig,
+    errorRateBaselineConfig,
+  ]
+
+  for (const config of baselineCases) {
+    test(`${config.name}: every scan pairs the event_time bound with event_date`, () => {
+      const sqls = sqlsOf(config)
+      expect(sqls.length).toBeGreaterThan(0)
+      for (const sql of sqls) {
+        const timeBounds =
+          sql.match(
+            /event_time >= now\(\) - INTERVAL \{baseline_hours: UInt32\} HOUR/g
+          ) ?? []
+        const dateBounds =
+          sql.match(
+            /event_date >= toDate\(now\(\) - INTERVAL \{baseline_hours: UInt32\} HOUR\)/g
+          ) ?? []
+        expect(timeBounds.length).toBeGreaterThan(0)
+        expect(dateBounds.length).toBe(timeBounds.length)
+      }
+    })
+  }
+
+  test('memory-usage-baseline: both versioned SQL entries carry the event_date bound', () => {
+    const sqls = sqlsOf(memoryUsageBaselineConfig)
+    expect(sqls.length).toBe(2)
+    for (const sql of sqls) {
+      expect(sql).toContain(
+        'event_date >= toDate(now() - INTERVAL {baseline_hours: UInt32} HOUR)'
+      )
+    }
+  })
+
+  test('anomaly-summary: every query_log CTE pairs its event_time bound with event_date', () => {
+    const [sql] = sqlsOf(anomalySummaryConfig)
+    expect((sql.match(/FROM system\.query_log/g) ?? []).length).toBe(4)
+    expect(
+      (sql.match(/event_date >= toDate\(now\(\) - INTERVAL 5 MINUTE\)/g) ?? [])
+        .length
+    ).toBe(2)
+    expect(
+      (sql.match(/event_date >= toDate\(now\(\) - INTERVAL 10 MINUTE\)/g) ?? [])
+        .length
+    ).toBe(2)
+    expect(
+      (sql.match(/AND event_time >= now\(\) - INTERVAL 5 MINUTE/g) ?? []).length
+    ).toBe(2)
+    expect(
+      (sql.match(/AND event_time >= now\(\) - INTERVAL 10 MINUTE/g) ?? [])
+        .length
+    ).toBe(2)
+  })
+})
+
 describe('declarative twins carry the same bounds', () => {
   for (const config of [
     topUsageColumnsConfig,
@@ -321,6 +402,12 @@ describe('declarative twins carry the same bounds', () => {
     mergePerformanceConfig,
     queryDetailConfig,
     partLogConfig,
+    queryMetricLogConfig,
+    queryCountBaselineConfig,
+    memoryUsageBaselineConfig,
+    mergePerformanceBaselineConfig,
+    errorRateBaselineConfig,
+    anomalySummaryConfig,
   ]) {
     test(`${config.name}: twin SQL and defaultParams match the TS config`, () => {
       const twin = DECLARATIVE_CATALOG[config.name]

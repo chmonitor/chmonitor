@@ -10,6 +10,7 @@ export const queryCountBaselineDeclarative: DeclarativeQueryConfig = {
       count() as query_count
     FROM system.query_log
     WHERE type = 'QueryFinish'
+      AND event_date >= toDate(now() - INTERVAL {baseline_hours: UInt32} HOUR)
       AND event_time >= now() - INTERVAL {baseline_hours: UInt32} HOUR
     GROUP BY time_bucket
     ORDER BY time_bucket ASC
@@ -39,6 +40,7 @@ export const memoryUsageBaselineDeclarative: DeclarativeQueryConfig = {
           quantile(0.99)(memory_usage) as p99_memory
         FROM system.query_log
         WHERE type = 'QueryFinish'
+          AND event_date >= toDate(now() - INTERVAL {baseline_hours: UInt32} HOUR)
           AND event_time >= now() - INTERVAL {baseline_hours: UInt32} HOUR
         GROUP BY time_bucket
         ORDER BY time_bucket ASC
@@ -58,6 +60,7 @@ export const memoryUsageBaselineDeclarative: DeclarativeQueryConfig = {
           avg(CASE WHEN query_cache_usage = 'Read' THEN memory_usage ELSE 0 END) as avg_cache_hit_memory
         FROM system.query_log
         WHERE type = 'QueryFinish'
+          AND event_date >= toDate(now() - INTERVAL {baseline_hours: UInt32} HOUR)
           AND event_time >= now() - INTERVAL {baseline_hours: UInt32} HOUR
         GROUP BY time_bucket
         ORDER BY time_bucket ASC
@@ -98,6 +101,7 @@ export const mergePerformanceBaselineDeclarative: DeclarativeQueryConfig = {
       count() as merge_count
     FROM system.part_log
     WHERE event_type = 'MergeParts'
+      AND event_date >= toDate(now() - INTERVAL {baseline_hours: UInt32} HOUR)
       AND event_time >= now() - INTERVAL {baseline_hours: UInt32} HOUR
     GROUP BY time_bucket
     ORDER BY time_bucket ASC
@@ -171,6 +175,7 @@ export const errorRateBaselineDeclarative: DeclarativeQueryConfig = {
       count() as total_queries
     FROM system.query_log
     WHERE type IN ('QueryFinish', 'ExceptionBeforeStart', 'ExceptionWhileProcessing')
+      AND event_date >= toDate(now() - INTERVAL {baseline_hours: UInt32} HOUR)
       AND event_time >= now() - INTERVAL {baseline_hours: UInt32} HOUR
     GROUP BY time_bucket
     ORDER BY time_bucket ASC
@@ -244,6 +249,7 @@ export const anomalySummaryDeclarative: DeclarativeQueryConfig = {
         SELECT count() as cnt
         FROM system.query_log
         WHERE type = 'QueryFinish'
+          AND event_date >= toDate(now() - INTERVAL 5 MINUTE)
           AND event_time >= now() - INTERVAL 5 MINUTE
       ),
       -- Baseline query count (previous 5 minutes)
@@ -251,6 +257,7 @@ export const anomalySummaryDeclarative: DeclarativeQueryConfig = {
         SELECT count() as cnt
         FROM system.query_log
         WHERE type = 'QueryFinish'
+          AND event_date >= toDate(now() - INTERVAL 10 MINUTE)
           AND event_time >= now() - INTERVAL 10 MINUTE
           AND event_time < now() - INTERVAL 5 MINUTE
       ),
@@ -259,6 +266,7 @@ export const anomalySummaryDeclarative: DeclarativeQueryConfig = {
         SELECT avg(memory_usage) as avg_mem
         FROM system.query_log
         WHERE type = 'QueryFinish'
+          AND event_date >= toDate(now() - INTERVAL 5 MINUTE)
           AND event_time >= now() - INTERVAL 5 MINUTE
       ),
       -- Baseline memory usage
@@ -266,6 +274,7 @@ export const anomalySummaryDeclarative: DeclarativeQueryConfig = {
         SELECT avg(memory_usage) as avg_mem
         FROM system.query_log
         WHERE type = 'QueryFinish'
+          AND event_date >= toDate(now() - INTERVAL 10 MINUTE)
           AND event_time >= now() - INTERVAL 10 MINUTE
           AND event_time < now() - INTERVAL 5 MINUTE
       )
