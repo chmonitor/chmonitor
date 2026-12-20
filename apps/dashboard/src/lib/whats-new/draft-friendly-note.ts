@@ -1,6 +1,7 @@
 import type { FriendlyNote, ReleaseNoteScreenshot } from './types'
 
 import { extractMarkdownImages, IMAGE_RE } from './images'
+import { parseChangelogMarkdown } from './parse-changelog'
 import {
   parseFriendlyNoteMarkdown,
   serializeFriendlyNoteMarkdown,
@@ -9,7 +10,6 @@ import { stripToProductNotes } from './parse-release-body'
 import { normalizeVersion } from './version'
 
 const MAX_FRIENDLY_BULLETS = 8
-const MIN_FRIENDLY_BULLETS = 4
 
 const UNRELEASED_RE =
   /^## \[Unreleased\](?:\([^)]+\))?(?:\s+\(([^)]+)\))?[ \t]*$/im
@@ -31,19 +31,24 @@ export function extractUnreleasedHighlights(changelogMarkdown: string): {
     /(?:^|\n)#{2,3}\s+[^\n]*highlights?[^\n]*\n([\s\S]*?)(?=\n#{2,3}\s|$)/i
   )
   const body = highlightsMatch ? highlightsMatch[1]! : section
+  const screenshots = extractMarkdownImages(body).map((image) => ({
+    src: image.url,
+    alt: image.alt,
+  }))
+  return { bullets: listItems(body), screenshots }
+}
+
+/** Bullet lines of a markdown chunk, stripped of PR links, SHAs and images. */
+function listItems(markdown: string): string[] {
   const bullets: string[] = []
-  for (const line of body.split('\n')) {
+  for (const line of markdown.split('\n')) {
     const match = line.match(/^\s*[-*+]\s+(.+)$/)
     if (!match) continue
     const item = match[1]!.trim()
     if (IMAGE_RE.test(item) || IMAGE_RE.test(line)) continue
     bullets.push(stripNoise(item))
   }
-  const screenshots = extractMarkdownImages(body).map((image) => ({
-    src: image.url,
-    alt: image.alt,
-  }))
-  return { bullets: bullets.filter(Boolean), screenshots }
+  return bullets.filter(Boolean)
 }
 
 /** Strip PR links, SHAs, and `**scope:**` prefixes from a changelog bullet. */
@@ -86,8 +91,28 @@ function isRecapish(text: string): boolean {
   return (
     /\bshoutout\b/i.test(text) ||
     /\b\d[\d,]*\s+commits?\b/i.test(text) ||
-    /\bdocker\s+pull\b/i.test(text)
+    /\bdocker\s+pull\b/i.test(text) ||
+    // A release-level summary ("This release enhances ...") is not a change.
+    /^(in )?this release\b/i.test(text.trim())
   )
+}
+
+/**
+ * The CHANGELOG's own entries for this version. They name each merged change,
+ * while the release body's Highlights are an AI paraphrase that repeats itself
+ * across releases, so these come first when drafting.
+ */
+export function extractVersionHighlights(
+  changelogMarkdown: string,
+  version: string
+): string[] {
+  const wanted = normalizeVersion(version)
+  const note = parseChangelogMarkdown(changelogMarkdown).find(
+    (entry) => normalizeVersion(entry.version) === wanted
+  )
+  // `highlights` only holds a Highlights section, so read the kept product
+  // sections (Features / Fixes / Perf) as bullets too.
+  return note ? listItems(note.markdown) : []
 }
 
 function uncap(text: string): string {
@@ -119,6 +144,9 @@ export function draftFriendlyNote(input: {
   const unreleased = input.changelogMarkdown
     ? extractUnreleasedHighlights(input.changelogMarkdown)
     : { bullets: [], screenshots: [] }
+  const versionHighlights = input.changelogMarkdown
+    ? extractVersionHighlights(input.changelogMarkdown, version)
+    : []
   const product = stripToProductNotes(input.releaseBody, [
     'highlights',
     'features',
@@ -129,30 +157,32 @@ export function draftFriendlyNote(input: {
     if (match) featureBullets.push(match[1]!.trim())
   }
 
+  // The CHANGELOG version entries are per-change and authoritative. The
+  // release body's Highlights are a paraphrase of the same PRs, so appending
+  // them would only restate the entries in different words.
+  const bodyBullets =
+    versionHighlights.length > 0
+      ? []
+      : [
+          ...product.highlights.filter((item) => !isRecapish(item)),
+          ...featureBullets,
+        ]
   const bullets = uniqueSentences([
     ...unreleased.bullets,
-    ...product.highlights.filter((item) => !isRecapish(item)),
-    ...featureBullets,
+    ...versionHighlights,
+    ...bodyBullets,
   ]).slice(0, MAX_FRIENDLY_BULLETS)
-
-  const filled =
-    bullets.length >= MIN_FRIENDLY_BULLETS
-      ? bullets
-      : uniqueSentences([...bullets, ...featureBullets]).slice(
-          0,
-          MAX_FRIENDLY_BULLETS
-        )
 
   const summary =
     unreleased.bullets[0] && !isRecapish(unreleased.bullets[0])
       ? toSentence(unreleased.bullets[0]).replace(/[.!?]$/, '')
-      : composeSummary(filled)
+      : composeSummary(bullets)
 
   return {
     version,
     date: input.date,
     summary,
-    bullets: filled,
+    bullets,
     screenshots: unreleased.screenshots,
   }
 }
