@@ -5,7 +5,9 @@
 
 import { createFileRoute } from '@tanstack/react-router'
 
+import { error as logError } from '@chm/logger'
 import { createValidationError } from '@/lib/api/error-handler'
+import { sanitizeClickHouseError } from '@/lib/api/error-handler/sanitize-error'
 import {
   checkRateLimitDurable,
   clientIpKey,
@@ -116,7 +118,15 @@ async function handlePost(request: Request): Promise<Response> {
   try {
     await queryConnection(credentials, 'SELECT 1')
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Connection failed'
+    logError(
+      '[POST /api/v1/browser-connections/sessions] Connection check failed',
+      err
+    )
+    // SECURITY: never echo raw driver text (host/port, credential-bearing
+    // URLs) to the caller — classify it into a safe bucket instead.
+    const rawMessage = err instanceof Error ? err.message : ''
+    const sanitized = rawMessage ? sanitizeClickHouseError(rawMessage) : ''
+    const message = sanitized || 'Connection failed'
     return Response.json(
       { success: false, error: { message } },
       { status: 400 }
