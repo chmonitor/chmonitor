@@ -152,6 +152,18 @@
       ]
     },
     {
+      "version": "0.3.17",
+      "date": "2026-12-20",
+      "summary": "Send Slack alerts as short plain text, written by an LLM when configured, skip PREWHERE rewrite when WHERE has a top-level OR, and draft from the CHANGELOG version entries, not the AI recap",
+      "bullets": [
+        "Send Slack alerts as short plain text, written by an LLM when configured.",
+        "Skip PREWHERE rewrite when WHERE has a top-level OR.",
+        "Draft from the CHANGELOG version entries, not the AI recap.",
+        "Bound log scans by event_date."
+      ],
+      "screenshots": []
+    },
+    {
       "version": "0.3.16",
       "date": "2026-12-20",
       "summary": "Bound backup_log on DateTime64 to stop the TYPE_MISMATCH log, skip schema-advisor samples that touch a remote-engine database, and report source slots once per peer, not per mirror",
