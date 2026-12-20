@@ -5,7 +5,7 @@
  */
 
 import type { AlertPayload } from './adapters/types'
-import type { AlertTextRequest } from './alert-text-writer'
+import type { AlertTextDeps, AlertTextRequest } from './alert-text-writer'
 
 import { composeAlertText } from './alert-text-writer'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
@@ -34,6 +34,10 @@ const HUMAN =
 const on = { llmEnabled: () => true }
 const off = { llmEnabled: () => false }
 
+/** Compose one post of `payloads` (one critical finding by default). */
+const compose = (deps: AlertTextDeps, payloads = [finding()]) =>
+  composeAlertText(payloads, {}, deps)
+
 let saved: Record<string, string | undefined> = {}
 beforeEach(() => {
   saved = {
@@ -51,13 +55,16 @@ afterEach(() => {
 describe('LLM configured', () => {
   test('the model writes the message, once per post', async () => {
     const calls: AlertTextRequest[] = []
-    const out = await composeAlertText([finding(), finding({ hostId: 2 })], {}, {
-      ...on,
-      generate: async (request) => {
-        calls.push(request)
-        return HUMAN
+    const out = await compose(
+      {
+        ...on,
+        generate: async (request) => {
+          calls.push(request)
+          return HUMAN
+        },
       },
-    })
+      [finding(), finding({ hostId: 2 })]
+    )
     expect(out).toEqual({ text: HUMAN, source: 'llm' })
     // Two findings, one call.
     expect(calls).toHaveLength(1)
@@ -66,7 +73,7 @@ describe('LLM configured', () => {
   test('the model gets the facts, not the markup, and a timeout', async () => {
     let seen: AlertTextRequest | undefined
     process.env.HEALTH_ALERT_LLM_TIMEOUT_MS = '1500'
-    await composeAlertText([finding()], {}, {
+    await compose({
       ...on,
       generate: async (request) => {
         seen = request
@@ -82,16 +89,13 @@ describe('LLM configured', () => {
   })
 
   test('the prefix and dashboard link are added around the model text', async () => {
-    const out = await composeAlertText(
-      [
-        finding({
-          instanceName: 'prod_a',
-          dashboardUrl: 'https://chm.example.com/health?host=1',
-        }),
-      ],
-      {},
-      { ...on, generate: async () => HUMAN }
-    )
+    const withIdentity = finding({
+      instanceName: 'prod_a',
+      dashboardUrl: 'https://chm.example.com/health?host=1',
+    })
+    const out = await compose({ ...on, generate: async () => HUMAN }, [
+      withIdentity,
+    ])
     expect(out.text).toBe(
       `[prod_a] ${HUMAN}\nhttps://chm.example.com/health?host=1`
     )
@@ -101,7 +105,7 @@ describe('LLM configured', () => {
 describe('fallback to the template', () => {
   test('no LLM configured: the model is never called', async () => {
     let called = false
-    const out = await composeAlertText([finding()], {}, {
+    const out = await compose({
       ...off,
       generate: async () => {
         called = true
@@ -115,7 +119,7 @@ describe('fallback to the template', () => {
   test('HEALTH_ALERT_LLM_TEXT=false turns the model off', async () => {
     process.env.HEALTH_ALERT_LLM_TEXT = 'false'
     let called = false
-    const out = await composeAlertText([finding()], {}, {
+    const out = await compose({
       generate: async () => {
         called = true
         return HUMAN
@@ -126,7 +130,7 @@ describe('fallback to the template', () => {
   })
 
   test('the call fails', async () => {
-    const out = await composeAlertText([finding()], {}, {
+    const out = await compose({
       ...on,
       generate: async () => {
         throw new Error('503 from provider')
@@ -138,7 +142,7 @@ describe('fallback to the template', () => {
   })
 
   test('the call times out', async () => {
-    const out = await composeAlertText([finding()], {}, {
+    const out = await compose({
       ...on,
       generate: async () => {
         throw new DOMException('The operation timed out.', 'TimeoutError')
@@ -148,29 +152,29 @@ describe('fallback to the template', () => {
     expect(out.fallbackReason).toContain('timed out')
   })
 
+  const TABLE = '| Host | Status |\n| --- | --- |\n| db_x | critical |'
+
   test.each([
-    ['a table', '| Host | Status |\n| --- | --- |\n| db_x | critical |', 'markup'],
+    ['a table', TABLE, 'markup'],
     ['bold text', '*Critical* disk on db_x', 'markup'],
     ['a link', 'Disk on db_x is full, see https://evil.example/x', 'link'],
     ['a made up number', 'Disk on db_x is at 97, past 90', 'number 97'],
     ['an empty answer', '   ', 'empty'],
     ['a wall of text', 'Disk is full. '.repeat(200), 'too long'],
   ])('the model writes %s', async (_name, written, reason) => {
-    const out = await composeAlertText([finding()], {}, {
-      ...on,
-      generate: async () => written,
-    })
+    const out = await compose({ ...on, generate: async () => written })
     expect(out.source).toBe('template')
     expect(out.text).toBe(TEMPLATE)
     expect(out.fallbackReason).toContain(reason)
   })
 
-  test('the fallback is still plain text with no hard-coded names', async () => {
-    const out = await composeAlertText(
-      [finding({ hostLabel: 'node_q', title: 'Replica lag', label: 'shard_7' })],
-      {},
-      off
-    )
+  test('the fallback is plain text and uses the names it is given', async () => {
+    const replica = finding({
+      hostLabel: 'node_q',
+      title: 'Replica lag',
+      label: 'shard_7',
+    })
+    const out = await compose(off, [replica])
     expect(out.text).toStartWith('Critical: Replica lag on node_q (shard_7)')
     expect(out.text).not.toContain('|')
   })

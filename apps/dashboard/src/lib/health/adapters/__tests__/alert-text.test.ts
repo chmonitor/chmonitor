@@ -53,9 +53,7 @@ describe('what changed since the last post', () => {
   })
 
   test('a reminder says how long it has been open and the old value', () => {
-    expect(
-      text([finding({ stillOpenMs: 3 * HOUR, previousValue: 88 })])
-    ).toBe(
+    expect(text([finding({ stillOpenMs: 3 * HOUR, previousValue: 88 })])).toBe(
       'Still critical: Disk usage on db_x (volume_a 93% full), value 93, was 88 (warn 80, crit 90), open for 3 h.'
     )
   })
@@ -184,7 +182,9 @@ describe('the message is plain text', () => {
   }
 
   test('long names are clipped', () => {
-    const out = text([finding({ title: 'x'.repeat(500), label: 'y'.repeat(500) })])
+    const out = text([
+      finding({ title: 'x'.repeat(500), label: 'y'.repeat(500) }),
+    ])
     expect(out.length).toBeLessThan(400)
   })
 

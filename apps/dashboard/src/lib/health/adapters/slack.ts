@@ -14,10 +14,7 @@ import { alertTextFacts, frameAlertText, renderAlertText } from './alert-text'
 
 /** Escape operator-controlled text before putting it in a Slack message. */
 export function escapeSlackMrkdwn(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
+  return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 /** Slack Incoming Webhook body: one plain text message. */

@@ -1421,7 +1421,13 @@ describe('getServerSlackCooldownMs', () => {
     expect(getServerSlackCooldownMs()).toBe(0)
   })
 
-  it.each(['abc', '-5', '', ' ', 'NaN'])('invalid %p keeps the default', (v) => {
+  it.each([
+    'abc',
+    '-5',
+    '',
+    ' ',
+    'NaN',
+  ])('invalid %p keeps the default', (v) => {
     process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES = v
     expect(getServerSlackCooldownMs()).toBe(DEFAULT_SLACK_COOLDOWN_MS)
   })

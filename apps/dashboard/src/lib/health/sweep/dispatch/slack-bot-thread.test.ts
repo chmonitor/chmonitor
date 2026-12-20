@@ -274,7 +274,9 @@ describe('Slack bot standing digest (#4246)', () => {
       expect(s.body.mrkdwn).toBe(false)
     }
     // The reply says what changed, in words, and shows in the channel too.
-    expect(change.body.text).toBe('Critical: Slack test on ch-1, ch-2, 2 findings.')
+    expect(change.body.text).toBe(
+      'Critical: Slack test on ch-1, ch-2, 2 findings.'
+    )
     expect(change.body.reply_broadcast).toBe(true)
     expect(threadTs(change)).toBe('1.0001')
     expect(
