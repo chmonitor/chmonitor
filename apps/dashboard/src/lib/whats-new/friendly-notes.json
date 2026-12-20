@@ -152,6 +152,18 @@
       ]
     },
     {
+      "version": "0.3.16",
+      "date": "2026-12-20",
+      "summary": "This release enhances the insights and alert reporting capabilities of the dashboard, improving the clarity and accuracy of the data presented. Users can now enjoy more precise reporting and better management of their backups, leading to increased reliability and ease of use, improved reporting on source slots for peers, avoiding redundant counts, and enhanced insight handling by skipping unnecessary samples that can affect performance",
+      "bullets": [
+        "This release enhances the insights and alert reporting capabilities of the dashboard, improving the clarity and accuracy of the data presented. Users can now enjoy more precise reporting and better management of their backups, leading to increased reliability and ease of use.",
+        "Improved reporting on source slots for peers, avoiding redundant counts.",
+        "Enhanced insight handling by skipping unnecessary samples that can affect performance.",
+        "Strengthened alert logging to prevent type mismatch issues during backups."
+      ],
+      "screenshots": []
+    },
+    {
       "version": "0.3.15",
       "date": "2026-12-15",
       "summary": "Small code-shape fixes from the comment audit.",
