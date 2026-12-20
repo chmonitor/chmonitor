@@ -5,6 +5,15 @@ entries are generated automatically by [release-please](.github/workflows/releas
 from conventional commits; the `## [Unreleased]` section (when present) is a
 human-curated preview of the next release.
 
+## [0.3.16](https://github.com/chmonitor/chmonitor/compare/v0.3.15...v0.3.16) (2026-12-20)
+
+
+### 🐛 Bug Fixes
+
+* **alerts:** bound backup_log on DateTime64 to stop the TYPE_MISMATCH log ([#4534](https://github.com/chmonitor/chmonitor/issues/4534)) ([f22dc12](https://github.com/chmonitor/chmonitor/commit/f22dc12be703bf736eff022bbf0ca269c1b130d3))
+* **insights:** skip schema-advisor samples that touch a remote-engine database ([#4536](https://github.com/chmonitor/chmonitor/issues/4536)) ([52f30bd](https://github.com/chmonitor/chmonitor/commit/52f30bd953a03e8a610429a3cf9c5fbd8bd12d4f))
+* **peerdb:** report source slots once per peer, not per mirror ([#4537](https://github.com/chmonitor/chmonitor/issues/4537)) ([21cc714](https://github.com/chmonitor/chmonitor/commit/21cc714a3225d8f3d35ae11df5ef7dfb3fd9f019))
+
 ## [0.3.15](https://github.com/chmonitor/chmonitor/compare/v0.3.14...v0.3.15) (2026-12-15)
 
 
