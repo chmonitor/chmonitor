@@ -3,7 +3,7 @@ id: agent-tool-gates-formal
 title: Agent tool gates, exhaustive check
 type: spec
 status: active
-updated: 2026-10-23
+updated: 2026-12-21
 tags:
   - ai
   - agent
@@ -18,9 +18,9 @@ related:
 
 # Agent tool gates, exhaustive check
 
-`apps/dashboard/src/lib/ai/agent/__tests__/tool-gate.formal-check.ts` runs the
-real route composition for every request shape in a finite domain. The steps
-are:
+`apps/dashboard/src/lib/ai/agent/__tests__/tool-gate.formal-check.test.ts` runs
+the real route composition for every request shape in a finite domain. The
+steps are:
 
 1. resolver;
 2. `actions` permission;
@@ -35,9 +35,10 @@ the coverage table, the sync commit, and the instructions for telling a real
 bug from a modelling error.
 
 Run it with
-`cd apps/dashboard && bun test ./src/lib/ai/agent/__tests__/tool-gate.formal-check.ts`
-(about 35 s). It is not part of CI on purpose. The fast 18-cell
-`create-all-tools-gate.test.ts` stays in CI.
+`cd apps/dashboard && bun test ./src/lib/ai/agent/__tests__/tool-gate.formal-check.test.ts`
+(about 35 s). The `*.test.ts` name makes the required `unit-tests` job discover
+it with `bun test src/` on every PR. The fast 18-cell
+`create-all-tools-gate.test.ts` also stays in CI.
 
 ## Why enumeration, not TLA+
 
