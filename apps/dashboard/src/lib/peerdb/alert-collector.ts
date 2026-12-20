@@ -2,8 +2,10 @@
  * Read-only PeerDB alert collector.
  *
  * Builds the `PeerDBMirrorSignal[]` the alert cycle classifies: mirror list,
- * per-mirror status, recent error volume, and slot lag mapped via each
- * mirror's `sourceName`. All reads use the fixed allowlisted `GET/POST /v1/*`
+ * per-mirror status, recent error volume, and slot lag. A slot's lag is
+ * attached only to the running CDC mirror that owns it; slots no such mirror
+ * owns are reported once per peer instead (see {@link PeerDBPeerSlotSignal}).
+ * All reads use the fixed allowlisted `GET/POST /v1/*`
  * paths through `peerdbFetch` — never a mutating PeerDB operation.
  *
  * Log casing/envelope handling is NOT duplicated here: request bodies go
@@ -367,6 +369,30 @@ async function defaultReader(
   }
 }
 
+/** Status of a one-off mirror that finished. Its slot is no longer in use. */
+const COMPLETED_STATUS = 'STATUS_COMPLETED'
+
+/**
+ * Slot name PeerDB creates for a CDC mirror unless one is configured:
+ * `peerflow_slot_<flow name>`. Ownership is matched case-insensitively.
+ */
+export function peerDBDefaultSlotName(flowName: string): string {
+  return `peerflow_slot_${flowName}`
+}
+
+/** CDC vs QRep from the status payload shape, else the list flag. */
+function resolveIsCdc(
+  st: MirrorStatusResponse | null | undefined,
+  m: MirrorListItem
+): boolean | undefined {
+  return st?.cdcStatus ? true : st?.qrepStatus ? false : m.isCdc
+}
+
+/** Case-insensitive identity of one slot on one source peer. */
+function slotKey(peer: string, slotName: string): string {
+  return `${peer}\u0000${slotName.toLowerCase()}`
+}
+
 /** proto `DBType.POSTGRES` ordinal. */
 const POSTGRES_DB_TYPE = 3
 
@@ -386,6 +412,18 @@ export interface PeerDBListFailure {
   label: string
 }
 
+/**
+ * A replication slot on a source peer that no running CDC mirror of that peer
+ * owns: a tool's own slot (for example a table-rebuild helper), or a leftover
+ * from a mirror that completed or was dropped. It still holds WAL on the
+ * source, so it is reported once per peer + slot, never as mirror lag.
+ */
+export interface PeerDBPeerSlotSignal {
+  peer: string
+  slotName: string
+  lagMb: number
+}
+
 export interface PeerDBSignalCollection {
   /**
    * False when PeerDB is not configured (no reader): the only case the cycle
@@ -399,6 +437,14 @@ export interface PeerDBSignalCollection {
    */
   listFailure: PeerDBListFailure | null
   signals: PeerDBMirrorSignal[]
+  /** Slots no running CDC mirror of their peer owns, one per peer + slot. */
+  peerSlots: PeerDBPeerSlotSignal[]
+  /**
+   * Peers whose slot read returned slots this tick. A failed or deferred read
+   * looks like "no slots", so a slot is only treated as gone for a peer in
+   * this list.
+   */
+  slotPeersRead: string[]
   /**
    * Raw ERROR-log messages read this tick, one entry per message.
    * Feeds per-pattern alerting; empty when no log read returned messages.
@@ -515,6 +561,8 @@ export async function collectPeerDBSignals(
   ): PeerDBSignalCollection => ({
     ...extra,
     signals: [],
+    peerSlots: [],
+    slotPeersRead: [],
     errorLogs: [],
     errorLogsComplete: false,
     metrics: {
@@ -661,22 +709,47 @@ export async function collectPeerDBSignals(
       if (errorCounts.get(m.name)?.source === 'unavailable') errored++
     }
     const budgetDeferred = statusDeferred.size + logsDeferred.size
-    const worstSlotLag = (slots: SlotInfo[]): number | null => {
-      let worst: number | null = null
+    // Slot lag belongs to the running CDC mirror that owns the slot, matched by
+    // PeerDB's default slot name on the mirror's source peer. QRep mirrors use
+    // no slot and a completed mirror no longer holds one, so neither gets a
+    // lag. Every other slot is reported once per peer + slot (`peerSlots`):
+    // attaching a peer's worst slot to all of its mirrors raised one alert per
+    // mirror for a single slot, including slots other tools own.
+    const slotOwner = new Map<string, string>()
+    for (const m of scoped) {
+      if (!m.sourceName) continue
+      const st = statuses.get(m.name) ?? null
+      const status = st?.currentFlowState ?? m.status
+      if (resolveIsCdc(st, m) !== true || status === COMPLETED_STATUS) continue
+      slotOwner.set(
+        slotKey(m.sourceName, peerDBDefaultSlotName(m.name)),
+        m.name
+      )
+    }
+    const slotLagByMirror = new Map<string, number | null>()
+    const peerSlots: PeerDBPeerSlotSignal[] = []
+    const slotPeersRead: string[] = []
+    for (const [peer, slots] of slotsByPeer) {
+      if (slots.length > 0) slotPeersRead.push(peer)
       for (const s of slots) {
         const lag = toNum(s?.lagInMb)
         if (lag === null) continue
-        if (worst === null || lag > worst) worst = lag
+        const slotName = typeof s?.slotName === 'string' ? s.slotName : ''
+        const owner = slotName ? slotOwner.get(slotKey(peer, slotName)) : null
+        if (owner) {
+          const prev = slotLagByMirror.get(owner) ?? null
+          slotLagByMirror.set(owner, prev === null ? lag : Math.max(prev, lag))
+        } else {
+          peerSlots.push({
+            peer,
+            slotName: slotName || '(unnamed)',
+            lagMb: lag,
+          })
+        }
       }
-      return worst
     }
     let fleetMaxSlotLagMb: number | null = null
-    const slotLagByMirror = new Map<string, number | null>()
-    for (const m of scoped) {
-      const lag = m.sourceName
-        ? worstSlotLag(slotsByPeer.get(m.sourceName) ?? [])
-        : null
-      slotLagByMirror.set(m.name, lag)
+    for (const lag of slotLagByMirror.values()) {
       if (
         lag !== null &&
         (fleetMaxSlotLagMb === null || lag > fleetMaxSlotLagMb)
@@ -716,8 +789,7 @@ export async function collectPeerDBSignals(
           (st?.cdcStatus?.rowsSynced as number | string | undefined) ??
             (st as { totalRowsSynced?: unknown } | undefined)?.totalRowsSynced
         ),
-        // CDC vs QRep from the status payload shape, else the list flag.
-        isCdc: st?.cdcStatus ? true : st?.qrepStatus ? false : m.isCdc,
+        isCdc: resolveIsCdc(st, m),
         lastSyncedAtMs: Array.isArray(st?.cdcStatus?.cdcBatches)
           ? latestBatchEndMs(st.cdcStatus.cdcBatches)
           : null,
@@ -755,6 +827,8 @@ export async function collectPeerDBSignals(
       configured: true,
       listFailure: null,
       signals,
+      peerSlots,
+      slotPeersRead,
       errorLogs,
       errorLogsComplete,
       metrics: {

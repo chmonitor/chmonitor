@@ -8,6 +8,7 @@ import {
   PEERDB_API_HEALTH_RULE_ID,
   PEERDB_COVERAGE_PARTIAL_DECISION,
   peerDBRuleIdForFlow,
+  peerDBRuleIdForPeerSlot,
   runPeerDBAlertCycle,
 } from './alert-cycle'
 import { PEERDB_ALERT_RULE_IDS } from './alert-rule-ids'
@@ -1508,5 +1509,159 @@ describe('runPeerDBAlertCycle — log level (#4445)', () => {
       logAlertSettings: { logLevel: 'error', spikeCount: 50 },
     })
     expect(requested).toEqual(['ERROR'])
+  })
+})
+
+// One source slot used to raise one critical per mirror of its peer: the peer's
+// worst slot was attached to every mirror, QRep and completed ones included,
+// and slots other tools own were counted as mirror lag.
+describe('runPeerDBAlertCycle source slots', () => {
+  const BIG_MB = 5000
+  const SLOT_KEY = `${PEERDB_ALERT_HOST_ID}:${peerDBRuleIdForPeerSlot('source_a', 'other_tool_slot_1')}`
+  const FIRED = {
+    severity: 'warning' as const,
+    updatedAt: 1,
+    notifiedAt: 1,
+    firstFiredAt: 1,
+    lastNotifiedValue: BIG_MB,
+  }
+
+  interface SlotMirror {
+    name: string
+    isCdc: boolean
+    status?: string
+  }
+
+  function slotReader(
+    mirrors: SlotMirror[],
+    slots: Array<{ slotName: string; lagInMb: number }>
+  ): PeerDBAlertSnapshotReader {
+    return {
+      listMirrors: async () =>
+        mirrors.map((m) => ({
+          name: m.name,
+          sourceName: 'source_a',
+          isCdc: m.isCdc,
+        })),
+      mirrorStatus: async (name) => ({
+        currentFlowState:
+          mirrors.find((m) => m.name === name)?.status ?? 'STATUS_RUNNING',
+      }),
+      mirrorErrorCount: async () => ({ count: 0, source: 'log-api' }),
+      peerSlots: async () => slots,
+      listSourcePeers: async () => ['source_a'],
+    }
+  }
+
+  async function run(
+    reader: PeerDBAlertSnapshotReader,
+    t: ReturnType<typeof tape> = tape()
+  ) {
+    const res = await runPeerDBAlertCycle({
+      reader,
+      dispatch: t.dispatch,
+      audit: t.audit,
+      dryRun: false,
+      logAlertSettings: { logLevel: 'error', spikeCount: 50 },
+    })
+    return { res, t }
+  }
+
+  const mirrorDispatches = (t: Tape) =>
+    t.dispatches.filter((d) => d.ruleId.startsWith('peerdb-mirror-health:'))
+  const peerSlotDispatches = (t: Tape) =>
+    t.dispatches.filter((d) => d.ruleId.startsWith('peerdb-peer-slot:'))
+
+  test('a QRep mirror on a big-slot peer raises no mirror alert', async () => {
+    const { t } = await run(
+      slotReader(
+        [{ name: 'mirror_1', isCdc: false }],
+        [{ slotName: 'peerflow_slot_mirror_1', lagInMb: BIG_MB }]
+      )
+    )
+    expect(mirrorDispatches(t)).toHaveLength(0)
+  })
+
+  test('a completed mirror raises no mirror alert', async () => {
+    const { t } = await run(
+      slotReader(
+        [{ name: 'mirror_1', isCdc: true, status: 'STATUS_COMPLETED' }],
+        [{ slotName: 'peerflow_slot_mirror_1', lagInMb: BIG_MB }]
+      )
+    )
+    expect(mirrorDispatches(t)).toHaveLength(0)
+  })
+
+  test('a running CDC mirror still goes critical on its own slot', async () => {
+    const { t } = await run(
+      slotReader(
+        [
+          { name: 'mirror_1', isCdc: true },
+          { name: 'mirror_2', isCdc: true },
+        ],
+        [
+          { slotName: 'peerflow_slot_mirror_1', lagInMb: BIG_MB },
+          { slotName: 'peerflow_slot_mirror_2', lagInMb: 1 },
+        ]
+      )
+    )
+    const sent = mirrorDispatches(t)
+    expect(sent.map((d) => d.ruleId)).toEqual([RULE('mirror_1')])
+    expect(sent[0]!.severity).toBe('critical')
+    expect(peerSlotDispatches(t)).toHaveLength(0)
+  })
+
+  test('five mirrors on one peer give one peer alert, not five', async () => {
+    const mirrors = [1, 2, 3, 4, 5].map((n) => `mirror_${n}`)
+    const { res, t } = await run(
+      slotReader(
+        mirrors.map((name) => ({ name, isCdc: true })),
+        [
+          ...mirrors.map((name) => ({
+            slotName: `peerflow_slot_${name}`,
+            lagInMb: 1,
+          })),
+          { slotName: 'other_tool_slot_1', lagInMb: BIG_MB },
+        ]
+      )
+    )
+    expect(mirrorDispatches(t)).toHaveLength(0)
+    const sent = peerSlotDispatches(t)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.ruleId).toBe(
+      peerDBRuleIdForPeerSlot('source_a', 'other_tool_slot_1')
+    )
+    expect(sent[0]!.severity).toBe('warning')
+    expect(sent[0]!.label).toContain('other_tool_slot_1')
+    expect(sent[0]!.label).toContain('source_a')
+    expect(res.findings).toHaveLength(1)
+  })
+
+  test('a peer slot back under the warn threshold recovers', async () => {
+    const reader = slotReader(
+      [{ name: 'mirror_1', isCdc: true }],
+      [
+        { slotName: 'peerflow_slot_mirror_1', lagInMb: 1 },
+        { slotName: 'other_tool_slot_1', lagInMb: 1 },
+      ]
+    )
+    alertStateStore.set(SLOT_KEY, FIRED)
+    const { t } = await run(reader)
+    expect(peerSlotDispatches(t).map((d) => d.severity)).toEqual(['ok'])
+  })
+
+  test('a gone peer slot recovers only when the peer was read', async () => {
+    const seed = () => alertStateStore.set(SLOT_KEY, FIRED)
+    const mirrors = [{ name: 'mirror_1', isCdc: true }]
+
+    seed()
+    const readOk = await run(
+      slotReader(mirrors, [{ slotName: 'peerflow_slot_mirror_1', lagInMb: 1 }])
+    )
+    expect(peerSlotDispatches(readOk.t).map((d) => d.severity)).toEqual(['ok'])
+
+    seed()
+    const readFailed = await run(slotReader(mirrors, []))
+    expect(peerSlotDispatches(readFailed.t)).toHaveLength(0)
   })
 })
