@@ -90,12 +90,10 @@ export {
 } from './pushover'
 export {
   buildSlackBody,
-  buildSlackBotDetails,
-  buildSlackBotDigestDetails,
   buildSlackBotStandingParent,
-  buildSlackDeltaBody,
   buildSlackDigestBody,
   slackAdapter,
+  slackTextBody,
 } from './slack'
 export {
   buildTelegramBody,
@@ -127,11 +125,7 @@ import { withDashboardLink } from './identity'
 import { buildMSTeamsBody, msTeamsAdapter } from './msteams'
 import { opsgenieAdapter } from './opsgenie'
 import { pagerDutyAdapter } from './pagerduty'
-import {
-  buildSlackDeltaBody,
-  buildSlackDigestBody,
-  slackAdapter,
-} from './slack'
+import { buildSlackDigestBody, slackAdapter } from './slack'
 import { telegramAdapter } from './telegram'
 
 /**
@@ -199,19 +193,15 @@ export interface WebhookDispatchBody {
  * Pick the per-URL webhook body for an alert. Discord targets get rich embeds
  * ({@link buildDiscordBody}); Microsoft Teams targets get an Adaptive Card
  * ({@link buildMSTeamsBody}); Google Chat targets get a cardsV2 card
- * ({@link buildGoogleChatBody}); Slack incoming webhooks get the caller's rich
- * blocks when provided (the native Slack app, server sweep only) and otherwise
- * the plain `{ text, content }` wrapper; every generic/unknown URL keeps the
- * exact original `{ text, content }` wrapper — zero behavior change. Pure: no
- * transport, so the URL → body-shape mapping is unit-testable per adapter.
+ * ({@link buildGoogleChatBody}); every other URL, Slack included, keeps the
+ * plain `{ text, content }` wrapper. Pure: no transport, so the URL →
+ * body-shape mapping is unit-testable per adapter.
  */
 export function buildWebhookDispatchBody(params: {
   url: string
   /** Pre-rendered one-line summary (severity/recovery aware). */
   text: string
   payload: AlertPayload
-  /** Slack rich blocks — server sweep only, when the Slack app is configured. */
-  slackBlocks?: unknown[]
 }): WebhookDispatchBody {
   const adapter = detectAdapter(params.url)
 
@@ -239,17 +229,6 @@ export function buildWebhookDispatchBody(params: {
     }
   }
 
-  if (adapter.id === 'slack' && params.slackBlocks) {
-    return {
-      adapterId: adapter.id,
-      body: {
-        text: params.text,
-        content: params.text,
-        blocks: params.slackBlocks,
-      },
-    }
-  }
-
   const text = withDashboardLink(params.text, params.payload)
   return {
     adapterId: adapter.id,
@@ -258,8 +237,8 @@ export function buildWebhookDispatchBody(params: {
 }
 
 /**
- * Webhook adapters that support a rich MULTI-finding (digest) body (#2663).
- * Slack gets Block-Kit blocks; every other/unknown URL falls through to the
+ * Webhook adapters that support a MULTI-finding (digest) body (#2663). Slack
+ * gets one plain-text message; every other/unknown URL falls through to the
  * generic JSON digest. Discord / MS Teams / Google Chat are intentionally
  * absent — they keep today's sequential per-finding sends (the sweep never
  * routes them through {@link buildWebhookDigestDispatchBody}). Hookshot and
@@ -282,9 +261,10 @@ export function isDigestCapableWebhook(url: string): boolean {
 
 /**
  * Pick the per-URL webhook body for a GROUP of findings (#2663): Slack targets
- * get combined Block-Kit blocks, every other digest-capable URL gets the
- * generic JSON digest. Only ever called for URLs {@link isDigestCapableWebhook}
- * accepts. Pure — no transport.
+ * get the template text (the sweep sends LLM-written text instead when one is
+ * configured), every other digest-capable URL gets the generic JSON digest.
+ * Only ever called for URLs {@link isDigestCapableWebhook} accepts. Pure — no
+ * transport.
  */
 export function buildWebhookDigestDispatchBody(params: {
   url: string
@@ -305,8 +285,9 @@ export function buildWebhookDigestDispatchBody(params: {
 
 /**
  * Body for an update that only adds findings of already-open rules or only
- * resolves (#4246): one delta line instead of the full digest. Only called for
- * URLs {@link isDigestCapableWebhook} accepts. Pure — no transport.
+ * resolves (#4246): one delta line instead of the full digest. Generic JSON
+ * only: Slack messages are written by `composeAlertText` and say the same in
+ * words. Pure — no transport.
  */
 export function buildWebhookDeltaDispatchBody(params: {
   url: string
@@ -318,9 +299,6 @@ export function buildWebhookDeltaDispatchBody(params: {
   const first = params.payloads[0]
   return {
     adapterId: adapter.id,
-    body:
-      adapter.id === 'slack'
-        ? buildSlackDeltaBody(delta, first)
-        : buildGenericJsonDeltaBody(delta, first),
+    body: buildGenericJsonDeltaBody(delta, first),
   }
 }

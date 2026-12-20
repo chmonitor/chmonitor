@@ -6,7 +6,7 @@
  * channel), the sweep sends ONE combined message instead of N. This module
  * turns a list of {@link AlertPayload}s into the shared pieces every
  * digest-capable adapter renders: a summary line ("3 critical, 2 warning on 4
- * hosts") and one line per finding. Each adapter (Slack blocks, generic JSON,
+ * hosts") and one line per finding. Each adapter (Slack text, generic JSON,
  * Telegram MarkdownV2) wraps these in its own body shape.
  *
  * PURE — no network, no clock — so the summary is trivially unit-testable and

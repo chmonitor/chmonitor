@@ -170,6 +170,8 @@ export interface AlertPayload {
    * the fire time is unknown.
    */
   firedForMs?: number
+  /** Set when the finding got worse (warning to critical) rather than being new. */
+  escalated?: boolean
   /**
    * ISO-8601 incident start from alert state; works without a history store.
    * Only the `{{firstFired}}` template variable reads it (as a fallback for

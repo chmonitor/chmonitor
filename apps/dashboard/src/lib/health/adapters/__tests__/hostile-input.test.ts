@@ -51,20 +51,9 @@ function strings(node: unknown, skip: string[] = []): string[] {
   return []
 }
 
-/** Slack parses only `mrkdwn` text objects and the top-level `text`. */
+/** A Slack alert is one top-level `text` field and nothing else. */
 function slackMrkdwn(body: ReturnType<typeof buildSlackBody>): string[] {
-  const out = [body.text]
-  const walk = (node: unknown) => {
-    if (Array.isArray(node)) node.forEach(walk)
-    else if (node && typeof node === 'object') {
-      const o = node as Record<string, unknown>
-      if (o.type === 'mrkdwn' && typeof o.text === 'string') out.push(o.text)
-      Object.values(o).forEach(walk)
-    }
-  }
-  walk(body.attachments)
-  walk(body.blocks)
-  return out
+  return [body.text]
 }
 
 interface Case {
@@ -138,19 +127,11 @@ describe('hostile operator text never reaches a markup field raw', () => {
     })
   }
 
-  test('a Slack link token cannot be closed or split by the URL', () => {
-    const links = slackMrkdwn(buildSlackBody(PAYLOAD))
-      .join('\n')
-      .match(/<https?:[^\n]*>/g)
-    expect(links?.length).toBeGreaterThan(0)
-    for (const link of links ?? []) {
-      // `<url|Label>`: only the URL part before the label separator.
-      const inner = link.slice(1, -1)
-      const url = inner.includes('|')
-        ? inner.slice(0, inner.lastIndexOf('|'))
-        : inner
-      expect(url).not.toMatch(/[<>|]/)
-    }
+  test('a Slack message has no link token an operator URL could split', () => {
+    const text = slackMrkdwn(buildSlackBody(PAYLOAD)).join('\n')
+    expect(text).not.toMatch(/<https?:/)
+    expect(text).not.toContain('evil.example')
+    expect(text).not.toContain('|')
   })
 
   test('discord blocks mentions even though its text is not escaped', () => {

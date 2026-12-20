@@ -124,8 +124,8 @@ const SINGLE: Channel[] = [
     name: 'slack',
     render: (p) => flatten(buildSlackBody(p)),
     exempt: {
-      label:
-        'one compact line per alert (#4241): the label repeats the value; details sit behind the dashboard link',
+      runbook:
+        'plain text carries one dashboard link and no runbook links, so the message stays short',
     },
   },
   { name: 'discord', render: (p) => flatten(buildDiscordBody(p)) },
@@ -238,7 +238,7 @@ describe('a reminder shows how long it is open and how the value moved', () => {
     test(channel.name, () => {
       const text = channel.render(REMINDER)
       const missing = [
-        ['stillOpen', /still open, 3 h/.test(text)],
+        ['stillOpen', /still open, 3 h|open for 3 h/.test(text)],
         ['previousValue', text.includes('88.5')],
       ]
         .filter(([, ok]) => !ok)
@@ -253,11 +253,11 @@ describe('a recovery says it is resolved and how long it fired', () => {
     test(channel.name, () => {
       const text = channel.render(RECOVERY)
       const missing = [
-        ['resolved', text.includes('RESOLVED')],
+        ['resolved', /RESOLVED|Resolved:/.test(text)],
         ['noRecoveryLabel', !/\bRECOVERY\b/.test(text)],
         ['title', text.includes('Disk almost full')],
         ['host', text.includes('prod-eu-1')],
-        ['firedFor', /fired for 3 h/.test(text)],
+        ['firedFor', /fired for 3 h|after 3 h/.test(text)],
       ]
         .filter(([, ok]) => !ok)
         .map(([name]) => name)

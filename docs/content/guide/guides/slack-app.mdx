@@ -1,13 +1,13 @@
 ---
 title: Slack app
 seoTitle: ClickHouse Slack app and /chmonitor command
-description: Install the chmonitor Slack app for ClickHouse: OAuth setup, the /chmonitor slash command, a Home tab, and Acknowledge buttons on alerts.
+description: Install the chmonitor Slack app for ClickHouse: OAuth setup, the /chmonitor slash command, a Home tab, and alert posts through the app.
 icon: MessageSquare
 ---
 
 The chmonitor Slack app lets you check ClickHouse from Slack. Install it from a
 manifest, set the `SLACK_*` variables, and you get a `/chmonitor` slash command,
-a Home tab summary, and an **Acknowledge** button on alert messages.
+a Home tab summary, and optional alert posts through the app.
 
 The app is **optional** and **off by default**. With no Slack credentials set,
 every `/api/v1/slack/*` route is disabled and nothing else changes — self-hosted
@@ -28,7 +28,7 @@ and OSS deployments are unaffected.
 </Tab>
 <Tab value="alert">
 
-`/chmonitor alert` — the most recent firing alerts (from alert history). Home tab: per-host health summary and a dashboard link. **Acknowledge** on pushed alerts records who acked and edits the message.
+`/chmonitor alert` — the most recent firing alerts (from alert history). Home tab: per-host health summary and a dashboard link. **Acknowledge** buttons on messages from earlier versions still record who acked and edit the message.
 
 </Tab>
 </Tabs>
@@ -80,25 +80,17 @@ Visit `https://<your-host>/api/v1/slack/install` and approve the app. chmonitor
 redirects you to Slack, exchanges the code for a bot token, encrypts it, and
 stores it. You can now use `/chmonitor` in that workspace.
 
-## Acknowledge buttons
+## Alert messages
 
-When your health-alert webhook points at a **Slack incoming webhook** *and* the
-Slack app is configured, alert messages are posted as rich blocks with an
-**Acknowledge** button. Clicking it records the acknowledgement (who and when)
-and edits the message in place. Without the Slack app, alerts remain plain-text —
-nothing changes for existing setups.
+Alert messages are short plain text with no buttons, whether or not the Slack
+app is configured, so they never carry an **Acknowledge** button. Acknowledge
+an alert from the Health page. The interactivity URL still handles the
+**Acknowledge** buttons on messages posted by an earlier version.
 
-<Callout type="warn">
-Slack delivers a button click to the **interactivity URL of the app that owns
-the message**. So the **Acknowledge** button only reaches
-`/api/v1/slack/interactions` when the incoming webhook in
-`HEALTH_ALERT_WEBHOOK_URL` belongs to **this** chmonitor Slack app (the one whose
-interactivity URL you set in step 1). If the webhook was created by a different
-or legacy Slack app, the button still renders but the click is routed elsewhere
-and the acknowledgement is never recorded. To avoid this, add a Slack channel id
-to the alert route so alerts post through this app's stored bot token. See
+To post alerts through this app instead of an incoming webhook (one standing
+message, with each change in its thread), add a Slack channel id to the alert
+route. See
 [Slack app: one standing message](/guide/guides/alerting-slack-discord#slack-app-one-standing-message-changes-in-its-thread).
-</Callout>
 
 ## Security notes
 

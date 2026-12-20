@@ -1,5 +1,6 @@
 import {
   __resetMatrixConfigWarningsForTests,
+  DEFAULT_SLACK_COOLDOWN_MS,
   getPeerDBApiCriticalAfterMs,
   getServerAlertConfig,
   getServerAlertCooldownConfig,
@@ -14,6 +15,8 @@ import {
   getServerPushoverConfig,
   getServerRepeatBackoffMaxMs,
   getServerRepeatMinDeltaConfig,
+  getServerSlackCooldownMs,
+  getServerSlackSummaryRules,
   getServerTelegramConfig,
   getServerTwilioConfig,
   isAnyAlertChannelEnabled,
@@ -1391,5 +1394,62 @@ describe('getServerMutedRules (#3869)', () => {
   it('splits on commas, trims, and drops empty entries', () => {
     process.env.HEALTH_ALERT_MUTED_RULES = ' disk-usage, ,replication-* ,'
     expect(getServerMutedRules()).toEqual(['disk-usage', 'replication-*'])
+  })
+})
+
+describe('getServerSlackCooldownMs', () => {
+  let saved: string | undefined
+  beforeEach(() => {
+    saved = process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES
+    delete process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES
+  })
+  afterEach(() => {
+    if (saved === undefined) {
+      delete process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES
+    } else process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES = saved
+  })
+
+  it('defaults to 10 minutes', () => {
+    expect(DEFAULT_SLACK_COOLDOWN_MS).toBe(10 * 60_000)
+    expect(getServerSlackCooldownMs()).toBe(DEFAULT_SLACK_COOLDOWN_MS)
+  })
+
+  it('reads minutes, and 0 turns it off', () => {
+    process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES = '30'
+    expect(getServerSlackCooldownMs()).toBe(30 * 60_000)
+    process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES = '0'
+    expect(getServerSlackCooldownMs()).toBe(0)
+  })
+
+  it.each([
+    'abc',
+    '-5',
+    '',
+    ' ',
+    'NaN',
+  ])('invalid %p keeps the default', (v) => {
+    process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES = v
+    expect(getServerSlackCooldownMs()).toBe(DEFAULT_SLACK_COOLDOWN_MS)
+  })
+})
+
+describe('getServerSlackSummaryRules', () => {
+  let saved: string | undefined
+  beforeEach(() => {
+    saved = process.env.HEALTH_ALERT_SLACK_SUMMARY_RULES
+    delete process.env.HEALTH_ALERT_SLACK_SUMMARY_RULES
+  })
+  afterEach(() => {
+    if (saved === undefined) delete process.env.HEALTH_ALERT_SLACK_SUMMARY_RULES
+    else process.env.HEALTH_ALERT_SLACK_SUMMARY_RULES = saved
+  })
+
+  it('is empty by default', () => {
+    expect(getServerSlackSummaryRules()).toEqual([])
+  })
+
+  it('splits on commas and keeps globs', () => {
+    process.env.HEALTH_ALERT_SLACK_SUMMARY_RULES = ' query-failure-*, ,silent '
+    expect(getServerSlackSummaryRules()).toEqual(['query-failure-*', 'silent'])
   })
 })

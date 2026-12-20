@@ -1,8 +1,9 @@
 /**
  * Slack bot delivery on a webhook route with a channel id (#4241): a firing
- * alert posts one compact parent line plus one thread reply with details; a
- * repeat edits the same parent; recovery edits it to RESOLVED and replies in
- * the thread, never a new top-level message. Without a channel id, without an
+ * alert posts one plain parent line ("2 open: 2 critical.") plus one thread
+ * reply with what changed; a repeat edits the same parent; recovery edits it
+ * to "Nothing is open." and replies in the thread, never a new top-level
+ * message. Everything is plain text: no blocks, no attachments. Without a channel id, without an
  * installation, or when the Slack API fails, the webhook post is unchanged.
  * Drives the real dispatcher against a real SQLite thread-root table.
  */
@@ -82,6 +83,9 @@ function sqliteD1(db: Database) {
 
 let sqlite: Database | null = null
 installHealthPlatformMock(() => (sqlite ? sqliteD1(sqlite) : null))
+
+// The template writes the text; the LLM path has its own suite.
+process.env.HEALTH_ALERT_LLM_TEXT = 'false'
 
 const { createDispatcher } = await import('./index')
 const { alertStateStore } = await import('../../alert-state-store')
@@ -249,10 +253,7 @@ async function tick(
 }
 
 const method = (s: Sent) => s.url.replace('https://slack.com/api/', '')
-const parentText = (s: Sent) =>
-  (
-    s.body.attachments as { blocks: { text: { text: string } }[] }[]
-  )[0].blocks[0].text.text.toString()
+const parentText = (s: Sent) => String(s.body.text)
 const rootRows = () =>
   sqlite?.query('SELECT root_id FROM alert_thread_roots').all() ?? []
 const threadTs = (s: Sent) => s.body.thread_ts
@@ -264,9 +265,19 @@ describe('Slack bot standing digest (#4246)', () => {
     const [parent, change] = out
     expect(parent.body.channel).toBe(CHANNEL)
     expect(parent.auth).toBe(`Bearer ${BOT_TOKEN}`)
-    expect(parent.body.text).toBeUndefined()
     expect(threadTs(parent)).toBeUndefined()
-    expect(parentText(parent)).toContain('2 critical')
+    expect(parentText(parent)).toBe('2 open: 2 critical.')
+    expect(parent.body.reply_broadcast).toBeUndefined()
+    for (const s of out) {
+      expect(s.body.blocks).toBeUndefined()
+      expect(s.body.attachments).toBeUndefined()
+      expect(s.body.mrkdwn).toBe(false)
+    }
+    // The reply says what changed, in words, and shows in the channel too.
+    expect(change.body.text).toBe(
+      'Critical: Slack test on ch-1, ch-2, 2 findings.'
+    )
+    expect(change.body.reply_broadcast).toBe(true)
     expect(threadTs(change)).toBe('1.0001')
     expect(
       sqlite
@@ -278,9 +289,10 @@ describe('Slack bot standing digest (#4246)', () => {
   test('a lone finding also lands in the standing message, with details in the thread', async () => {
     const out = await tick(makeCtx(CHANNEL), 'critical')
     expect(out.map(method)).toEqual(['chat.postMessage', 'chat.postMessage'])
-    expect(parentText(out[0])).toContain('1 critical')
+    expect(parentText(out[0])).toBe('1 open: 1 critical.')
     expect(threadTs(out[1])).toBe('1.0001')
-    expect(JSON.stringify(out[1].body.blocks)).toContain('*Host:*')
+    expect(String(out[1].body.text)).toContain('Critical: Slack test on ch-1')
+    expect(String(out[1].body.text)).toContain('too high')
   })
 
   test('a later change edits the same message and replies in its thread', async () => {
@@ -289,8 +301,9 @@ describe('Slack bot standing digest (#4246)', () => {
     const out = await tick(ctx, (h) => (h === 1 ? 'ok' : 'critical'), [1, 2])
     expect(out.map(method)).toEqual(['chat.update', 'chat.postMessage'])
     expect(out[0].body.ts).toBe('1.0001')
-    expect(parentText(out[0])).toContain('1 critical')
+    expect(parentText(out[0])).toBe('1 open: 1 critical.')
     expect(threadTs(out[1])).toBe('1.0001')
+    expect(String(out[1].body.text)).toStartWith('Resolved: Slack test on ch-1')
     expect(out.some((s) => s.url === HOOK)).toBe(false)
     expect(rootRows()).toEqual([{ root_id: '1.0001' }])
   })
@@ -301,7 +314,7 @@ describe('Slack bot standing digest (#4246)', () => {
     const out = await tick(ctx, 'ok')
     expect(out.map(method)).toEqual(['chat.update', 'chat.postMessage'])
     expect(out[0].body.ts).toBe('1.0001')
-    expect(parentText(out[0])).toContain('✅')
+    expect(parentText(out[0])).toBe('Nothing is open.')
     expect(threadTs(out[1])).toBe('1.0001')
     expect(out.some((s) => s.url === HOOK)).toBe(false)
     expect(rootRows()).toEqual([])

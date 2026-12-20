@@ -6,8 +6,8 @@
  * Asserts the exact shape each adapter produces:
  *   - Discord URL → verbatim `provider: 'discord'` + rich embed (severity
  *     colour, host, metric, value) instead of plain `content`.
- *   - Slack URL → the existing `{ text, content }` wrapper, plus `blocks` only
- *     when the caller supplies them (native Slack app, server sweep only).
+ *   - Slack URL → the plain `{ text, content }` wrapper (the sweep sends the
+ *     alert writer's text instead; this path is the client "Send test").
  *   - Generic / unknown URL → the exact original `{ text, content }` wrapper —
  *     zero behavior change.
  *   - Recovery variant maps to the green recovery embed.
@@ -128,7 +128,7 @@ describe('buildWebhookDispatchBody', () => {
     expect(body.cardsV2[0].card.header.title).toContain('CRITICAL')
   })
 
-  test('Slack URL without blocks → plain { text, content } wrapper', () => {
+  test('Slack URL → plain { text, content } wrapper', () => {
     const result = buildWebhookDispatchBody({
       url: SLACK_URL,
       text: TEXT,
@@ -141,20 +141,6 @@ describe('buildWebhookDispatchBody', () => {
     expect(result.body).toEqual({ text: TEXT, content: TEXT })
   })
 
-  test('Slack URL with blocks → wrapper + blocks (native Slack app path)', () => {
-    const blocks = [{ type: 'section', text: { type: 'mrkdwn', text: 'hi' } }]
-    const result = buildWebhookDispatchBody({
-      url: SLACK_URL,
-      text: TEXT,
-      payload: CRITICAL,
-      slackBlocks: blocks,
-    })
-
-    expect(result.adapterId).toBe('slack')
-    expect(result.provider).toBeUndefined()
-    expect(result.body).toEqual({ text: TEXT, content: TEXT, blocks })
-  })
-
   test('Generic URL → exact original { text, content } wrapper (zero change)', () => {
     const result = buildWebhookDispatchBody({
       url: GENERIC_URL,
@@ -164,17 +150,6 @@ describe('buildWebhookDispatchBody', () => {
 
     expect(result.adapterId).toBe('generic-json')
     expect(result.provider).toBeUndefined()
-    expect(result.body).toEqual({ text: TEXT, content: TEXT })
-  })
-
-  test('Generic URL ignores slackBlocks — stays the plain wrapper', () => {
-    const result = buildWebhookDispatchBody({
-      url: GENERIC_URL,
-      text: TEXT,
-      payload: CRITICAL,
-      slackBlocks: [{ type: 'section' }],
-    })
-
     expect(result.body).toEqual({ text: TEXT, content: TEXT })
   })
 })

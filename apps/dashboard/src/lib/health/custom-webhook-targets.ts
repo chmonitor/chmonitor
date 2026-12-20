@@ -10,7 +10,7 @@
  *
  *   - `auto`     — today's URL detection (`detectAdapter`), backward compatible
  *   - `raw-json` — the normalized generic-JSON body (`buildGenericJsonBody`)
- *   - `slack`    — the Block-Kit body (`buildSlackBody`)
+ *   - `slack`    — the plain-text body (`buildSlackBody`)
  *   - `matrix`   — the Element/Matrix `m.notice` body (`buildMatrixBody`)
  *   - `hookshot` — matrix-hookshot's generic webhook `{text, html}` body
  *
@@ -49,7 +49,7 @@ import { incidentLine, spanText } from './adapters/digest'
 import { thresholdText } from './adapters/facts'
 import { withDashboardLink } from './adapters/identity'
 import { escapeMatrixHtml } from './adapters/matrix'
-import { escapeSlackMrkdwn } from './adapters/slack'
+import { escapeSlackMrkdwn, slackTextBody } from './adapters/slack'
 
 /** Selectable output format for a custom webhook target. */
 export type CustomWebhookFormat =
@@ -88,7 +88,7 @@ export const CUSTOM_WEBHOOK_FORMAT_LABELS: Record<CustomWebhookFormat, string> =
     auto: 'Auto (detect from URL)',
     raw: 'Raw JSON',
     'raw-json': 'Raw JSON',
-    slack: 'Slack blocks',
+    slack: 'Slack text',
     matrix: 'Element / Matrix notice',
     hookshot: 'Matrix Hookshot webhook',
   }
@@ -422,8 +422,7 @@ export function validateCustomWebhookDraft(draft: CustomWebhookTargetDraft): {
  * Build the outgoing JSON body for a target + payload. Applies the target's
  * explicit format (or legacy URL detection for `auto`), then overlays the
  * title/body templates:
- *   - slack: overrides the top-level `text` fallback AND the compact line;
- *     blocks/attachments stay adapter-built (presentation stays valid);
+ *   - slack: overrides the plain `text`;
  *   - matrix: overrides `body` and rebuilds `formatted_body` from the escaped
  *     template text;
  *   - raw-json / auto-generic: overrides `text` and appends the rendered
@@ -454,27 +453,11 @@ export function buildCustomTargetBody(
 
   if (format === 'slack') {
     adapterId = 'slack'
-    const slack = buildSlackBody(payload)
-    if (title || bodyText) {
-      const summary = [title, bodyText].filter(Boolean).join(' — ')
-      const safeTitle = title ? escapeSlackMrkdwn(title) : null
-      const safeBody = bodyText ? escapeSlackMrkdwn(bodyText) : null
-      // The templates replace the compact alert line (the only section).
-      const templated = [safeTitle && `*${safeTitle}*`, safeBody]
-        .filter(Boolean)
-        .join('\n')
-      const blocks = slack.attachments[0]?.blocks.map((block) =>
-        block.type === 'section' && block.text
-          ? { ...block, text: { ...block.text, text: templated } }
-          : block
-      )
-      body = {
-        text: summary ? escapeSlackMrkdwn(summary) : slack.text,
-        attachments: [{ ...slack.attachments[0], blocks }],
-      }
-    } else {
-      body = slack
-    }
+    // The templates replace the alert text.
+    body =
+      title || bodyText
+        ? slackTextBody([title, bodyText].filter(Boolean).join('\n'))
+        : buildSlackBody(payload)
   } else if (format === 'matrix') {
     adapterId = 'matrix'
     if (title || bodyText) {

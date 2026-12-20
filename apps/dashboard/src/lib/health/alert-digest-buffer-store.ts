@@ -46,12 +46,6 @@ export interface BufferedWebhookEntry {
   trusted?: boolean
   text: string
   payload: AlertPayload
-  /** Ack-button key kept so a lone buffered Slack finding still renders it. */
-  slackAck?: {
-    hostId: number
-    ruleId: string
-    severity: 'warning' | 'critical'
-  }
 }
 
 /** A buffered Telegram delivery. */

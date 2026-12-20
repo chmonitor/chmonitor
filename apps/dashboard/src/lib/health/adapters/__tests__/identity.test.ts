@@ -53,13 +53,13 @@ const HOSTILE: AlertPayload = {
 const LINK = 'https://chm.example.com/health?host=1'
 
 describe('adapters include instance, link, and metadata when set', () => {
-  test('slack: instance prefix, Open link, metadata context', () => {
-    const body = buildSlackBody(WITH_ID)
-    expect(body.text.startsWith('🔴 CRITICAL  [prod-eu] ')).toBe(true)
-    const blocks = body.attachments[0].blocks
-    expect(blocks[0].text?.text).toContain('*CRITICAL*  [prod-eu] ')
-    expect(blocks[0].text?.text).toEndWith(`<${LINK}|Open>`)
-    expect(JSON.stringify(blocks)).toContain('team=db · region=eu')
+  test('slack: instance prefix first, metadata then the link last', () => {
+    const lines = buildSlackBody(WITH_ID).text.split('\n')
+    expect(lines[0].startsWith('[prod-eu] Critical: Disk almost full')).toBe(
+      true
+    )
+    expect(lines.at(-2)).toBe('team=db region=eu')
+    expect(lines.at(-1)).toBe(LINK)
   })
 
   test('discord: content prefix, embed url, footer', () => {
@@ -126,9 +126,9 @@ describe('adapters include instance, link, and metadata when set', () => {
 describe('unset identity leaves bodies unchanged', () => {
   test('no identity keys, no prefix, no extra blocks', () => {
     const slack = buildSlackBody(BASE)
-    expect(slack.text.startsWith('🔴 CRITICAL  ')).toBe(true)
+    expect(slack.text.startsWith('Critical: ')).toBe(true)
     expect(slack.text).not.toContain('[')
-    expect(JSON.stringify(slack)).not.toContain('|Open>')
+    expect(slack.text).not.toContain('http')
     const discord = buildDiscordBody(BASE)
     expect('url' in discord.embeds[0]).toBe(false)
     expect('footer' in discord.embeds[0]).toBe(false)
