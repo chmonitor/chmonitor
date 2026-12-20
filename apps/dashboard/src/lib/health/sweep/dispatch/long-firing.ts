@@ -279,8 +279,10 @@ export function createLongFiringDigest(ctx: SweepContext): LongFiringDigest {
       if (result.ok) {
         // Stamp before anything else can fail: this is what stops a retry or
         // the next sweep from sending a second digest today.
+        // `ok`, not a severity: a marker is bookkeeping and must not count as
+        // an open warning in the Slack open counts.
         alertStateStore.set(markerKey(bucket.channelKey), {
-          severity: 'warning',
+          severity: 'ok',
           updatedAt: now,
           notifiedAt: now,
         })

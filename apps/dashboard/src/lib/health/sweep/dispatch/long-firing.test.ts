@@ -172,6 +172,13 @@ describe('long-firing digest', () => {
     expect(posts).toHaveLength(2)
   })
 
+  test('the marker is bookkeeping, never an open alert', async () => {
+    const hostId = seedOpenAlert(30)
+    await sweep(makeCtx(), hostId)
+    expect(markers()).toHaveLength(1)
+    expect(markers()[0][1].severity).toBe('ok')
+  })
+
   test('the marker key carries no webhook URL', async () => {
     const hostId = seedOpenAlert(30)
     await sweep(makeCtx(), hostId)
