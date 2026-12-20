@@ -5,6 +5,24 @@ entries are generated automatically by [release-please](.github/workflows/releas
 from conventional commits; the `## [Unreleased]` section (when present) is a
 human-curated preview of the next release.
 
+## [0.3.17](https://github.com/chmonitor/chmonitor/compare/v0.3.16...v0.3.17) (2026-12-20)
+
+
+### ✨ Features
+
+* **alerts:** send Slack alerts as short plain text, written by an LLM when configured ([#4541](https://github.com/chmonitor/chmonitor/issues/4541)) ([0db3e69](https://github.com/chmonitor/chmonitor/commit/0db3e69b7eb9b6e8bb10ca9d97f9b843f71db711))
+
+
+### 🐛 Bug Fixes
+
+* **advisor:** skip PREWHERE rewrite when WHERE has a top-level OR ([#4543](https://github.com/chmonitor/chmonitor/issues/4543)) ([fdb6a55](https://github.com/chmonitor/chmonitor/commit/fdb6a55dd17dbd1707b1568002511a374198bc43))
+* **whats-new:** draft from the CHANGELOG version entries, not the AI recap ([#4539](https://github.com/chmonitor/chmonitor/issues/4539)) ([f68230d](https://github.com/chmonitor/chmonitor/commit/f68230d36ee9bb4b674987af3c51e7588ebf08b8))
+
+
+### ⚡ Performance
+
+* **query-config:** bound log scans by event_date ([#4544](https://github.com/chmonitor/chmonitor/issues/4544)) ([fa3f630](https://github.com/chmonitor/chmonitor/commit/fa3f6303db46d108620d38e2ab90444a45b541ff))
+
 ## [0.3.16](https://github.com/chmonitor/chmonitor/compare/v0.3.15...v0.3.16) (2026-12-20)
 
 
