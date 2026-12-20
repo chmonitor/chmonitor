@@ -42,7 +42,7 @@ export function createPostgresQueryTools() {
   return {
     run_postgres_select_query: dynamicTool({
       description:
-        'Execute a read-only SQL query against a Postgres source. Only a single SELECT / WITH / SHOW / EXPLAIN / TABLE / VALUES statement is allowed (writes, DDL, and multi-statement strings are rejected, and the session is pinned read-only server-side). Use this to inspect a Postgres database and, in the same conversation, correlate its data with ClickHouse results from the `query` tool. Requires `pgHostId` (the Postgres source index).',
+        'Execute a read-only SQL query against a Postgres source. Only a single SELECT / WITH / SHOW / EXPLAIN / TABLE / VALUES statement is allowed (writes, DDL, multi-statement strings, and side-effecting functions such as pg_terminate_backend, set_config, or dblink are rejected, and the session is pinned read-only server-side). The source role should be a non-superuser with read-only grants: the gate is defense-in-depth, not a substitute for least privilege. Use this to inspect a Postgres database and, in the same conversation, correlate its data with ClickHouse results from the `query` tool. Requires `pgHostId` (the Postgres source index).',
       inputSchema: z.object({
         sql: z.string().describe('The read-only SQL query to execute'),
         pgHostId: pgHostIdSchema,
