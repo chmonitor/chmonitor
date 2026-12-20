@@ -364,6 +364,58 @@ describe('proposePrewhereRewrite', () => {
     )
   })
 
+  test('still rewrites when the OR is inside a parenthesized group', () => {
+    const ctx = makeContext({
+      sql: "SELECT * FROM default.events WHERE status = 'error' AND (region = 'us' OR region = 'eu') AND user_id = 5",
+      predicates: [
+        {
+          column: 'status',
+          operator: '=',
+          isRange: false,
+          isEqualityOrIn: true,
+        },
+        {
+          column: 'user_id',
+          operator: '=',
+          isRange: false,
+          isEqualityOrIn: true,
+        },
+      ],
+    })
+    expect(proposePrewhereRewrite(ctx)?.rewrittenSql).toBe(
+      "SELECT * FROM default.events PREWHERE status = 'error' WHERE (region = 'us' OR region = 'eu') AND user_id = 5"
+    )
+  })
+
+  test('returns null when the WHERE body has a top-level OR', () => {
+    // `(status = 'error' AND user_id = 5) OR region = 'us'` must not become
+    // `status = 'error' AND (user_id = 5 OR region = 'us')`.
+    const ctx = makeContext({
+      sql: "SELECT * FROM default.events WHERE status = 'error' AND user_id = 5 OR region = 'us'",
+      predicates: [
+        {
+          column: 'status',
+          operator: '=',
+          isRange: false,
+          isEqualityOrIn: true,
+        },
+        {
+          column: 'user_id',
+          operator: '=',
+          isRange: false,
+          isEqualityOrIn: true,
+        },
+        {
+          column: 'region',
+          operator: '=',
+          isRange: false,
+          isEqualityOrIn: true,
+        },
+      ],
+    })
+    expect(proposePrewhereRewrite(ctx)).toBeNull()
+  })
+
   test('returns null when there is no WHERE clause', () => {
     expect(
       proposePrewhereRewrite(

@@ -17,6 +17,7 @@ import { summarizeImpact } from './impact'
 import {
   findWhereSpan,
   formatQualifiedTable,
+  hasTopLevelOr,
   quoteIdentifier,
   splitTopLevelAnd,
 } from './sql-parsing'
@@ -196,6 +197,9 @@ export function proposePrewhereRewrite(
 ): PrewhereRewrite | null {
   const span = findWhereSpan(ctx.sql)
   if (!span || !span.body) return null
+  // `a AND b OR c` is `(a AND b) OR c`, not `a AND (b OR c)`: moving one AND
+  // term to PREWHERE would change the grouping, so refuse the rewrite.
+  if (hasTopLevelOr(span.body)) return null
 
   const candidate = pickPrewhereCandidate(ctx)
   if (!candidate) return null

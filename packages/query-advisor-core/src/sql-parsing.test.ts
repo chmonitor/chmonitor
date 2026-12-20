@@ -8,6 +8,7 @@ import {
   extractReferencedTables,
   findWhereSpan,
   formatQualifiedTable,
+  hasTopLevelOr,
   parseExplainIndexes,
   quoteIdentifier,
   splitTopLevelAnd,
@@ -214,5 +215,31 @@ describe('splitTopLevelAnd / findWhereSpan', () => {
       'SELECT * FROM t WHERE a = 1 AND b = 2 ORDER BY a'
     )
     expect(span?.body).toBe('a = 1 AND b = 2')
+  })
+})
+
+describe('hasTopLevelOr', () => {
+  test('is true for an OR at paren depth 0', () => {
+    expect(hasTopLevelOr('a = 1 AND b = 2 OR c = 3')).toBe(true)
+    expect(hasTopLevelOr('a = 1 or b = 2')).toBe(true)
+    expect(hasTopLevelOr('(a = 1) OR (b = 2)')).toBe(true)
+  })
+
+  test('is false when every OR is inside a parenthesized group', () => {
+    expect(
+      hasTopLevelOr("status = 'error' AND (region = 'us' OR region = 'eu')")
+    ).toBe(false)
+    expect(hasTopLevelOr('a = 1 AND ((b = 2) OR (c = 3))')).toBe(false)
+  })
+
+  test('ignores OR inside string literals, quoted identifiers, and identifiers', () => {
+    expect(hasTopLevelOr("status = 'a OR b' AND user_id = 5")).toBe(false)
+    expect(hasTopLevelOr("status = 'it''s OR here'")).toBe(false)
+    expect(hasTopLevelOr('`OR` = 1')).toBe(false)
+    expect(hasTopLevelOr('order_id = 1 AND origin = 2')).toBe(false)
+  })
+
+  test('ignores a quoted parenthesis when tracking depth', () => {
+    expect(hasTopLevelOr("status = 'a ( OR b' AND user_id = 5")).toBe(false)
   })
 })
