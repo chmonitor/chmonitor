@@ -34,7 +34,8 @@ const QUERY_METRIC_LOG_SQL = `
           max(ProfileEvent_RealTimeMicroseconds) AS real_time_us,
           max(ProfileEvent_OSCPUVirtualTimeMicroseconds) AS cpu_time_us
         FROM system.query_metric_log
-        WHERE event_time >= now() - INTERVAL {last_hours:UInt64} HOUR
+        WHERE event_date >= toDate(now() - INTERVAL {last_hours:UInt64} HOUR)
+          AND event_time >= now() - INTERVAL {last_hours:UInt64} HOUR
           AND ({query_id:String} = '' OR query_id = {query_id:String})
         GROUP BY query_id
       )
