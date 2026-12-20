@@ -961,9 +961,7 @@ describe('defaultReader via mocked peerdbFetch', () => {
 
   const responses: Record<string, unknown> = {
     '/v1/mirrors/list': {
-      mirrors: [
-        { name: 'alert-cycle-e2e', sourceName: 'pg-src', isCdc: true },
-      ],
+      mirrors: [{ name: 'alert-cycle-e2e', sourceName: 'pg-src', isCdc: true }],
     },
     '/v1/peers/list': { sourceItems: [{ name: 'pg-src' }] },
   }
