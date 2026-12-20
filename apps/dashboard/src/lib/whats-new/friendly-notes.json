@@ -152,6 +152,17 @@
       ]
     },
     {
+      "version": "0.3.16",
+      "date": "2026-12-20",
+      "summary": "Bound backup_log on DateTime64 to stop the TYPE_MISMATCH log, skip schema-advisor samples that touch a remote-engine database, and report source slots once per peer, not per mirror",
+      "bullets": [
+        "Bound backup_log on DateTime64 to stop the TYPE_MISMATCH log.",
+        "Skip schema-advisor samples that touch a remote-engine database.",
+        "Report source slots once per peer, not per mirror."
+      ],
+      "screenshots": []
+    },
+    {
       "version": "0.3.15",
       "date": "2026-12-15",
       "summary": "Small code-shape fixes from the comment audit.",
