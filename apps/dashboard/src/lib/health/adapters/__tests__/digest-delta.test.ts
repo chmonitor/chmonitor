@@ -8,6 +8,7 @@
 
 import type { AlertPayload } from '../types'
 
+import { alertTextFacts, renderAlertText } from '../alert-text'
 import { digestDeltaLine, digestDeltaOf } from '../digest'
 import {
   buildGenericJsonDigestBody,
@@ -31,16 +32,11 @@ function finding(over: Partial<AlertPayload> = {}): AlertPayload {
   }
 }
 
-const SLACK = 'https://hooks.slack.com/services/T/B/x'
 const GENERIC = 'https://hooks.example.com/alerts'
 
-/** The Slack digest finding lines (no summary line or footer), joined. */
-const slackTableText = (payloads: AlertPayload[]) =>
-  (buildSlackDigestBody(payloads).blocks ?? [])
-    .filter((b) => b.type === 'section')
-    .flatMap((b) => b.text?.text?.split('\n') ?? [])
-    .slice(1)
-    .join('\n')
+/** The Slack message lines under the headline. */
+const slackLines = (payloads: AlertPayload[]) =>
+  buildSlackDigestBody(payloads).text.split('\n').slice(1)
 
 describe('delta line', () => {
   test('one more warning of an open rule, one resolved', () => {
@@ -56,13 +52,19 @@ describe('delta line', () => {
     expect(digestDeltaLine(delta)).toBe('1 resolved · 59 open')
   })
 
-  test('Slack gets one text line and no attachment, not the table', () => {
-    const { body } = buildWebhookDeltaDispatchBody({
-      url: SLACK,
-      payloads: [finding()],
-      open: 60,
-    })
-    expect(body).toEqual({ text: '+1 warning · 60 open', attachments: [] })
+  test('Slack gets plain sentences with the open count, not a table', () => {
+    const text = renderAlertText(
+      alertTextFacts([finding(), finding({ severity: 'recovery' })], {
+        open: 60,
+      })
+    )
+    expect(text).toBe(
+      [
+        '1 new, 1 resolved, 60 open in total on node-1.',
+        '- Warning: Source stopped sending rows (db.events:source-1), value 1.',
+        '- Resolved: Source stopped sending rows (db.events:source-1).',
+      ].join('\n')
+    )
   })
 
   test('generic JSON carries the counts and the same text', () => {
@@ -90,16 +92,16 @@ describe('columns shared by every row are left out', () => {
     finding({ metric: 'b', title: 'Rule B', label: 'y' }),
   ]
 
-  test('rows on one host do not repeat the host', () => {
-    const text = slackTableText(two)
-    expect(text).not.toContain('node-1')
+  test('rows on one host name it once, in the headline', () => {
+    expect(buildSlackDigestBody(two).text.split('\n')[0]).toContain('node-1')
+    expect(slackLines(two).join('\n')).not.toContain('node-1')
     expect(summarizeDigest(two).findingLines.join('\n')).not.toContain('node-1')
     expect(buildGenericJsonDigestBody(two).text).not.toContain('(host node-1)')
   })
 
   test('rows on several hosts keep the host', () => {
     const mixed = [two[0], { ...two[1], hostId: 2, hostLabel: 'node-2' }]
-    const text = slackTableText(mixed)
+    const text = slackLines(mixed).join('\n')
     expect(text).toContain('node-1')
     expect(text).toContain('node-2')
   })

@@ -690,6 +690,7 @@ export async function createDispatcher(ctx: SweepContext): Promise<Dispatcher> {
       timestamp: webhookTimestamp,
       ...findingIdentity,
       ...(incidentStart !== undefined && { incidentStartedAt: incidentStart }),
+      ...(decision.kind === 'escalated' && { escalated: true }),
       ...(decision.kind === 'reminder' &&
         decision.incidentDurationMs !== undefined && {
           stillOpenMs: decision.incidentDurationMs,

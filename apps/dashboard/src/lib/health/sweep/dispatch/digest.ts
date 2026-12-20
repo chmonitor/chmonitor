@@ -36,16 +36,14 @@ import {
   summarizeDigest,
 } from './../../adapters'
 import { buildMatrixBody, buildMatrixDigestBody } from './../../adapters/matrix'
-import {
-  buildSlackBotDetails,
-  buildSlackBotDigestDetails,
-} from './../../adapters/slack'
+import { slackTextBody } from './../../adapters/slack'
 import {
   bufferDigestEntries,
   takeDueDigestEntries,
 } from './../../alert-digest-buffer-store'
 import { recordAlertEvent } from './../../alert-history-store'
 import { alertStateKey, alertStateStore } from './../../alert-state-store'
+import { composeAlertText } from './../../alert-text-writer'
 import { alertThreadKey } from './../../alert-thread-store'
 import {
   buildCustomTargetBody,
@@ -64,6 +62,11 @@ import { sendCustomTarget } from './channels/custom-targets'
 import { matrixSendError, sendMatrixChannel } from './channels/matrix'
 import { sendSlackBotDigest } from './channels/slack-bot'
 import {
+  isSlackSummaryOnly,
+  slackInCooldown,
+  stampSlackPost,
+} from './slack-gate'
+import {
   loadEpisodeThreads,
   telegramMessageId,
   withMatrixThread,
@@ -71,20 +74,14 @@ import {
 } from './threading'
 import { postWebhook, postWebhookTarget } from './webhook-post'
 import { debug } from '@chm/logger'
-import { buildAlertBlocksWithAck } from '@/lib/slack/blocks'
-import { isSlackAppConfigured } from '@/lib/slack/config'
 
 /**
  * A lone reminder renders through the digest builder, which already prints a
  * reminder as one `still open, 5 h (a -> b)` line, instead of a full new
- * card. A lone Slack send with ack buttons keeps its card: the button is the
- * reason to keep the message actionable.
+ * card.
  */
-function isCompactReminder(entry: {
-  payload: AlertPayload
-  slackAck?: unknown
-}): boolean {
-  return entry.payload.stillOpenMs !== undefined && !entry.slackAck
+function isCompactReminder(entry: { payload: AlertPayload }): boolean {
+  return entry.payload.stillOpenMs !== undefined
 }
 
 /**
@@ -146,12 +143,6 @@ interface WebhookDigestEntry {
   trusted: boolean
   text: string
   payload: AlertPayload
-  /** Ack-button key for a LONE Slack send (bucket size 1); Slack app only. */
-  slackAck?: {
-    hostId: number
-    ruleId: string
-    severity: 'warning' | 'critical'
-  }
   /** In-pass finding awaiting commit; `null` for time-window-flushed entries. */
   pending: PendingDigestCommit | null
   /** Route's Slack channel id for bot delivery (#4241); in-pass only. */
@@ -259,7 +250,6 @@ export async function createDigestPipeline(
         trusted: entry.trusted === true,
         text: entry.text,
         payload: entry.payload,
-        slackAck: entry.slackAck,
         pending: null,
       })
     } else {
@@ -298,8 +288,17 @@ export async function createDigestPipeline(
     // (#4246). A reminder means it did not, so it has nothing to deliver to
     // these targets; like a `repeat: false` target it still commits below,
     // restarting the cooldown clock.
+    // A warning of a summary-only rule reaches a Slack webhook in the daily
+    // summary, not as a live post; every other channel still gets it.
+    const summaryOnly = isSlackSummaryOnly(ctx.slackSummaryRules, finding)
     const groupableWebhookTargets =
-      decision.kind === 'reminder' ? [] : routedWebhookTargets
+      decision.kind === 'reminder'
+        ? []
+        : summaryOnly
+          ? routedWebhookTargets.filter(
+              (t) => detectAdapter(t.url).id !== 'slack'
+            )
+          : routedWebhookTargets
 
     const groupableTargetCount =
       groupableWebhookTargets.length +
@@ -352,16 +351,6 @@ export async function createDigestPipeline(
       return
     }
 
-    // Native Slack ack key (plan 37) carried for a LONE Slack send — the
-    // grouped flush rebuilds the ack blocks only when a Slack target's bucket
-    // has exactly one finding (a digest of many can't carry per-finding acks).
-    const slackAckKey: WebhookDigestEntry['slackAck'] =
-      !isRecovery &&
-      (effective === 'warning' || effective === 'critical') &&
-      isSlackAppConfigured()
-        ? { hostId, ruleId, severity: effective }
-        : undefined
-
     const webhookEntries: BufferedDigestEntry[] = groupableWebhookTargets.map(
       ({ url, trusted }) => ({
         kind: 'webhook',
@@ -369,9 +358,6 @@ export async function createDigestPipeline(
         trusted,
         text,
         payload: webhookPayload,
-        ...(detectAdapter(url).id === 'slack' && slackAckKey
-          ? { slackAck: slackAckKey }
-          : {}),
       })
     )
     const telegramEntries: BufferedDigestEntry[] = findingTelegramTargets.map(
@@ -443,7 +429,6 @@ export async function createDigestPipeline(
         trusted: entry.trusted === true,
         text: entry.text,
         payload: entry.payload,
-        slackAck: entry.slackAck,
         pending,
         ...(slackChannelId ? { slackChannelId } : {}),
       })
@@ -604,39 +589,13 @@ export async function createDigestPipeline(
       destination: [url, channelId],
     })
     const rootTs = threads.rootFor(threadKey)
-    const payloads = entries.map((e) => e.payload)
-    const only = entries[0]
-    let change: Record<string, unknown>
-    if (entries.every((e) => e.pending?.deltaOnly)) {
-      change = buildWebhookDeltaDispatchBody({
-        url,
-        payloads,
-        open: open.critical + open.warning,
-      }).body as Record<string, unknown>
-    } else if (entries.length === 1) {
-      const ack = only.slackAck
-      const ackBlocks =
-        ack && only.payload.hostId !== undefined
-          ? buildAlertBlocksWithAck(
-              {
-                severity: ack.severity,
-                hostLabel: only.payload.hostLabel,
-                hostId: only.payload.hostId,
-                metric: only.payload.metric,
-                value: only.payload.value,
-                title: only.payload.title,
-                label: only.payload.label,
-                timestamp: only.payload.timestamp,
-              },
-              ack
-            ).filter((b) => b.type === 'actions')
-          : []
-      change = { ...buildSlackBotDetails(only.payload, ackBlocks) }
-    } else {
-      // Several findings: the thread reply carries the per-rule detail, so the
-      // standing message and the webhook digest can stay short.
-      change = { ...buildSlackBotDigestDetails(payloads) }
-    }
+    // The reply is the written message, also shown in the channel: the
+    // standing message above it only counts what is open.
+    const written = await composeAlertText(
+      entries.map((e) => e.payload),
+      { open: open.critical + open.warning }
+    )
+    const change = { ...slackTextBody(written.text), reply_broadcast: true }
     const sent = await sendSlackBotDigest({
       url,
       channelId,
@@ -645,6 +604,7 @@ export async function createDigestPipeline(
       change,
     })
     if (!sent) return false
+    stampSlackPost(url, Date.now())
     for (const e of entries) {
       if (e.pending) e.pending.groupableDelivered = true
     }
@@ -655,6 +615,29 @@ export async function createDigestPipeline(
     }
     await recordDigestHistory(entries, 'slack', { ok: true })
     return true
+  }
+
+  /**
+   * A Slack destination that was posted to less than the cooldown ago keeps
+   * its warnings and recoveries for its next post (criticals never wait). The
+   * findings are not committed, so the next sweep offers them again and they go
+   * out together. Only findings whose one destination this is can wait: a
+   * finding another channel already delivered would otherwise be lost here.
+   */
+  function holdsForCooldown(
+    url: string,
+    entries: readonly WebhookDigestEntry[]
+  ): boolean {
+    if (!slackInCooldown(url, ctx.slackCooldownMs ?? 0, Date.now())) {
+      return false
+    }
+    return entries.every(
+      (e) =>
+        e.pending !== null &&
+        e.payload.severity !== 'critical' &&
+        e.pending.immediateTargetCount === 0 &&
+        e.pending.groupableTargetCount === 1
+    )
   }
 
   /**
@@ -715,6 +698,7 @@ export async function createDigestPipeline(
         : null
     for (const [url, entries] of byUrl) {
       const adapterId = detectAdapter(url).id
+      if (adapterId === 'slack' && holdsForCooldown(url, entries)) continue
       // Slack bot delivery (#4246): in-pass findings on a route with a channel
       // id update one standing message. Any failure of the bot path falls
       // through to the webhook below.
@@ -722,7 +706,14 @@ export async function createDigestPipeline(
         if (await deliverSlackBot(url, entries, openNow)) continue
       }
       let body: unknown
-      if (entries.every((e) => e.pending?.deltaOnly)) {
+      if (adapterId === 'slack') {
+        // One written message per post, however many findings it covers.
+        const written = await composeAlertText(
+          entries.map((e) => e.payload),
+          { open: openAfterPass }
+        )
+        body = slackTextBody(written.text)
+      } else if (entries.every((e) => e.pending?.deltaOnly)) {
         body = buildWebhookDeltaDispatchBody({
           url,
           payloads: entries.map((e) => e.payload),
@@ -730,29 +721,10 @@ export async function createDigestPipeline(
         }).body
       } else if (entries.length === 1 && !isCompactReminder(entries[0])) {
         const only = entries[0]
-        // A lone Slack send keeps its native-app ack blocks (plan 37); a digest
-        // of many cannot carry per-finding acks, so it stays plain.
-        const slackBlocks =
-          adapterId === 'slack' && only.slackAck
-            ? buildAlertBlocksWithAck(
-                {
-                  severity: only.slackAck.severity,
-                  hostLabel: only.payload.hostLabel,
-                  hostId: only.payload.hostId,
-                  metric: only.payload.metric,
-                  value: only.payload.value,
-                  title: only.payload.title,
-                  label: only.payload.label,
-                  timestamp: only.payload.timestamp,
-                },
-                only.slackAck
-              )
-            : undefined
         body = buildWebhookDispatchBody({
           url,
           text: only.text,
           payload: only.payload,
-          slackBlocks,
         }).body
       } else {
         body = buildWebhookDigestDispatchBody({
@@ -764,6 +736,7 @@ export async function createDigestPipeline(
       const trusted = entries.every((e) => e.trusted)
       const result = await postWebhookTarget({ url, trusted }, body)
       if (result.ok) {
+        if (adapterId === 'slack') stampSlackPost(url, Date.now())
         for (const e of entries) {
           if (e.pending) e.pending.groupableDelivered = true
         }
@@ -776,7 +749,6 @@ export async function createDigestPipeline(
             trusted: e.trusted,
             text: e.text,
             payload: e.payload,
-            ...(e.slackAck ? { slackAck: e.slackAck } : {}),
           })
         }
       }
@@ -856,12 +828,22 @@ export async function createDigestPipeline(
     for (const entries of byTarget.values()) {
       const first = entries[0]
       const body =
-        entries.length === 1 && !isCompactReminder(first)
-          ? buildCustomTargetBody(first.target, first.payload, first.text).body
-          : buildCustomTargetDigestBody(
-              first.format,
-              entries.map((e) => e.payload)
-            ).body
+        first.format === 'slack'
+          ? slackTextBody(
+              (
+                await composeAlertText(
+                  entries.map((e) => e.payload),
+                  { open: openAfterPass }
+                )
+              ).text
+            )
+          : entries.length === 1 && !isCompactReminder(first)
+            ? buildCustomTargetBody(first.target, first.payload, first.text)
+                .body
+            : buildCustomTargetDigestBody(
+                first.format,
+                entries.map((e) => e.payload)
+              ).body
       const result = await sendCustomTarget(first.target, body)
       if (result.ok) {
         for (const e of entries) {

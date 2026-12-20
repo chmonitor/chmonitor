@@ -17,7 +17,6 @@ import {
   buildSlackDigestBody,
 } from '../index'
 import { describe, expect, test } from 'bun:test'
-import { buildAlertBlocksWithAck } from '@/lib/slack/blocks'
 
 const payload: AlertPayload = {
   severity: 'critical',
@@ -52,21 +51,13 @@ describe('affected names are escaped in markup bodies', () => {
     expect(html).not.toContain('<script>')
   })
 
-  test('Slack mrkdwn, single, digest and app ack blocks, cannot ping the channel', () => {
+  test('Slack text, single and digest, cannot ping the channel', () => {
     const bodies = [
       JSON.stringify(buildSlackBody(payload)),
       JSON.stringify(buildSlackDigestBody([payload, other])),
-      JSON.stringify(
-        buildAlertBlocksWithAck(payload, {
-          hostId: 0,
-          ruleId: 'stuck-merges',
-          severity: 'critical',
-        })
-      ),
     ]
     for (const body of bodies) expect(body).not.toContain('<!channel>')
-    // The webhook line leaves the label out (#4241: details sit behind the
-    // dashboard link); the app's ack blocks still show it, escaped.
-    expect(bodies[2]).toContain('db.&lt;!channel&gt; p2')
+    // The message names the affected objects, escaped.
+    expect(bodies[0]).toContain('db.&lt;!channel&gt; p2')
   })
 })

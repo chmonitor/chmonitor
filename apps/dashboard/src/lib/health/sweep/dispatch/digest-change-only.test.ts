@@ -6,8 +6,9 @@
  * on staggered cooldown clocks that meant a full digest on nearly every
  * sweep, even when nothing had changed. Now:
  * - nothing changed (only reminders) -> no message;
- * - only resolutions or more findings of an already-open rule -> one delta line;
- * - a new rule or a severity rise -> the full digest.
+ * - only resolutions or more findings of an already-open rule -> one short
+ *   plain sentence;
+ * - a new rule or a severity rise -> a message naming it.
  */
 
 import type { SweepContext } from '../resolve-config'
@@ -22,6 +23,9 @@ import {
   setSystemTime,
   test,
 } from 'bun:test'
+
+// The template writes the text; the LLM path has its own suite.
+process.env.HEALTH_ALERT_LLM_TEXT = 'false'
 
 const SLACK_URL = 'https://hooks.slack.com/services/T000/B000/xxxx'
 const HOUR = 60 * 60_000
@@ -132,7 +136,7 @@ describe('Slack digest only on a changed open set (#4246)', () => {
     expect(await sweepAt(T0 + 2 * HOUR, open)).toHaveLength(0)
   })
 
-  test('a resolve-only sweep sends one delta line, not the digest', async () => {
+  test('a resolve-only sweep sends one short sentence', async () => {
     await sweepAt(T0, open)
     const sent = await sweepAt(T0 + 2 * HOUR, [
       { ...open[0], severity: 'ok' },
@@ -140,29 +144,32 @@ describe('Slack digest only on a changed open set (#4246)', () => {
     ])
     expect(sent).toHaveLength(1)
     const { text } = JSON.parse(sent[0].body) as { text: string }
-    expect(text).toContain('1 resolved')
-    expect(text).toContain('1 open')
-    expect(text).not.toContain('still open')
+    expect(text).toStartWith('Resolved: parts-count on node-1')
+    expect(text).toEndWith('1 still open.')
+    expect(text.split('\n')).toHaveLength(1)
   })
 
-  test('a new rule sends the full digest', async () => {
+  test('a new rule is announced by name', async () => {
     await sweepAt(T0, open)
     const sent = await sweepAt(T0 + 2 * HOUR, [
       ...open,
       { hostId: 3, ruleId: 'replication-lag', severity: 'warning' },
     ])
     expect(sent).toHaveLength(1)
-    expect(sent[0].body).toContain('replication-lag')
-    expect(sent[0].body).not.toMatch(/\+1 warning · \d+ open/)
+    const { text } = JSON.parse(sent[0].body) as { text: string }
+    expect(text).toStartWith('Warning: replication-lag on node-3')
+    // Findings that did not change are not repeated.
+    expect(text).not.toContain('parts-count')
   })
 
-  test('a severity rise sends the full digest', async () => {
+  test('a severity rise says it got worse', async () => {
     await sweepAt(T0, open)
     const sent = await sweepAt(T0 + 10 * 60_000, [
       { ...open[0], severity: 'critical' },
       open[1],
     ])
     expect(sent).toHaveLength(1)
-    expect(sent[0].body).toContain('parts-count')
+    const { text } = JSON.parse(sent[0].body) as { text: string }
+    expect(text).toStartWith('Now critical: parts-count on node-1')
   })
 })

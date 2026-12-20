@@ -150,116 +150,53 @@ describe('telegram adapter', () => {
 // ---------------------------------------------------------------------------
 
 describe('slack adapter', () => {
-  test('critical uses red colour and a plain-text notification fallback', () => {
+  test('a critical alert is one plain sentence with no markup', () => {
     const body = buildSlackBody(CRITICAL)
-    expect(body.attachments[0].color).toBe('#dc2626')
-    expect(body.text).toBe(
-      '🔴 CRITICAL  Failed mutations · prod-1 · 7 (warn 1, crit 5)'
-    )
-  })
-
-  // #4241: one alert is one compact line in the channel, so host, value and
-  // thresholds each appear once instead of across a header, fields and a
-  // detail section that Slack hides behind "Show more".
-  test('renders one compact line: no header, no field grid, no detail line', () => {
-    const payload: AlertPayload = {
-      ...CRITICAL,
-      runbookUrls: undefined,
-      dashboardUrl: 'https://chm.example.com/health?host=2',
-    }
-    const blocks = buildSlackBody(payload).attachments[0].blocks
-    expect(blocks).toEqual([
-      {
-        type: 'section',
-        text: {
-          type: 'mrkdwn',
-          text: '🔴 *CRITICAL*  Failed mutations · prod-1 · 7 (warn 1, crit 5) · <https://chm.example.com/health?host=2|Open>',
-        },
-      },
-    ])
-    const flat = JSON.stringify(blocks)
-    expect(flat.split('prod-1').length - 1).toBe(1)
-    expect(flat.split('warn 1').length - 1).toBe(1)
-  })
-
-  test('a recovery line says RESOLVED and how long it fired', () => {
-    const line = buildSlackBody({
-      ...RECOVERY,
-      runbookUrls: undefined,
-      firedForMs: 35 * 60_000,
-    }).attachments[0].blocks[0].text?.text
-    expect(line).toBe(
-      '🟢 *RESOLVED*  Failed mutations · prod-1 · 0 (warn 1, crit 5) · fired for 35 min'
-    )
-  })
-
-  test('warning uses amber, recovery uses green', () => {
-    expect(buildSlackBody(WARNING).attachments[0].color).toBe('#f59e0b')
-    expect(buildSlackBody(RECOVERY).attachments[0].color).toBe('#16a34a')
-  })
-
-  test('links runbooks in one context line, never as a separate card', () => {
-    const blocks = buildSlackBody(CRITICAL).attachments[0].blocks
-    expect(blocks).toHaveLength(2)
-    expect(blocks[1]).toEqual({
-      type: 'context',
-      elements: [
-        {
-          type: 'mrkdwn',
-          text: '<https://docs.example.com/runbook/mutations|Runbook>',
-        },
-      ],
+    expect(body).toEqual({
+      text: 'Critical: Failed mutations on prod-1 (7 failed mutations), value 7 (warn 1, crit 5).',
+      mrkdwn: false,
     })
   })
 
-  test('snapshot', () => {
-    expect(buildSlackBody(CRITICAL)).toMatchSnapshot()
+  test('a warning says warning', () => {
+    expect(buildSlackBody(WARNING).text).toStartWith(
+      'Warning: Failed mutations on prod-1'
+    )
   })
 
-  test('a runbook action becomes a labelled link in the context line', () => {
-    const payload: AlertPayload = {
-      ...CRITICAL,
-      runbookUrls: undefined,
-      actions: [
-        {
-          id: 'failed-mutations-runbook',
-          label: 'Failed mutations runbook',
-          kind: 'runbook',
-          url: 'https://docs.example.com/runbook',
-        },
-      ],
-    }
-    const context = buildSlackBody(payload).attachments[0].blocks[1]
-    expect(context.elements?.[0]).toEqual({
-      type: 'mrkdwn',
-      text: '<https://docs.example.com/runbook|Failed mutations runbook>',
-    })
-  })
-
-  test('never carries SQL or an interactive button for a diagnostic action', () => {
-    const payload: AlertPayload = {
-      ...CRITICAL,
-      actions: [
-        {
-          id: 'failed-mutations-detail',
-          label: 'Get failed mutations',
-          kind: 'diagnostic',
-        },
-      ],
-    }
-    const body = buildSlackBody(payload)
-    expect(JSON.stringify(body)).not.toContain('SELECT')
+  test('a recovery is one short line that says how long it fired', () => {
     expect(
-      body.attachments[0].blocks.find((b) => b.type === 'actions')
-    ).toBeUndefined()
+      buildSlackBody({
+        ...RECOVERY,
+        label: 'Failed mutations',
+        firedForMs: 35 * 60_000,
+      }).text
+    ).toBe('Resolved: Failed mutations on prod-1, after 35 min.')
   })
 
-  test('omits the actions block when no actions are present', () => {
-    const body = buildSlackBody(CRITICAL)
-    const actionsBlock = body.attachments[0].blocks.find(
-      (b) => b.type === 'actions'
+  test('carries no Block Kit, attachments, buttons, links or emoji', () => {
+    const flat = JSON.stringify(buildSlackBody(CRITICAL))
+    for (const key of ['blocks', 'attachments', 'actions', 'button']) {
+      expect(flat).not.toContain(`"${key}"`)
+    }
+    expect(flat).not.toContain('runbook')
+    expect(flat).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u)
+  })
+
+  test('puts the dashboard link on its own last line', () => {
+    const body = buildSlackBody({
+      ...CRITICAL,
+      dashboardUrl: 'https://chm.example.com/health?host=2',
+    })
+    expect(body.text.split('\n').at(-1)).toBe(
+      'https://chm.example.com/health?host=2'
     )
-    expect(actionsBlock).toBeUndefined()
+  })
+
+  test('slack URLs route to the slack adapter', () => {
+    expect(slackAdapter.detect('https://hooks.slack.com/services/T/B/x')).toBe(
+      true
+    )
   })
 })
 

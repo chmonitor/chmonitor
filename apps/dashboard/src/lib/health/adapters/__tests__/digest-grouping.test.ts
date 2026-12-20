@@ -40,19 +40,16 @@ const sources = (n: number, over: Partial<AlertPayload> = {}) =>
     finding({ label: `db.events:source-${i + 1}`, ...over })
   )
 
-/** The Slack digest body lines, summary line first. */
-const slackTable = (payloads: AlertPayload[]) =>
-  (buildSlackDigestBody(payloads).blocks ?? [])
-    .filter((b) => b.type === 'section')
-    .flatMap((b) => b.text?.text.split('\n') ?? [])
+/** The Slack message lines, headline first. */
+const slackText = (payloads: AlertPayload[]) =>
+  buildSlackDigestBody(payloads).text.split('\n')
 
 describe('34 findings of one rule', () => {
   const many = sources(34)
 
-  test('render as one Slack row with a count and three example names', () => {
-    expect(slackTable(many)).toEqual([
-      '🟠 *34 warning on 1 host (node-1)*',
-      `• 🟠 *WARNING*  ${TITLE} (34) · db.events:source-1, db.events:source-2, db.events:source-3, +31 · new`,
+  test('render as one Slack sentence with a count and three example names', () => {
+    expect(slackText(many)).toEqual([
+      `Warning: ${TITLE} on node-1 (db.events:source-1, db.events:source-2, db.events:source-3, +31 more), 34 findings.`,
     ])
   })
 
@@ -65,10 +62,8 @@ describe('34 findings of one rule', () => {
     expect(buildTelegramDigestText(many).match(/•/g)).toHaveLength(1)
   })
 
-  test('the header counts findings, not groups', () => {
-    const body = buildSlackDigestBody(many)
-    expect(body.blocks?.[0].text?.text).toContain('34 warning on 1 host')
-    expect(body.text).toContain('(34 alerts)')
+  test('the sentence counts findings, not groups', () => {
+    expect(buildSlackDigestBody(many).text).toContain('34 findings')
     expect(summarizeDigest(many).total).toBe(34)
   })
 
@@ -84,8 +79,8 @@ test('a group of one renders exactly as an ungrouped finding', () => {
   const one = finding({ label: 'db.events:source-7 silent over 48 h' })
   expect(summarizeDigest([one]).findingLines).toEqual([digestFindingLine(one)])
   // A lone finding keeps its host: it has no other rows to repeat.
-  expect(slackTable([one])[1]).toBe(
-    `• 🟠 *WARNING*  ${TITLE} · db.events:source-7 silent over 48 h · node-1 · new`
+  expect(slackText([one])[0]).toBe(
+    `Warning: ${TITLE} on node-1 (db.events:source-7 silent over 48 h), value 1.`
   )
 })
 
@@ -104,9 +99,10 @@ test('mixed rules get one row each, in first-seen order', () => {
 
 test('recoveries group apart from firing findings of the same rule', () => {
   const payloads = [...sources(4), ...sources(2, { severity: 'recovery' })]
-  expect(slackTable(payloads).slice(1)).toEqual([
-    `• 🟠 *WARNING*  ${TITLE} (4) · db.events:source-1, db.events:source-2, db.events:source-3, +1 · new`,
-    `• 🟢 *RESOLVED*  ${TITLE} (2) · db.events:source-1, db.events:source-2 · new`,
+  expect(slackText(payloads)).toEqual([
+    '4 new, 2 resolved on node-1.',
+    `- Warning: ${TITLE} (db.events:source-1, db.events:source-2, db.events:source-3, +1 more), 4 findings.`,
+    `- Resolved: ${TITLE} (db.events:source-1, db.events:source-2), 2 findings.`,
   ])
   expect(summarizeDigest(payloads).summaryLine).toBe(
     '4 warning, 2 recovery on 1 host (node-1)'
@@ -122,8 +118,8 @@ test('a rule firing on several hosts names the hosts', () => {
   )
 })
 
-test('Since is the oldest finding of the group; Where adds hosts when the digest spans hosts', () => {
-  const rows = slackTable([
+test('Since is the oldest finding of the group; hosts are named when the group spans hosts', () => {
+  const rows = slackText([
     finding({ label: 'db.events:source-1', stillOpenMs: 30 * 60_000 }),
     finding({
       hostId: 2,
@@ -132,7 +128,7 @@ test('Since is the oldest finding of the group; Where adds hosts when the digest
       stillOpenMs: 3 * 3_600_000,
     }),
   ])
-  expect(rows[1]).toBe(
-    `• 🟠 *WARNING*  ${TITLE} (2) · db.events:source-1, db.events:source-2 · node-1, node-2 · 3 h`
-  )
+  expect(rows).toEqual([
+    `Still warning: ${TITLE} on node-1, node-2, 2 findings, open for 3 h.`,
+  ])
 })

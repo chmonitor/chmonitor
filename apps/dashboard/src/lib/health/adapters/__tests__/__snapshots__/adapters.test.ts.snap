@@ -21,35 +21,6 @@ _2026\\-07\\-02T10:00:00\\.000Z_"
 }
 `;
 
-exports[`slack adapter snapshot 1`] = `
-{
-  "attachments": [
-    {
-      "blocks": [
-        {
-          "text": {
-            "text": "🔴 *CRITICAL*  Failed mutations · prod-1 · 7 (warn 1, crit 5)",
-            "type": "mrkdwn",
-          },
-          "type": "section",
-        },
-        {
-          "elements": [
-            {
-              "text": "<https://docs.example.com/runbook/mutations|Runbook>",
-              "type": "mrkdwn",
-            },
-          ],
-          "type": "context",
-        },
-      ],
-      "color": "#dc2626",
-    },
-  ],
-  "text": "🔴 CRITICAL  Failed mutations · prod-1 · 7 (warn 1, crit 5)",
-}
-`;
-
 exports[`discord adapter snapshot 1`] = `
 {
   "allowed_mentions": {

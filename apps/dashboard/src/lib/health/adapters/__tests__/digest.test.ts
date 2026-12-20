@@ -6,7 +6,7 @@
  *    top-severity selection, distinct-host counting, and the line cap/overflow.
  *  - Slack / generic-JSON / Telegram digest bodies — that they carry the
  *    summary + a line per finding, and the dispatch selector routes a Slack URL
- *    to Slack blocks and everything else to the generic digest.
+ *    to plain Slack text and everything else to the generic digest.
  */
 
 import type { AlertPayload } from '../types'
@@ -88,78 +88,63 @@ describe('summarizeDigest', () => {
 })
 
 describe('buildSlackDigestBody', () => {
-  /** Section text lines, summary line first. */
-  const lines = (body: ReturnType<typeof buildSlackDigestBody>) =>
-    (body.blocks ?? [])
-      .filter((b) => b.type === 'section')
-      .flatMap((b) => b.text?.text?.split('\n') ?? [])
-
-  test('compact text: a bold summary line, then one line per rule', () => {
+  test('plain text: a headline, then one sentence per rule', () => {
     const body = buildSlackDigestBody([
       payload({ severity: 'critical', title: 'A', label: 'a' }),
       payload({ severity: 'warning', title: 'B', label: 'b' }),
     ])
-    expect(body.attachments).toEqual([])
-    expect(body.blocks?.some((b) => b.type === 'table')).toBe(false)
-    expect(body.blocks?.some((b) => b.type === 'header')).toBe(false)
-    expect(lines(body)).toEqual([
-      '🔴 *1 critical, 1 warning on 1 host (prod-ch)*',
-      '• 🔴 *CRITICAL*  A · a · new',
-      '• 🟠 *WARNING*  B · b · new',
-    ])
+    expect(body.mrkdwn).toBe(false)
+    expect(body.text).toBe(
+      [
+        '2 new alerts on prod-ch.',
+        '- Critical: A (a), value 82.',
+        '- Warning: B (b), value 82.',
+      ].join('\n')
+    )
   })
 
-  test('a webhook cannot thread, so it shows 5 bullets and "+N more"', () => {
+  test('many rules show a few and say how many more', () => {
     const many = Array.from({ length: MAX_DIGEST_LINES + 3 }, (_, i) =>
       payload({ hostId: i, metric: `rule-${i}` })
     )
-    const out = lines(buildSlackDigestBody(many))
-    expect(out).toHaveLength(1 + 5 + 1) // summary + bullets + overflow
-    expect(out.at(-1)).toBe(`• _+${MAX_DIGEST_LINES + 3 - 5} more_`)
+    const out = buildSlackDigestBody(many).text.split('\n')
+    expect(out).toHaveLength(1 + 4 + 1) // headline + rules + overflow
+    expect(out.at(-1)).toBe(
+      `- +${MAX_DIGEST_LINES + 3 - 4} more findings in ${MAX_DIGEST_LINES + 3 - 4} other rules, see the dashboard.`
+    )
   })
 
-  test('footer is one small context line with links, identity and time', () => {
+  test('identity: instance prefix first, metadata and the link last', () => {
     const body = buildSlackDigestBody([
       payload({
         dashboardUrl: 'https://chm.example.com/health?host=0',
         runbookUrls: ['https://docs.example.com/disk'],
-        actions: [
-          {
-            id: 'disk-guide',
-            kind: 'runbook',
-            label: 'Disk guide',
-            url: 'https://docs.example.com/disk-guide',
-          },
-        ],
         instanceName: 'prod-eu',
         metadata: { team: 'db' },
-        timestamp: '2026-07-18T04:20:31.000Z',
       }),
-      payload({
-        title: 'CPU',
-        metric: 'cpu',
-        runbookUrls: ['https://docs.example.com/disk'],
-        timestamp: '2026-07-18T04:19:00.000Z',
-      }),
+      payload({ title: 'CPU', metric: 'cpu' }),
     ])
-    const footer = body.blocks?.at(-1)
-    expect(footer?.type).toBe('context')
-    expect(footer?.elements?.[0].text).toBe(
+    expect(body.text).toBe(
       [
-        '<https://chm.example.com/health?host=0|Open dashboard>',
-        '<https://docs.example.com/disk|Runbook>',
-        '<https://docs.example.com/disk-guide|Disk guide>',
-        'instance prod-eu · team=db',
-        '2026-07-18 04:20 UTC',
-      ].join(' · ')
+        '[prod-eu] 2 new alerts on prod-ch.',
+        '- Warning: Disk usage (82% used), value 82.',
+        '- Warning: CPU (82% used), value 82.',
+        'team=db',
+        'https://chm.example.com/health?host=0',
+      ].join('\n')
     )
-    // Links moved to the footer: no button row.
-    expect(body.blocks?.some((b) => b.type === 'actions')).toBe(false)
   })
 
-  test('footer without links still carries the time', () => {
-    const body = buildSlackDigestBody([payload(), payload({ metric: 'cpu' })])
-    expect(body.blocks?.at(-1)?.elements?.[0].text).toBe('2026-07-18 00:00 UTC')
+  test('no links, buttons, runbooks or time footer', () => {
+    const flat = JSON.stringify(
+      buildSlackDigestBody([
+        payload({ runbookUrls: ['https://docs.example.com/disk'] }),
+        payload({ metric: 'cpu' }),
+      ])
+    )
+    expect(flat).not.toContain('docs.example.com')
+    expect(flat).not.toContain('"blocks"')
+    expect(flat).not.toContain('UTC')
   })
 })
 
@@ -193,13 +178,13 @@ describe('buildTelegramDigestText', () => {
 })
 
 describe('buildWebhookDigestDispatchBody', () => {
-  test('routes a Slack URL to Slack blocks', () => {
+  test('routes a Slack URL to a plain text body', () => {
     const d = buildWebhookDigestDispatchBody({
       url: 'https://hooks.slack.com/services/T/B/X',
       payloads: [payload(), payload({ hostId: 1 })],
     })
     expect(d.adapterId).toBe('slack')
-    expect((d.body as { attachments: unknown[] }).attachments).toBeDefined()
+    expect(Object.keys(d.body as object).sort()).toEqual(['mrkdwn', 'text'])
   })
 
   test('routes an unknown URL to the generic JSON digest', () => {

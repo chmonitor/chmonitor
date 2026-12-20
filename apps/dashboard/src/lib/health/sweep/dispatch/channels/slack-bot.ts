@@ -9,7 +9,7 @@
  *  - the message shows the open counts and is edited in place every sweep;
  *  - what changed this sweep (`+N new`, `N resolved`, a grouped digest, or one
  *    finding's details) is a reply in its thread;
- *  - when nothing is open any more it is edited to `✅ All clear`.
+ *  - when nothing is open any more it is edited to `Nothing is open.`.
  *
  * The standing message's `ts` is the thread root in `alert-thread-store`
  * (channel `'slack'`), so it needs the metadata DB, as the Slack app does. If

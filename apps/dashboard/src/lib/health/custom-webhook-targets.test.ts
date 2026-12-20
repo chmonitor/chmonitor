@@ -169,22 +169,10 @@ describe('slack custom target grouping (#4230)', () => {
       // One rule per finding, so each is its own digest row (#4246 groups by rule).
       metric: `rule-${i}`,
     }))
-  type Digest = {
-    text: string
-    attachments: unknown[]
-    blocks: {
-      type: string
-      text?: { text: string }
-      elements?: { text: string }[]
-    }[]
-  }
-  /** Every text line of the digest body sections, summary line first. */
-  const lines = (b: Digest) =>
-    b.blocks
-      .filter((x) => x.type === 'section')
-      .flatMap((x) => x.text?.text.split('\n') ?? [])
+  type Digest = { text: string; mrkdwn: false }
   const digest = (list: ReturnType<typeof mk>) =>
     buildCustomTargetDigestBody('slack', list).body as Digest
+  const lines = (list: ReturnType<typeof mk>) => digest(list).text.split('\n')
 
   test('slack targets without templates are groupable; templated ones are not', () => {
     const base = { titleTemplate: '', bodyTemplate: '' }
@@ -201,45 +189,39 @@ describe('slack custom target grouping (#4230)', () => {
     ).toBeNull()
   })
 
-  test('N>1 findings make one message whose text is the summary line', () => {
+  test('N>1 findings make one plain text message', () => {
     const { body, adapterId } = buildCustomTargetDigestBody('slack', mk(3))
-    const b = body as Digest
     expect(adapterId).toBe('slack')
-    expect(b.text).toContain('Health digest:')
-    expect(b.text).toContain('(3 alerts)')
-    expect(b.attachments).toEqual([])
-    expect(lines(b).join('\n')).toContain('host-2')
+    expect(Object.keys(body as object).sort()).toEqual(['mrkdwn', 'text'])
+    const text = (body as Digest).text
+    expect(text).toContain('3 new alerts')
+    expect(text).toContain('host-2')
+    expect(text).not.toContain('Health digest')
   })
 
-  test('header emoji follows the highest severity; recovery-only is green', () => {
-    const emoji = (l: ReturnType<typeof mk>) =>
-      digest(l).blocks[0].text?.text.slice(0, 2)
-    expect(emoji([...mk(2, 'warning'), ...mk(1, 'critical')])).toBe('🔴')
-    expect(emoji(mk(2, 'warning'))).toBe('🟠')
-    expect(emoji(mk(2, 'recovery'))).toBe('🟢')
+  test('the most severe rule is listed first; resolved-only says so', () => {
+    const mixed = lines([...mk(2, 'warning'), ...mk(1, 'critical')])
+    expect(mixed[1].startsWith('- Critical:')).toBe(true)
+    expect(lines(mk(2, 'recovery'))[0]).toBe('2 resolved.')
   })
 
-  test('60 findings stay inside Slack limits with a +N more bullet', () => {
-    const b = digest(mk(60))
-    expect(b.blocks.length).toBeLessThanOrEqual(50)
-    expect(lines(b).at(-1)).toBe('• _+55 more_')
+  test('60 findings list a few and say how many more', () => {
+    const out = lines(mk(60))
+    expect(out).toHaveLength(6) // headline, 4 rules, "+N more"
+    expect(out.at(-1)).toBe(
+      '- +56 more findings in 56 other rules, see the dashboard.'
+    )
   })
 
-  test('very long finding lines are clipped inside one section', () => {
+  test('very long names are clipped', () => {
     const long = mk(25).map((p) => ({
       ...p,
       title: 'x'.repeat(400),
       label: 'y'.repeat(400),
     }))
-    const b = digest(long)
-    const sections = b.blocks.filter((x) => x.type === 'section')
-    expect(sections).toHaveLength(1)
-    for (const s of sections) {
-      expect(s.text?.text.length ?? 0).toBeLessThanOrEqual(3000)
-    }
-    // Summary + 5 bullets + "+N more": the rest is behind the dashboard link.
-    expect(lines(b)).toHaveLength(7)
-    for (const line of lines(b)) expect(line.length).toBeLessThan(500)
+    const out = lines(long)
+    expect(out.length).toBeLessThanOrEqual(7)
+    for (const line of out) expect(line.length).toBeLessThan(200)
   })
 
   test('a templated slack target still renders one finding', () => {

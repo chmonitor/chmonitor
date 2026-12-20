@@ -4,7 +4,10 @@
  * Off unless `HEALTH_ALERT_LONG_FIRING_DIGEST_HOURS` (or `alerts.yaml`
  * `repeat.longFiringDigestHours`) is set. An alert still firing after that many
  * hours is listed in ONE summary message per channel per UTC day, through the
- * same digest bodies the grouped sweep dispatch uses.
+ * same digest bodies the grouped sweep dispatch uses. Slack gets plain text
+ * from `composeAlertText`. Warnings of rules in
+ * `HEALTH_ALERT_SLACK_SUMMARY_RULES` are listed for Slack at any age, with or
+ * without the long-firing hours set, since Slack never posts them live.
  *
  * Idempotency lives in the alert-state store: after a channel's digest is
  * delivered, a marker record (`LONG_FIRING_MARKER_HOST_ID`, one per channel) is
@@ -25,11 +28,13 @@ import {
   buildWebhookDigestDispatchBody,
   detectAdapter,
 } from './../../adapters'
+import { slackTextBody } from './../../adapters/slack'
 import { resolveChannelDelivery } from './../../alert-channel-settings'
 import { recordAlertEvent } from './../../alert-history-store'
 import { resolveTargets, resolveTelegramTargets } from './../../alert-routing'
 import { flushAlertState } from './../../alert-state-persist'
 import { alertStateStore } from './../../alert-state-store'
+import { composeAlertText } from './../../alert-text-writer'
 import { telegramSendMessageUrl } from './../../telegram-dispatch'
 import {
   isAckGated,
@@ -38,6 +43,7 @@ import {
   isRuleMuted,
 } from './../suppression'
 import { partitionWebhookTargets } from './channels/webhook-fanout'
+import { isSlackSummaryOnly, shortHash } from './slack-gate'
 import { postWebhook, postWebhookTarget } from './webhook-post'
 import { debug } from '@chm/logger'
 
@@ -84,16 +90,6 @@ function utcDay(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10)
 }
 
-/** Short stable hash (FNV-1a) so a marker key never carries a URL or token. */
-function shortHash(input: string): string {
-  let h = 0x811c9dc5
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i)
-    h = Math.imul(h, 0x01000193) >>> 0
-  }
-  return h.toString(16).padStart(8, '0')
-}
-
 const markerKey = (channelKey: string): string =>
   `${LONG_FIRING_MARKER_HOST_ID}:${MARKER_RULE_PREFIX}${channelKey}`
 
@@ -121,8 +117,14 @@ export function createLongFiringDigest(ctx: SweepContext): LongFiringDigest {
   }
 
   function collect(c: LongFiringCandidate): void {
-    if (thresholdMs <= 0) return
     const { previous, effective } = c
+    const summaryOnly = isSlackSummaryOnly(ctx.slackSummaryRules, {
+      ruleId: c.ruleId,
+      effective,
+      isRecovery: false,
+      decision: { previousSeverity: previous?.severity ?? 'ok' },
+    })
+    if (thresholdMs <= 0 && !summaryOnly) return
     if (
       effective === 'ok' ||
       !previous ||
@@ -133,7 +135,10 @@ export function createLongFiringDigest(ctx: SweepContext): LongFiringDigest {
     }
     const now = Date.now()
     const openMs = now - previous.firstFiredAt
-    if (openMs < thresholdMs) return
+    // Past the long-firing age, every destination lists it; a summary-only
+    // warning below that age is listed for Slack alone.
+    const aged = thresholdMs > 0 && openMs >= thresholdMs
+    if (!aged && !summaryOnly) return
 
     // The same gates a notification passes: a muted, maintained, quiet or
     // acked alert is not listed in a digest either.
@@ -221,14 +226,24 @@ export function createLongFiringDigest(ctx: SweepContext): LongFiringDigest {
     )
     for (const t of partitionWebhookTargets(webhookTargets).groupable) {
       const adapterId = detectAdapter(t.url).id
-      bucketFor(`webhook:${adapterId}:${shortHash(t.url)}`, adapterId, (list) =>
-        postWebhookTarget(
-          t,
-          buildWebhookDigestDispatchBody({ url: t.url, payloads: list }).body
-        )
+      if (!aged && adapterId !== 'slack') continue
+      bucketFor(
+        `webhook:${adapterId}:${shortHash(t.url)}`,
+        adapterId,
+        async (list) =>
+          postWebhookTarget(
+            t,
+            adapterId === 'slack'
+              ? slackTextBody(
+                  (await composeAlertText(list, { summary: true })).text
+                )
+              : buildWebhookDigestDispatchBody({ url: t.url, payloads: list })
+                  .body
+          )
       ).payloads.push(payload)
     }
 
+    if (!aged) return
     for (const t of resolveTelegramTargets(
       ctx.routes,
       target,

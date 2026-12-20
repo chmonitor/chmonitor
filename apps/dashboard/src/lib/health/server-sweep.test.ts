@@ -508,6 +508,9 @@ const ENV_KEYS = [
   'HEALTH_ALERT_DIGEST_MINUTES',
   'HEALTH_HYSTERESIS_BREACHES',
   'HEALTH_HYSTERESIS_CLEARS',
+  'HEALTH_ALERT_SLACK_COOLDOWN_MINUTES',
+  'HEALTH_ALERT_SLACK_SUMMARY_RULES',
+  'HEALTH_ALERT_LLM_TEXT',
   // Keep the PeerDB cycle out of this host-sweep plumbing suite. CI may
   // configure a real flow-api globally; without an explicit reset its
   // collector calls would appear as extra fetches in every legacy route test.
@@ -530,6 +533,12 @@ beforeEach(() => {
   // alert-state-store.test.ts / server-alert-config.test.ts (#2767).
   process.env.HEALTH_HYSTERESIS_BREACHES = '1'
   process.env.HEALTH_HYSTERESIS_CLEARS = '1'
+  // Slack cooldown off and the LLM writer off: these tests post to Slack from
+  // consecutive sweeps and assert the template text. The cooldown, summary
+  // routing and LLM path have their own suites.
+  process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES = '0'
+  process.env.HEALTH_ALERT_LLM_TEXT = 'false'
+  delete process.env.HEALTH_ALERT_SLACK_SUMMARY_RULES
   delete process.env.HEALTH_ALERT_PAGERDUTY_ROUTING_KEY
   delete process.env.HEALTH_ALERT_EMAIL_PROVIDER_URL
   delete process.env.HEALTH_ALERT_EMAIL_FROM
@@ -1598,12 +1607,16 @@ describe('runHealthSweep — digest grouping (#2663)', () => {
         'https://hooks.slack.com/services/T000/B000/XXXX'
       )
 
-      // Slack digest body: header summary line + a table listing findings.
-      const blocks = posted[0].body?.blocks as
-        | { type: string; text?: { text: string } }[]
-        | undefined
-      const header = blocks?.[0]
-      expect(header?.text?.text).toContain('5 critical on 1 host')
+      // Slack digest body: plain text, a headline and a few rule lines.
+      expect(Object.keys(posted[0].body ?? {}).sort()).toEqual([
+        'mrkdwn',
+        'text',
+      ])
+      const lines = String(posted[0].body?.text).split('\n')
+      expect(lines[0]).toBe('5 new alerts.')
+      expect(lines.at(-1)).toBe(
+        '- +1 more finding in 1 other rule, see the dashboard.'
+      )
 
       // ONE 'digest' history row referencing all five findings.
       expect(fakeDb.rows).toHaveLength(1)

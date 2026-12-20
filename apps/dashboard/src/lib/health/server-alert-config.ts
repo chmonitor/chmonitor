@@ -756,6 +756,34 @@ export function getServerNotifyRules(): string[] {
   return parseRuleIdList(process.env.HEALTH_ALERT_NOTIFY_RULES)
 }
 
+/** Default minimum gap between live Slack posts to one destination: 10 minutes. */
+export const DEFAULT_SLACK_COOLDOWN_MS = 10 * 60_000
+
+/**
+ * Minimum gap in ms between live Slack posts to one destination:
+ * `HEALTH_ALERT_SLACK_COOLDOWN_MINUTES`. Inside the gap, warnings and
+ * recoveries wait and go out together in the first post after it; criticals
+ * never wait. `0` turns the gap off; unset, invalid or negative values keep
+ * the default.
+ */
+export function getServerSlackCooldownMs(): number {
+  const raw = process.env.HEALTH_ALERT_SLACK_COOLDOWN_MINUTES?.trim()
+  if (raw === undefined || raw === '') return DEFAULT_SLACK_COOLDOWN_MS
+  const minutes = Number(raw)
+  if (!Number.isFinite(minutes) || minutes < 0) return DEFAULT_SLACK_COOLDOWN_MS
+  return minutes * 60_000
+}
+
+/**
+ * Rule ids (or `*`/`?` globs) whose warnings go to Slack only in the daily
+ * summary, never as live posts: `HEALTH_ALERT_SLACK_SUMMARY_RULES`,
+ * comma-separated, empty by default. Criticals and other channels are not
+ * affected.
+ */
+export function getServerSlackSummaryRules(): string[] {
+  return parseRuleIdList(process.env.HEALTH_ALERT_SLACK_SUMMARY_RULES)
+}
+
 /**
  * The static prefix of a rule id: everything before the first `:` (#4029).
  *

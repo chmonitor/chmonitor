@@ -45,6 +45,8 @@ import {
   getServerHysteresisConfig,
   getServerMutedRules,
   getServerNotifyRules,
+  getServerSlackCooldownMs,
+  getServerSlackSummaryRules,
   isAnyAlertChannelEnabled,
 } from './../server-alert-config'
 import { resolveServerChannels } from './../server-channel-resolve'
@@ -104,6 +106,10 @@ export interface SweepContext {
   enabledRules: string[]
   /** Opt-in ids / globs that deliver `signalOnly` rules to channels. */
   notifyRules: string[]
+  /** Min gap in ms between live Slack posts to one destination; `0` = off. */
+  slackCooldownMs?: number
+  /** Rule ids / globs whose warnings reach Slack only in the daily summary. */
+  slackSummaryRules?: string[]
   rules: AlertRuleDef[]
   thresholdOverrides: Awaited<ReturnType<typeof resolveThresholdOverrides>>
   hysteresis: ReturnType<typeof getServerHysteresisConfig>
@@ -291,6 +297,8 @@ export async function resolveSweepContext(): Promise<SweepContext> {
     mutedRules,
     enabledRules,
     notifyRules,
+    slackCooldownMs: getServerSlackCooldownMs(),
+    slackSummaryRules: getServerSlackSummaryRules(),
     rules,
     thresholdOverrides,
     hysteresis,

@@ -724,6 +724,24 @@
     {
       "exampleDefault": null,
       "inEnvExample": false,
+      "name": "HEALTH_ALERT_LLM_MODEL",
+      "prefix": "HEALTH"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "HEALTH_ALERT_LLM_TEXT",
+      "prefix": "HEALTH"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "HEALTH_ALERT_LLM_TIMEOUT_MS",
+      "prefix": "HEALTH"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
       "name": "HEALTH_ALERT_LONG_FIRING_DIGEST_HOURS",
       "prefix": "HEALTH"
     },
@@ -887,6 +905,18 @@
       "exampleDefault": null,
       "inEnvExample": false,
       "name": "HEALTH_ALERT_REPEAT_MIN_DELTA",
+      "prefix": "HEALTH"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "HEALTH_ALERT_SLACK_COOLDOWN_MINUTES",
+      "prefix": "HEALTH"
+    },
+    {
+      "exampleDefault": null,
+      "inEnvExample": false,
+      "name": "HEALTH_ALERT_SLACK_SUMMARY_RULES",
       "prefix": "HEALTH"
     },
     {
