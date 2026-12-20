@@ -153,7 +153,8 @@ describe('cooldown', () => {
     expect(await sweepAt(T0 + 4 * MIN, [disk, ...queued])).toEqual([])
     const sent = await sweepAt(T0 + 11 * MIN, [disk, ...queued])
     expect(sent).toHaveLength(1)
-    expect(sent[0].split('\n')[0]).toBe('2 new alerts.')
+    // The critical that is still open counts in the total.
+    expect(sent[0].split('\n')[0]).toBe('2 new, 3 open in total.')
   })
 
   test('a critical never waits', async () => {

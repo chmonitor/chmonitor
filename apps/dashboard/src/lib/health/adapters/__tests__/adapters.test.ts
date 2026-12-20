@@ -194,9 +194,9 @@ describe('slack adapter', () => {
   })
 
   test('slack URLs route to the slack adapter', () => {
-    expect(slackAdapter.detect('https://hooks.slack.com/services/T/B/x')).toBe(
-      true
-    )
+    expect(
+      slackAdapter.detect?.('https://hooks.slack.com/services/T/B/x')
+    ).toBe(true)
   })
 })
 

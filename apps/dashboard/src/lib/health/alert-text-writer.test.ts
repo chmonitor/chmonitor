@@ -63,10 +63,10 @@ describe('LLM configured', () => {
           return HUMAN
         },
       },
-      [finding(), finding({ hostId: 2 })]
+      [finding(), finding({ metric: 'cpu', title: 'CPU', hostId: 2 })]
     )
     expect(out).toEqual({ text: HUMAN, source: 'llm' })
-    // Two findings, one call.
+    // Two rules, one call.
     expect(calls).toHaveLength(1)
   })
 

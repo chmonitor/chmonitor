@@ -168,6 +168,10 @@ describe('slack custom target grouping (#4230)', () => {
       label: `finding number ${i}`,
       // One rule per finding, so each is its own digest row (#4246 groups by rule).
       metric: `rule-${i}`,
+      // No identity: these tests read the message body, not its frame.
+      instanceName: undefined,
+      dashboardUrl: undefined,
+      metadata: undefined,
     }))
   type Digest = { text: string; mrkdwn: false }
   const digest = (list: ReturnType<typeof mk>) =>
