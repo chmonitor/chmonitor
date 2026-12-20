@@ -154,12 +154,11 @@
     {
       "version": "0.3.16",
       "date": "2026-12-20",
-      "summary": "This release enhances the insights and alert reporting capabilities of the dashboard, improving the clarity and accuracy of the data presented. Users can now enjoy more precise reporting and better management of their backups, leading to increased reliability and ease of use, improved reporting on source slots for peers, avoiding redundant counts, and enhanced insight handling by skipping unnecessary samples that can affect performance",
+      "summary": "Bound backup_log on DateTime64 to stop the TYPE_MISMATCH log, skip schema-advisor samples that touch a remote-engine database, and report source slots once per peer, not per mirror",
       "bullets": [
-        "This release enhances the insights and alert reporting capabilities of the dashboard, improving the clarity and accuracy of the data presented. Users can now enjoy more precise reporting and better management of their backups, leading to increased reliability and ease of use.",
-        "Improved reporting on source slots for peers, avoiding redundant counts.",
-        "Enhanced insight handling by skipping unnecessary samples that can affect performance.",
-        "Strengthened alert logging to prevent type mismatch issues during backups."
+        "Bound backup_log on DateTime64 to stop the TYPE_MISMATCH log.",
+        "Skip schema-advisor samples that touch a remote-engine database.",
+        "Report source slots once per peer, not per mirror."
       ],
       "screenshots": []
     },
