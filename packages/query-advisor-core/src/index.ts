@@ -47,6 +47,7 @@ export {
   extractReferencedTables,
   findWhereSpan,
   formatQualifiedTable,
+  hasTopLevelOr,
   normalizeIdentifier,
   parseExplainIndexes,
   quoteIdentifier,

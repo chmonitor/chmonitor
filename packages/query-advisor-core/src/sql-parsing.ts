@@ -223,9 +223,9 @@ const CLAUSE_STOP_WORDS =
   'GROUP BY|ORDER BY|LIMIT|HAVING|SETTINGS|FORMAT|WITH|UNION'
 
 /**
- * Splits on top-level `AND` so a parenthesized `OR` group stays intact. Anything
- * it can't segment stays one condition, and `proposePrewhereRewrite` then
- * returns `null` rather than risk a broken rewrite.
+ * Splits on top-level `AND` so a parenthesized `OR` group stays intact.
+ * Callers must reject a top-level `OR` first (`hasTopLevelOr`): an AND term in
+ * `a AND b OR c` is not a standalone condition to hoist out of the `OR`.
  */
 export function splitTopLevelAnd(whereBody: string): string[] {
   // Track paren depth per character so an AND inside `(...)` (e.g. a
@@ -255,6 +255,50 @@ export function splitTopLevelAnd(whereBody: string): string[] {
   parts.push(whereBody.slice(lastIndex).trim())
 
   return parts.filter(Boolean)
+}
+
+/**
+ * True when `whereBody` has an `OR` at paren depth 0, outside quoted text.
+ *
+ * `a = 1 AND b = 2 OR c = 3` parses as `(a = 1 AND b = 2) OR c = 3`, so hoisting
+ * `a = 1` to PREWHERE would regroup it as `a = 1 AND (b = 2 OR c = 3)`. An `OR`
+ * inside `(...)` is part of one AND term, and `OR` in a string (`'a OR b'`) or
+ * quoted identifier is not the operator, so neither counts.
+ */
+export function hasTopLevelOr(whereBody: string): boolean {
+  let depth = 0
+  let quote: "'" | '"' | '`' | null = null
+  for (let i = 0; i < whereBody.length; i++) {
+    const ch = whereBody[i]
+    if (quote) {
+      if (ch === '\\' && quote === "'") i++
+      else if (ch === quote) {
+        // A doubled quote is an escaped quote, not the end of the literal.
+        if (whereBody[i + 1] === quote) i++
+        else quote = null
+      }
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch
+    } else if (ch === '(') {
+      depth++
+    } else if (ch === ')') {
+      if (depth > 0) depth--
+    } else if (depth === 0 && (ch === 'o' || ch === 'O')) {
+      const next = whereBody[i + 1]
+      if (next !== 'r' && next !== 'R') continue
+      const before = whereBody[i - 1]
+      const after = whereBody[i + 2]
+      const wordChar = /[\w$]/
+      if (
+        (before === undefined || !wordChar.test(before)) &&
+        (after === undefined || !wordChar.test(after))
+      )
+        return true
+    }
+  }
+  return false
 }
 
 /**
