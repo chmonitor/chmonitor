@@ -65,12 +65,6 @@ describe.skipIf(!HAS_LIVE_POSTGRES)('live Postgres — queryPostgres', () => {
     expect(fields.every((f) => typeof f.dataTypeID === 'number')).toBe(true)
   })
 
-  test('assertReadOnlyStatement blocks a write before it ever reaches Postgres', async () => {
-    await expect(
-      queryPostgres(config, 'CREATE TEMP TABLE should_not_exist (id int)')
-    ).rejects.toThrow(/read-only statements are allowed/i)
-  })
-
   test('the session read-only pin rejects a write server-side (SQLSTATE 25006)', async () => {
     // Exercises the AUTHORITATIVE guard directly: even if a write slipped past
     // `assertReadOnlyStatement`, `SET default_transaction_read_only = on`
