@@ -134,8 +134,8 @@ export const METRIC_CATALOG = {
     tableCheck: 'system.processes',
   },
   'stuck-merges': {
-    label: 'Merges running longer than 10 minutes',
-    sql: `SELECT count() AS v FROM system.merges WHERE elapsed > 600`,
+    label: 'Merges running 10 minutes or more and on pace for over 3 hours',
+    sql: `SELECT count() AS v FROM system.merges WHERE elapsed > 600 AND elapsed > 10800 * progress`,
     valueKey: 'v',
     unit: 'count',
     optional: true,

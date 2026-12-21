@@ -45,7 +45,7 @@ export const healthDetailBCharts: Record<string, ChartQueryBuilder> = {
       num_parts,
       formatReadableSize(total_size_bytes_compressed) AS merge_size
     FROM system.merges
-    WHERE elapsed > 600
+    WHERE elapsed > 600 AND elapsed > 10800 * progress
     ORDER BY elapsed DESC
     LIMIT 50
   `,

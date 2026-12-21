@@ -147,7 +147,7 @@ export const healthCharts: Record<string, ChartQueryBuilder> = {
     query: `
     SELECT count() AS stuck_count
     FROM system.merges
-    WHERE elapsed > 600
+    WHERE elapsed > 600 AND elapsed > 10800 * progress
   `,
     optional: true,
     tableCheck: 'system.merges',

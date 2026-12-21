@@ -45,7 +45,7 @@ import type { ThresholdsMap } from './thresholds-storage'
  * Verified against both SQL bodies:
  * - `readonly-replicas` — identical (`count() … WHERE is_readonly`).
  * - `failed-mutations` — identical (`countIf(is_done = 0 AND isNotNull(latest_fail_time))`).
- * - `stuck-merges` — identical (`count() … WHERE elapsed > 600`).
+ * - `stuck-merges` — identical (`count() … WHERE elapsed > 600 AND elapsed > 10800 * progress`).
  * - `replication-lag` → `replication-max-lag` — identical (`max(absolute_delay)`).
  * - `disk-percent` → `disk-usage-percent` — identical (the same rounded
  *   `(total_space - free_space) * 100 / total_space` expression).

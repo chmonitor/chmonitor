@@ -265,12 +265,18 @@ LIMIT 20`,
     id: 'stuck-merges',
     type: 'stuck-merges',
     title: 'Stuck Merges',
+    // Elapsed time alone is not "stuck": a large merge takes close to an hour
+    // and moves steadily. A merge counts when it has run 10 minutes and, at its
+    // average pace so far (elapsed / progress), would take more than 3 hours in
+    // all (elapsed > 10800 * progress). One that has stopped at 36% crosses that
+    // 65 minutes in; one at 0% crosses it at 10 minutes. The sweep keeps no
+    // per-merge memory between runs, so the pace is read from the one sample.
     description:
-      'Merges running for more than 10 minutes. Stuck merges block table inserts and consume resources.',
+      'Merges running for more than 10 minutes that, at their pace so far, would take more than 3 hours in all. Stuck merges block table inserts and consume resources.',
     sql: `SELECT count() AS stuck_count,
   groupArray(5)(concat(database, '.', table, ' ', result_part_name)) AS affected
 FROM system.merges
-WHERE elapsed > 600`,
+WHERE elapsed > 600 AND elapsed > 10800 * progress`,
     valueKey: 'stuck_count',
     affectedKey: 'affected',
     defaults: { warning: 1, critical: 3 },
@@ -288,10 +294,11 @@ WHERE elapsed > 600`,
         id: 'stuck-merges-detail',
         label: 'Get stuck merges',
         kind: 'diagnostic',
-        description: 'Merges running longer than 10 minutes, slowest first.',
+        description:
+          'Merges running longer than 10 minutes that are on pace for more than 3 hours, slowest first.',
         sql: `SELECT database, table, elapsed, progress, num_parts, total_size_bytes_compressed
 FROM system.merges
-WHERE elapsed > 600
+WHERE elapsed > 600 AND elapsed > 10800 * progress
 ORDER BY elapsed DESC
 LIMIT 20`,
       },
