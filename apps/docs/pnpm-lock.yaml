@@ -7,7 +7,8 @@ settings:
 overrides:
   sharp: ^0.35.5
   undici: ^7.30.1
-  ws: ^8.21.3
+  dompurify: ^3.5.0
+  ws: ^8.23.0
 
 importers:
 
@@ -2009,8 +2010,8 @@ packages:
     resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
     engines: {node: '>=0.3.1'}
 
-  dompurify@3.4.17:
-    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
+  dompurify@3.5.2:
+    resolution: {integrity: sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg==}
 
   electron-to-chromium@1.5.462:
     resolution: {integrity: sha512-9qpCBlXPy5v7n1Q7WTO5rW2StI4WNQhl96HpgXRZLPlNoXAD0LbsQUflovQYAO44Yia073ISusqohncvGSMbGA==}
@@ -3236,8 +3237,8 @@ packages:
       '@cloudflare/workers-types':
         optional: true
 
-  ws@8.21.3:
-    resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -3411,7 +3412,7 @@ snapshots:
       unenv: 2.0.0-rc.24
       vite: 8.3.7(@types/node@26.1.0)(esbuild@0.28.1)(jiti@2.7.0)
       wrangler: 4.144.0(@cloudflare/workers-types@4.20260702.1)(@types/node@26.1.0)
-      ws: 8.21.3
+      ws: 8.23.4
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
@@ -5084,7 +5085,7 @@ snapshots:
 
   diff@9.0.0: {}
 
-  dompurify@3.4.17:
+  dompurify@3.5.2:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -5805,7 +5806,7 @@ snapshots:
       d3-sankey: 0.12.3
       dagre-d3-es: 7.0.14
       dayjs: 1.11.21
-      dompurify: 3.4.17
+      dompurify: 3.5.2
       es-toolkit: 1.49.0
       fastdom: 1.0.12
       katex: 0.16.47
@@ -6086,7 +6087,7 @@ snapshots:
       sharp: 0.35.5(@types/node@26.1.0)
       undici: 7.30.2
       workerd: 1.20260601.1
-      ws: 8.21.3
+      ws: 8.23.4
       youch: 4.1.0-beta.10
     transitivePeerDependencies:
       - '@types/node'
@@ -6099,7 +6100,7 @@ snapshots:
       sharp: 0.35.5(@types/node@26.1.0)
       undici: 7.30.2
       workerd: 1.20260926.1
-      ws: 8.21.3
+      ws: 8.23.4
       youch: 4.1.0-beta.10
     transitivePeerDependencies:
       - '@types/node'
@@ -6187,7 +6188,7 @@ snapshots:
       '@posthog/core': 1.39.6
       '@posthog/types': 1.392.0
       core-js: 3.49.0
-      dompurify: 3.4.17
+      dompurify: 3.5.2
       fflate: 0.4.9
       preact: 10.29.3
       query-selector-shadow-dom: 1.0.1
@@ -6668,7 +6669,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  ws@8.21.3: {}
+  ws@8.23.4: {}
 
   xmlbuilder2@4.0.3:
     dependencies:

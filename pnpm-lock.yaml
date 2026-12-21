@@ -18,7 +18,7 @@ overrides:
   axios: ^1.16.0
   brace-expansion: ^5.0.9
   csstype: '>=3.0.0'
-  dompurify: ^3.4.14
+  dompurify: ^3.5.0
   express-rate-limit: ^8.2.2
   fast-uri: ^4.0.0
   fast-xml-parser: ^5.8.0
