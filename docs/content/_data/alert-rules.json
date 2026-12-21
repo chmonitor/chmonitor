@@ -209,7 +209,7 @@
         "Disk I/O saturation or slow storage",
         "Insufficient background_pool_size"
       ],
-      "description": "Merges running for more than 10 minutes. Stuck merges block table inserts and consume resources.",
+      "description": "Merges running for more than 10 minutes that, at their pace so far, would take more than 3 hours in all. Stuck merges block table inserts and consume resources.",
       "fix": [
         {
           "description": null,
@@ -220,11 +220,11 @@
           "url": "https://docs.chmonitor.dev/guide/guides/stuck-merges-runbook"
         },
         {
-          "description": "Merges running longer than 10 minutes, slowest first.",
+          "description": "Merges running longer than 10 minutes that are on pace for more than 3 hours, slowest first.",
           "id": "stuck-merges-detail",
           "kind": "diagnostic",
           "label": "Get stuck merges",
-          "sql": "SELECT database, table, elapsed, progress, num_parts, total_size_bytes_compressed\nFROM system.merges\nWHERE elapsed > 600\nORDER BY elapsed DESC\nLIMIT 20",
+          "sql": "SELECT database, table, elapsed, progress, num_parts, total_size_bytes_compressed\nFROM system.merges\nWHERE elapsed > 600 AND elapsed > 10800 * progress\nORDER BY elapsed DESC\nLIMIT 20",
           "url": null
         }
       ],
@@ -232,7 +232,7 @@
       "link": "https://docs.chmonitor.dev/guide/guides/stuck-merges-runbook",
       "optional": true,
       "sampleLabel": "1 stuck merge",
-      "sql": "SELECT count() AS stuck_count,\n  groupArray(5)(concat(database, '.', table, ' ', result_part_name)) AS affected\nFROM system.merges\nWHERE elapsed > 600",
+      "sql": "SELECT count() AS stuck_count,\n  groupArray(5)(concat(database, '.', table, ' ', result_part_name)) AS affected\nFROM system.merges\nWHERE elapsed > 600 AND elapsed > 10800 * progress",
       "tableCheck": "system.merges",
       "thresholds": {
         "critical": 3,

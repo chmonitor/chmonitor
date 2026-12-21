@@ -303,6 +303,29 @@ describe('failed-mutations rule', () => {
 describe('stuck-merges rule', () => {
   const rule = BUILTIN_RULES.find((r) => r.id === 'stuck-merges')!
 
+  // A 30 GiB merge runs 30 to 50 minutes and moves steadily: elapsed time alone
+  // must not make it stuck. What counts is the pace so far.
+  test('a merge counts by pace, not by elapsed time alone', () => {
+    const diagnostic = rule.remediationActions?.find(
+      (a) => a.id === 'stuck-merges-detail'
+    )
+    for (const sql of [rule.sql, diagnostic?.sql]) {
+      expect(sql).toContain('elapsed > 600 AND elapsed > 10800 * progress')
+    }
+  })
+
+  test('the pace test separates a moving merge from a stopped one', () => {
+    // elapsed > 10800 * progress, the SQL predicate: merges that move
+    // steadily, and ones that have stopped.
+    const stuck = (elapsed: number, progress: number) =>
+      elapsed > 600 && elapsed > 10800 * progress
+    expect(stuck(1500, 0.36)).toBe(false) // 25 min at 36%: on pace for 70 min
+    expect(stuck(2400, 0.8)).toBe(false) // 40 min at 80%
+    expect(stuck(100, 0)).toBe(false) // not 10 minutes yet
+    expect(stuck(5000, 0.36)).toBe(true) // stopped at 36%
+    expect(stuck(700, 0)).toBe(true) // 11 minutes, no progress at all
+  })
+
   test('ok when no stuck merges', () => {
     expect(classifyValue(0, rule.defaults)).toBe('ok')
   })

@@ -587,16 +587,16 @@ FROM system.mutations`,
   },
   {
     id: 'stuck-merges',
-    title: 'Stuck Merges (>10m)',
+    title: 'Stuck Merges',
     icon: Timer,
     chartName: 'health-stuck-merges',
     detailChartName: 'health-stuck-merges-detail',
-    detailEmptyMessage: 'No merges have been running longer than 10 minutes.',
+    detailEmptyMessage: 'No merges are running slowly enough to take more than 3 hours.',
     valueKey: 'stuck_count',
     defaults: { warning: 1, critical: 3 },
     formatLabel: fmtCount('stuck merge'),
     description:
-      'Merges that have been running for more than 10 minutes. Stuck merges hold disk space, consume background threads, and can block inserts.',
+      'Merges that have been running for more than 10 minutes and, at their pace so far, would take more than 3 hours in all. Stuck merges hold disk space, consume background threads, and can block inserts.',
     systemTables: ['system.merges'],
     commonCauses: [
       'Very large parts requiring many hours to merge',
@@ -612,7 +612,7 @@ FROM system.mutations`,
     ],
     sql: `SELECT count() AS stuck_count
 FROM system.merges
-WHERE elapsed > 600`,
+WHERE elapsed > 600 AND elapsed > 10800 * progress`,
   },
   {
     id: 'query-timeout',
