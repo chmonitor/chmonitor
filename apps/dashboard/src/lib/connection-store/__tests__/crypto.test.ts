@@ -87,4 +87,104 @@ describe('connection-store crypto', () => {
     expect(decrypted.kind).toBeUndefined()
     expect(decrypted).toEqual(v1)
   })
+
+  // --- Failure branches -----------------------------------------------------
+  // A bad envelope must throw, never return partial data, and the thrown
+  // message must not carry key or plaintext material.
+
+  const KEY_A = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+  const KEY_B = Buffer.alloc(32, 1).toString('base64')
+
+  const SECRET_INPUT = {
+    host: 'https://clickhouse.example.com:8443',
+    user: 'default',
+    password: 'plaintext-credential-marker',
+  }
+
+  const decodeEnvelope = (s: string) =>
+    Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+  const encodeEnvelope = (bytes: Uint8Array) =>
+    btoa(String.fromCharCode(...bytes))
+
+  /** The rejected promise's message, failing the test if it resolves. */
+  async function caughtMessage(promise: Promise<unknown>): Promise<string> {
+    try {
+      await promise
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err)
+    }
+    throw new Error('expected the promise to reject')
+  }
+
+  /** No key, plaintext or envelope material may appear in an error message. */
+  function expectNoSecretLeak(message: string, envelope: string) {
+    expect(message).not.toContain(SECRET_INPUT.password)
+    expect(message).not.toContain('clickhouse.example.com')
+    expect(message).not.toContain(KEY_A)
+    expect(message).not.toContain(envelope)
+  }
+
+  it('rejects an unknown envelope version without leaking material', async () => {
+    const envelope = await encryptCredentials(SECRET_INPUT)
+    const bytes = decodeEnvelope(envelope)
+    bytes[0] = 2
+
+    const message = await caughtMessage(
+      decryptCredentials(encodeEnvelope(bytes))
+    )
+
+    expect(message).toContain('Unsupported encryption version')
+    expectNoSecretLeak(message, envelope)
+  })
+
+  it('rejects a tampered ciphertext (AES-GCM auth failure)', async () => {
+    const envelope = await encryptCredentials(SECRET_INPUT)
+    const bytes = decodeEnvelope(envelope)
+    bytes[bytes.length - 1] ^= 0xff
+
+    const message = await caughtMessage(
+      decryptCredentials(encodeEnvelope(bytes))
+    )
+
+    expectNoSecretLeak(message, envelope)
+  })
+
+  it('rejects a tampered IV (AES-GCM auth failure)', async () => {
+    const envelope = await encryptCredentials(SECRET_INPUT)
+    const bytes = decodeEnvelope(envelope)
+    bytes[1] ^= 0xff
+
+    const message = await caughtMessage(
+      decryptCredentials(encodeEnvelope(bytes))
+    )
+
+    expectNoSecretLeak(message, envelope)
+  })
+
+  it('rejects decryption with a rotated key, while the original key still round-trips', async () => {
+    const envelope = await encryptCredentials(SECRET_INPUT)
+
+    process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY = KEY_B
+    const message = await caughtMessage(decryptCredentials(envelope))
+    expectNoSecretLeak(message, envelope)
+
+    process.env.CHM_USER_CONNECTIONS_ENCRYPTION_KEY = KEY_A
+    expect(await decryptCredentials(envelope)).toEqual(SECRET_INPUT)
+  })
+
+  it('rejects a truncated envelope', async () => {
+    const envelope = await encryptCredentials(SECRET_INPUT)
+    const bytes = decodeEnvelope(envelope)
+
+    // Version plus a partial IV.
+    await expect(
+      decryptCredentials(encodeEnvelope(bytes.slice(0, 5)))
+    ).rejects.toThrow()
+    // Version and IV, but no ciphertext or auth tag.
+    await expect(
+      decryptCredentials(encodeEnvelope(bytes.slice(0, 13)))
+    ).rejects.toThrow()
+    // No version byte at all.
+    await expect(decryptCredentials('')).rejects.toThrow()
+  })
 })
