@@ -5,6 +5,16 @@ entries are generated automatically by [release-please](.github/workflows/releas
 from conventional commits; the `## [Unreleased]` section (when present) is a
 human-curated preview of the next release.
 
+## [0.3.18](https://github.com/chmonitor/chmonitor/compare/v0.3.17...v0.3.18) (2026-12-21)
+
+
+### 🐛 Bug Fixes
+
+* **alerts:** do not count the long-firing marker as an open warning ([#4551](https://github.com/chmonitor/chmonitor/issues/4551)) ([0c71511](https://github.com/chmonitor/chmonitor/commit/0c715117d64c79c6bb06ee2943ef7f5b1328daa1))
+* **error-alert:** fire countdown completion outside the state updater ([#4548](https://github.com/chmonitor/chmonitor/issues/4548)) ([15273ea](https://github.com/chmonitor/chmonitor/commit/15273eab9dad4ca8ea67b39369c5470f06c6dbfa))
+* **health:** count a merge as stuck by its pace, not by elapsed time alone ([#4553](https://github.com/chmonitor/chmonitor/issues/4553)) ([89ecdc8](https://github.com/chmonitor/chmonitor/commit/89ecdc8ddc4812cc1abe4231b1291e0caacef713))
+* **postgres:** reject side-effecting functions in the read-only gate ([#4550](https://github.com/chmonitor/chmonitor/issues/4550)) ([7c3177a](https://github.com/chmonitor/chmonitor/commit/7c3177aefc25408f177edf24a708fbbd1a401b54))
+
 ## [0.3.17](https://github.com/chmonitor/chmonitor/compare/v0.3.16...v0.3.17) (2026-12-20)
 
 
