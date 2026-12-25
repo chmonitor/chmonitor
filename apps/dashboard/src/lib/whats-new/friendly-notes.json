@@ -152,6 +152,18 @@
       ]
     },
     {
+      "version": "0.3.18",
+      "date": "2026-12-21",
+      "summary": "Do not count the long-firing marker as an open warning, fire countdown completion outside the state updater, and count a merge as stuck by its pace, not by elapsed time alone",
+      "bullets": [
+        "Do not count the long-firing marker as an open warning.",
+        "Fire countdown completion outside the state updater.",
+        "Count a merge as stuck by its pace, not by elapsed time alone.",
+        "Reject side-effecting functions in the read-only gate."
+      ],
+      "screenshots": []
+    },
+    {
       "version": "0.3.17",
       "date": "2026-12-20",
       "summary": "Send Slack alerts as short plain text, written by an LLM when configured, skip PREWHERE rewrite when WHERE has a top-level OR, and draft from the CHANGELOG version entries, not the AI recap",
