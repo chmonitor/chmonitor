@@ -5,6 +5,15 @@ entries are generated automatically by [release-please](.github/workflows/releas
 from conventional commits; the `## [Unreleased]` section (when present) is a
 human-curated preview of the next release.
 
+## [0.3.19](https://github.com/chmonitor/chmonitor/compare/v0.3.18...v0.3.19) (2026-12-25)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** raise the dompurify, ws and vite overrides past their advisories ([#4552](https://github.com/chmonitor/chmonitor/issues/4552)) ([c1d27f0](https://github.com/chmonitor/chmonitor/commit/c1d27f074fe262413271d0b7d9a68b460d9cb077))
+* **deps:** raise the dompurify, ws and vite overrides past their advisories ([#4556](https://github.com/chmonitor/chmonitor/issues/4556)) ([72ba112](https://github.com/chmonitor/chmonitor/commit/72ba1123bedb12fff01f02ff6b6ceafbc23b5671))
+* **rust:** patch audited crates and resync Cargo.lock ([#4557](https://github.com/chmonitor/chmonitor/issues/4557)) ([f0031d5](https://github.com/chmonitor/chmonitor/commit/f0031d5a74f08c61ea2b529fdee851bf9af957f0))
+
 ## [0.3.18](https://github.com/chmonitor/chmonitor/compare/v0.3.17...v0.3.18) (2026-12-21)
 
 
