@@ -16,15 +16,12 @@
  * query that the validator would reject fails here immediately.
  */
 
-import {
-  getAllSqlStrings,
-  validateSqlQuery,
-} from '../../../../../../packages/sql-builder/src/index.ts'
 import { queries } from '../index'
 import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { getAllSqlStrings, validateSqlQuery } from '@chm/sql-builder'
 import { BUILTIN_RULES } from '@/lib/alerting/builtin-rules'
 import { getAvailableCharts, getChartQuery } from '@/lib/api/chart-registry'
 
