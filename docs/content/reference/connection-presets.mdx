@@ -77,6 +77,18 @@ GRANT SELECT ON my_database.* TO chmonitor;
 
 Do **not** grant `INSERT`, `ALTER`, `DROP`, `CREATE`, or `SYSTEM` privileges.
 chmonitor does not need them.
+
+`readonly = 2` does not remove source access. If this user was copied from
+`default`, or received `GRANT ALL`, it can still read `URL`, `FILE`, `REMOTE`,
+`S3`, and the other source privileges. Revoke them:
+
+```sql
+REVOKE SOURCES ON *.* FROM chmonitor;
+```
+
+That statement is a no-op when the user has none of those grants. `SHOW GRANTS`
+should not list `GRANT READ, WRITE ON URL` (or `FILE`, `REMOTE`, `S3`) and
+should not list `GRANT READ, WRITE ON *`.
 </Step>
 <Step>
 ### Verify
@@ -119,6 +131,7 @@ SETTINGS PROFILE 'chmonitor_readonly';
 
 -- 3. Grant
 GRANT SELECT ON system.* TO chmonitor;
+REVOKE SOURCES ON *.* FROM chmonitor;
 ```
 
 <Callout type="info" title="System table access in ClickHouse Cloud">

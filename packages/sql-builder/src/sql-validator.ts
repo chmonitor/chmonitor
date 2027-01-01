@@ -146,6 +146,55 @@ const SQL_INJECTION_PATTERNS = [
   SQL_PATTERNS.DANGEROUS_FUNCTIONS,
 ]
 
+/** Thrown when the scanner cannot read the query the way ClickHouse would. */
+const UNSUPPORTED_SQL_SYNTAX = 'Unsupported SQL syntax'
+
+function unsupportedSql(): never {
+  throw new Error(UNSUPPORTED_SQL_SYNTAX)
+}
+
+/** ASCII letter, digit, or underscore. Matches ClickHouse `isWordCharASCII`. */
+function isAsciiWordChar(ch: string | undefined): boolean {
+  if (!ch) return false
+  const c = ch.charCodeAt(0)
+  return (
+    (c >= 48 && c <= 57) ||
+    (c >= 65 && c <= 90) ||
+    (c >= 97 && c <= 122) ||
+    c === 95
+  )
+}
+
+/**
+ * A closed dollar-quoted string at `i`, or null when this `$` is not one.
+ *
+ * ClickHouse only starts a dollar-quoted string when `$` begins a token and a
+ * later copy of the same tag exists. The tag between the dollars is zero or
+ * more ASCII letters, digits, and underscores, in any order (a leading digit
+ * is allowed). There is no tag-length limit. An unclosed tag is not a literal:
+ * ClickHouse reads it as an identifier instead.
+ */
+function matchDollarQuote(
+  sql: string,
+  i: number
+): { openEnd: number; closeStart: number; closeEnd: number } | null {
+  const prev = i > 0 ? sql[i - 1] : undefined
+  // A bareword consumes word characters and `$`, so a `$` after either is not
+  // the start of a literal. Rejecting it (the caller does) is stricter than
+  // treating the tail as a string.
+  if (isAsciiWordChar(prev) || prev === '$') return null
+
+  let j = i + 1
+  while (j < sql.length && isAsciiWordChar(sql[j])) j += 1
+  if (j >= sql.length || sql[j] !== '$') return null
+
+  const openEnd = j + 1
+  const tag = sql.slice(i, openEnd)
+  const closeStart = sql.indexOf(tag, openEnd)
+  if (closeStart < 0) return null
+  return { openEnd, closeStart, closeEnd: closeStart + tag.length }
+}
+
 /**
  * Strip SQL comments to their whitespace equivalent, leaving string literals and
  * quoted identifiers untouched.
@@ -165,7 +214,13 @@ const SQL_INJECTION_PATTERNS = [
  * comment.
  *
  * Dollar-quoted strings (`$$...$$`, `$tag$...$tag$`) are literals too, and block
- * comments nest, as in ClickHouse.
+ * comments nest, as in ClickHouse. A dollar-quoted string is accepted only when
+ * {@link matchDollarQuote} finds the same span ClickHouse would. Anything else
+ * that would leave the scanner and ClickHouse on different tokens is rejected:
+ * a `$` that is not that literal, a `//` line comment, a `#` that is not a
+ * ClickHouse line comment, a non-ASCII character, or an unterminated string,
+ * quoted name, or block comment. Those characters
+ * are still allowed inside literals, quoted names, and comments.
  *
  * With `blankLiterals`, the CONTENTS of single-quoted (and dollar-quoted) string literals are
  * additionally replaced by spaces (newlines preserved) while their delimiting
@@ -178,6 +233,7 @@ const SQL_INJECTION_PATTERNS = [
  * @param sql - The raw SQL string
  * @param options.blankLiterals - Also blank single-quoted literal contents
  * @returns The SQL with all comments replaced by single spaces
+ * @throws {Error} When the query contains unsupported syntax or an unterminated literal or comment
  * @internal
  */
 export function stripSqlComments(
@@ -193,24 +249,9 @@ export function stripSqlComments(
   const n = sql.length
   // Active string/identifier quote char, or null when in normal SQL context.
   let quote: "'" | '"' | '`' | null = null
-  // Active dollar-quote delimiter (`$$` or `$tag$`), or null.
-  let dollarTag: string | null = null
 
   while (i < n) {
     const ch = sql[i]
-
-    if (dollarTag !== null) {
-      // Inside a $tag$...$tag$ string: no escapes, ends only at the same tag.
-      if (ch === '$' && sql.startsWith(dollarTag, i)) {
-        out += dollarTag
-        i += dollarTag.length
-        dollarTag = null
-        continue
-      }
-      out += blankLiterals ? mask(ch) : ch
-      i += 1
-      continue
-    }
 
     if (quote !== null) {
       // Inside a string literal or quoted identifier: copy verbatim (or blank
@@ -241,10 +282,14 @@ export function stripSqlComments(
       continue
     }
 
+    // Code context. Non-ASCII bytes are whitespace, identifier quotes, or an
+    // error in ClickHouse; reject them here instead of guessing which.
+    if (ch.charCodeAt(0) > 0x7f) unsupportedSql()
+
     // Normal SQL context: detect comment openers before anything else.
     if (ch === '/' && sql[i + 1] === '*') {
       // Block comment: ClickHouse nests them, so track depth until the
-      // matching */ (or end of input).
+      // matching */. An unclosed comment is rejected rather than discarded.
       let depth = 1
       i += 2
       while (i < n && depth > 0) {
@@ -258,26 +303,39 @@ export function stripSqlComments(
           i += 1
         }
       }
+      if (depth > 0) unsupportedSql()
       out += ' '
       continue
     }
-    if ((ch === '-' && sql[i + 1] === '-') || ch === '#') {
-      // Line comment (`--` or `#`): skip until newline, which is preserved.
-      i += ch === '#' ? 1 : 2
+    if (ch === '/' && sql[i + 1] === '/') unsupportedSql()
+    if (ch === '#') {
+      // ClickHouse starts a `#` comment only when the next byte is a space or `!`.
+      // Any other `#` is an error token, so do not treat it as a comment.
+      const next = sql[i + 1]
+      if (next !== ' ' && next !== '!') unsupportedSql()
+      i += 1
+      while (i < n && sql[i] !== '\n') i += 1
+      out += ' '
+      continue
+    }
+    if (ch === '-' && sql[i + 1] === '-') {
+      // Line comment (`--`): skip until newline, which is preserved.
+      i += 2
       while (i < n && sql[i] !== '\n') i += 1
       out += ' '
       continue
     }
 
-    if (ch === '$' && !/[\w$]/.test(sql[i - 1] ?? '')) {
-      // Dollar-quoted string start: $$ or $tag$ (not mid-identifier).
-      const m = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sql.slice(i, i + 258))
-      if (m) {
-        dollarTag = m[0]
-        out += dollarTag
-        i += dollarTag.length
-        continue
+    if (ch === '$') {
+      const heredoc = matchDollarQuote(sql, i)
+      if (!heredoc) unsupportedSql()
+      out += sql.slice(i, heredoc.openEnd)
+      for (let k = heredoc.openEnd; k < heredoc.closeStart; k += 1) {
+        out += blankLiterals ? mask(sql[k]) : sql[k]
       }
+      out += sql.slice(heredoc.closeStart, heredoc.closeEnd)
+      i = heredoc.closeEnd
+      continue
     }
 
     if (ch === "'" || ch === '"' || ch === '`') {
@@ -286,6 +344,8 @@ export function stripSqlComments(
     out += ch
     i += 1
   }
+
+  if (quote !== null) unsupportedSql()
 
   return out
 }

@@ -62,6 +62,16 @@ Open `http://localhost:3000`.
 </Step>
 </Steps>
 
+### ClickHouse source access
+
+The dashboard user should not be able to read external data. `readonly = 2` does not turn that off. Revoke source access after creating the user:
+
+```sql
+REVOKE SOURCES ON *.* FROM monitoring;
+```
+
+`SOURCES` covers `URL`, `FILE`, `REMOTE`, `S3`, and the other source privileges (`MYSQL`, `POSTGRES`, `AZURE`, `HDFS`, `KAFKA`, and similar). Check with `SHOW GRANTS FOR monitoring`. The `default` user in a local ClickHouse install often has these privileges; do not point the dashboard at that user.
+
 ### Using .env
 
 Put env vars in `apps/dashboard/.env.local`. Never commit credentials.
