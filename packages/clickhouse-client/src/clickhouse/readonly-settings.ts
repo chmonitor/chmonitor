@@ -29,8 +29,9 @@
  *
  * Caveat: level 2 does NOT restrict table functions that read external
  * sources (file, url, s3, sqlite, ...); level 1 does. For those, the SQL
- * validator in `@chm/sql-builder` is the guard, and the ClickHouse user
- * should also have least-privilege source grants.
+ * validator in `@chm/sql-builder` is the guard. Source grants are separate:
+ * self-host installs should run `REVOKE SOURCES ON *.*` for the dashboard
+ * user. See docs/content/operate/deploy/self-host.mdx.
  *
  * What this rule cannot fix (#3684): a ClickHouse user whose PROFILE sets
  * `readonly = 1`. That level refuses every setting the request carries,

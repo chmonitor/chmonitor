@@ -47,6 +47,9 @@ GRANT SELECT ON system.* TO monitoring;
 
 -- Required for some merge-aware queries
 GRANT CREATE TEMPORARY TABLE ON *.* TO monitoring;
+
+-- Do not leave source access on this user.
+REVOKE SOURCES ON *.* FROM monitoring;
 ```
 </Tab>
 
@@ -61,6 +64,7 @@ CREATE USER monitoring
 
 GRANT SELECT ON *.* TO monitoring;
 GRANT CREATE TEMPORARY TABLE ON *.* TO monitoring;
+REVOKE SOURCES ON *.* FROM monitoring;
 ```
 </Tab>
 
@@ -76,6 +80,7 @@ GRANT SELECT ON system.* TO monitoring;
 GRANT CREATE TEMPORARY TABLE ON *.* TO monitoring;
 GRANT KILL QUERY ON *.* TO monitoring;
 GRANT OPTIMIZE ON *.* TO monitoring;
+REVOKE SOURCES ON *.* FROM monitoring;
 ```
 </Tab>
 
@@ -152,6 +157,7 @@ Roles let you manage grants centrally and assign them to multiple users. Create 
 CREATE ROLE IF NOT EXISTS monitoring_role;
 GRANT SELECT ON system.* TO monitoring_role;
 GRANT CREATE TEMPORARY TABLE ON *.* TO monitoring_role;
+REVOKE SOURCES ON *.* FROM monitoring_role;
 
 -- Optional: expand to Explorer or action support
 -- GRANT SELECT ON *.* TO monitoring_role;
@@ -180,6 +186,8 @@ Generate the hash: `echo -n 'your-password' | sha256sum`. Run `SYSTEM RELOAD CON
 </Tab>
 
 </Tabs>
+
+`readonly = 2` does not remove source access. The SQL above runs `REVOKE SOURCES ON *.*`, which drops `URL`, `FILE`, `REMOTE`, `S3`, and the other source privileges. It does nothing if the user never had them. `SHOW GRANTS` should not list `GRANT READ, WRITE ON URL` (or `FILE`, `REMOTE`, `S3`) and should not list `GRANT READ, WRITE ON *`. Do not point the dashboard at the `default` user.
 
 ## Optional extras
 

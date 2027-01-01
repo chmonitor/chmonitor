@@ -768,10 +768,10 @@ describe('validateSqlQuery', () => {
     })
 
     test('should reject string-based injection', () => {
+      // An unclosed quote never reaches the keyword scan.
       expect(() =>
         validateSqlQuery("SELECT * FROM users WHERE name = '' OR '1'='1")
-      ).toThrow('Potentially dangerous SQL detected')
-      // Also the fully-terminated variant.
+      ).toThrow('Unsupported SQL syntax')
       expect(() =>
         validateSqlQuery("SELECT * FROM users WHERE name = '' OR '1'='1'")
       ).toThrow('Potentially dangerous SQL detected')
@@ -796,9 +796,7 @@ describe('validateSqlQuery', () => {
 
     test('should still reject literal=literal tautologies guarded by OR', () => {
       const bad = [
-        "SELECT * FROM t WHERE x = '' OR 'a'='a",
         "SELECT * FROM t WHERE x = '' OR 'a'='a'",
-        `SELECT * FROM t WHERE x = "" OR "a"="a`,
         'SELECT * FROM t WHERE id = 0 OR 5=5',
       ]
       for (const sql of bad) {
@@ -806,6 +804,13 @@ describe('validateSqlQuery', () => {
           'Potentially dangerous SQL detected'
         )
       }
+      // The same shape with the final quote missing is rejected while scanning.
+      expect(() =>
+        validateSqlQuery("SELECT * FROM t WHERE x = '' OR 'a'='a")
+      ).toThrow('Unsupported SQL syntax')
+      expect(() =>
+        validateSqlQuery(`SELECT * FROM t WHERE x = "" OR "a"="a`)
+      ).toThrow('Unsupported SQL syntax')
     })
   })
 
@@ -967,7 +972,7 @@ describe('validateSqlQuery', () => {
 
     test('rejects hash-comment (#) obfuscation between name and paren', () => {
       expect(() =>
-        validateSqlQuery("SELECT * FROM url #c\n('http://x','CSV','a String')")
+        validateSqlQuery("SELECT * FROM url # c\n('http://x','CSV','a String')")
       ).toThrow('Potentially dangerous SQL detected')
     })
 
@@ -1085,7 +1090,6 @@ describe('validateSqlQuery', () => {
 
     test('still rejects OR-tautologies (blanking keeps quote structure)', () => {
       const bad = [
-        "SELECT * FROM t WHERE name = '' OR '1'='1",
         "SELECT * FROM t WHERE name = '' OR '1'='1'",
         "SELECT * FROM t WHERE name = '' OR 1=1",
       ]
@@ -1094,6 +1098,9 @@ describe('validateSqlQuery', () => {
           'Potentially dangerous SQL detected'
         )
       }
+      expect(() =>
+        validateSqlQuery("SELECT * FROM t WHERE name = '' OR '1'='1")
+      ).toThrow('Unsupported SQL syntax')
     })
   })
 

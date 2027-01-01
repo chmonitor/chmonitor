@@ -59,6 +59,8 @@ function buildSQL(enabled: Set<string>): string {
 
   lines.push(`-- Required for some merge-aware queries`)
   lines.push(`GRANT CREATE TEMPORARY TABLE ON *.* TO monitoring;`)
+  lines.push(`-- Drop source access (URL, FILE, REMOTE, S3, and similar)`)
+  lines.push(`REVOKE SOURCES ON *.* FROM monitoring;`)
 
   if (enabled.has('actions')) {
     lines.push(``)
@@ -130,7 +132,7 @@ function buildXML(enabled: Set<string>): string {
 
 function colourSQL(raw: string): string {
   const SQL_KEYWORDS =
-    /\b(CREATE|USER|IDENTIFIED|WITH|BY|HOST|ANY|GRANT|ON|TO|SELECT|TEMPORARY|TABLE|KILL|QUERY|OPTIMIZE)\b/g
+    /\b(CREATE|USER|IDENTIFIED|WITH|BY|HOST|ANY|GRANT|REVOKE|SOURCES|ON|TO|SELECT|TEMPORARY|TABLE|KILL|QUERY|OPTIMIZE)\b/g
 
   return raw
     .split('\n')
