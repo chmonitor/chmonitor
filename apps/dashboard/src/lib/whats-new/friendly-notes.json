@@ -152,6 +152,17 @@
       ]
     },
     {
+      "version": "0.3.19",
+      "date": "2027-01-01",
+      "summary": "Raise the dompurify, ws and vite overrides past their advisories, patch audited crates and resync Cargo.lock, and align lexing with ClickHouse",
+      "bullets": [
+        "Raise the dompurify, ws and vite overrides past their advisories.",
+        "Patch audited crates and resync Cargo.lock.",
+        "Align lexing with ClickHouse."
+      ],
+      "screenshots": []
+    },
+    {
       "version": "0.3.17",
       "date": "2026-12-20",
       "summary": "Send Slack alerts as short plain text, written by an LLM when configured, skip PREWHERE rewrite when WHERE has a top-level OR, and draft from the CHANGELOG version entries, not the AI recap",
